@@ -270,7 +270,7 @@ export function ClassCoursesView({
 
               <p className="text-xs text-slate-400">
                 {isAr
-                  ? `${classCourses.length} درساً رسمياً مبرمجاً • ${classLabStats.totalLabs} محاكاة 3D متاحة لهذه القسم`
+                  ? `${classCourses.length} درساً رسمياً مبرمجاً • ${classLabStats.totalLabs} محاكاة 3D متاحة لهذا القسم`
                   : `${classCourses.length} cours officiels au programme • ${classLabStats.totalLabs} simulations 3D disponibles pour cette classe`}
               </p>
             </div>

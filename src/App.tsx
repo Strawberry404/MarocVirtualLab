@@ -336,9 +336,9 @@ export default function App() {
         )}
 
         {screen === 'lab' && (
-          <div className="flex h-full flex-col lg:flex-row">
-            {/* Spacious 3D Viewport (~70% width!) */}
-            <div className="relative flex min-h-[340px] min-w-0 flex-1 flex-col">
+          <div className="flex h-full flex-col md:flex-row">
+            {/* Spacious 3D Viewport (~65–72% width even on scaled laptops!) */}
+            <div className="relative flex min-h-[300px] min-w-0 flex-1 flex-col overflow-hidden">
               {/* Clean Lab Toolbar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#0f172a]/90 px-4 py-2">
                 <div className="min-w-0">
@@ -435,7 +435,7 @@ export default function App() {
             {/* Clean, Decluttered 3-Tab Right Inspector Panel */}
             <aside
               className={`flex w-full min-w-0 shrink-0 flex-col border-s border-slate-800/80 bg-[#11182c] ${
-                projectorMode ? 'lg:w-[400px]' : 'lg:w-[375px] xl:w-[400px]'
+                projectorMode ? 'md:w-[360px] lg:w-[400px]' : 'md:w-[335px] lg:w-[375px] xl:w-[400px]'
               }`}
             >
               {/* 3 Clean Tabs */}
