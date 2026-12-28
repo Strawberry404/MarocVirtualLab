@@ -12,10 +12,12 @@ import {
   Globe2,
   GraduationCap,
   Languages,
+  Moon,
   Pause,
   Play,
   RotateCcw,
   Sliders,
+  Sun,
 } from 'lucide-react';
 import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
 import { getLabPedagogy } from './labs/pedagogyData';
@@ -32,9 +34,20 @@ import { SciCalculator } from './components/SciCalculator';
 
 const PROFILE_KEY = 'maroc-virtuallab-profile';
 const PROGRESS_KEY = 'maroc-virtuallab-completed';
+const THEME_KEY = 'maroc-virtuallab-theme';
 
 type AppScreen = 'welcome' | 'courses' | 'lab' | 'overview';
 type InspectorTab = 'manipulate' | 'course' | 'notebook';
+type AppTheme = 'light' | 'dark';
+
+function loadTheme(): AppTheme {
+  try {
+    const raw = localStorage.getItem(THEME_KEY);
+    return raw === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 function loadProfile(): StudentProfile | null {
   try {
@@ -79,9 +92,21 @@ function inferCycle(level: string): 'Primaire' | 'Collège' | 'Lycée' {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('fr');
+  const [theme, setTheme] = useState<AppTheme>(() => loadTheme());
   const [profile, setProfile] = useState<StudentProfile | null>(() => loadProfile());
   const [role, setRole] = useState<UserRole>(() => loadProfile()?.role ?? 'student');
   const [completedIds, setCompletedIds] = useState<string[]>(() => loadCompleted());
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
   // Always start on the clean educational landing page when no profile is saved,
   // or directly on the student's class course list when returning!
@@ -217,6 +242,8 @@ export default function App() {
       <WelcomeScreen
         lang={lang}
         onToggleLang={() => setLang((l) => (l === 'fr' ? 'ar' : 'fr'))}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         initialProfile={profile}
         onStart={handleStartFromWelcome}
       />
@@ -224,16 +251,19 @@ export default function App() {
   }
 
   const accentClasses: Record<string, string> = {
-    sky: 'text-sky-400',
-    emerald: 'text-emerald-400',
-    amber: 'text-amber-400',
-    rose: 'text-rose-400',
+    sky: 'text-sky-600 dark:text-sky-400',
+    emerald: 'text-emerald-600 dark:text-emerald-400',
+    amber: 'text-amber-600 dark:text-amber-400',
+    rose: 'text-rose-600 dark:text-rose-400',
   };
 
   return (
-    <div dir={isAr ? 'rtl' : 'ltr'} className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b1020] text-slate-100">
+    <div
+      dir={isAr ? 'rtl' : 'ltr'}
+      className="flex h-screen w-screen flex-col overflow-hidden bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-[#0b1020] dark:text-slate-100"
+    >
       {/* Clean, Minimal Top Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-[#0d1426] px-4">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 shadow-sm shadow-slate-200/50 backdrop-blur dark:border-slate-800/80 dark:bg-[#0d1426] dark:shadow-none">
         <div className="flex items-center gap-3">
           {screen === 'lab' || screen === 'overview' ? (
             <button
@@ -241,7 +271,7 @@ export default function App() {
                 setProjectorMode(false);
                 setScreen('courses');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/60 px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-500/60 hover:text-sky-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-100 dark:hover:border-sky-500/60 dark:hover:bg-slate-800 dark:hover:text-sky-300"
             >
               <ArrowLeft className={`h-3.5 w-3.5 ${isAr ? 'rotate-180' : ''}`} />
               <span>{isAr ? `دروس ${currentLevel}` : `Mes cours (${currentLevel})`}</span>
@@ -253,14 +283,14 @@ export default function App() {
             className="flex items-center gap-2 text-start transition hover:opacity-90"
             title={isAr ? 'العودة إلى الصفحة الرئيسية' : 'Retour à l’accueil'}
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/20 text-sky-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
               <Atom className="h-5 w-5" />
             </div>
             <div className="hidden sm:block">
-              <div className="text-sm font-bold leading-tight text-white">
+              <div className="text-sm font-bold leading-tight text-slate-900 dark:text-white">
                 {isAr ? 'المختبر الافتراضي 3D' : 'Maroc VirtualLab 3D'}
               </div>
-              <div className="text-[10px] text-slate-400">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400">
                 {isAr ? 'البرنامج الرسمي المغربي' : 'Programme Officiel Marocain'}
               </div>
             </div>
@@ -269,11 +299,13 @@ export default function App() {
 
         <div className="flex items-center gap-2">
           {/* Clean Role Switch */}
-          <div className="hidden rounded-lg border border-slate-700/80 bg-[#0b1020] p-0.5 md:inline-flex">
+          <div className="hidden rounded-lg border border-slate-200 bg-slate-100 p-0.5 md:inline-flex dark:border-slate-700/80 dark:bg-[#0b1020]">
             <button
               onClick={() => toggleRole('student')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                role === 'student' ? 'bg-emerald-500/25 text-emerald-200' : 'text-slate-400 hover:text-slate-200'
+                role === 'student'
+                  ? 'bg-white text-emerald-700 shadow-sm dark:bg-emerald-500/25 dark:text-emerald-200 dark:shadow-none'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <BookOpenCheck className="h-3.5 w-3.5" />
@@ -282,7 +314,9 @@ export default function App() {
             <button
               onClick={() => toggleRole('teacher')}
               className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                role === 'teacher' ? 'bg-indigo-500/25 text-indigo-200' : 'text-slate-400 hover:text-slate-200'
+                role === 'teacher'
+                  ? 'bg-white text-indigo-700 shadow-sm dark:bg-indigo-500/25 dark:text-indigo-200 dark:shadow-none'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               <GraduationCap className="h-3.5 w-3.5" />
@@ -295,21 +329,54 @@ export default function App() {
               onClick={() => setShowCalc((v) => !v)}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                 showCalc
-                  ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
-                  : 'border-slate-700/80 bg-slate-800/40 text-slate-200 hover:bg-slate-800'
+                  ? 'border-amber-400 bg-amber-100 text-amber-800 dark:border-amber-500/60 dark:bg-amber-500/20 dark:text-amber-200'
+                  : 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:bg-slate-800'
               }`}
               title={isAr ? 'آلة حاسبة علمية SI' : 'Calculatrice SI'}
             >
-              <Calculator className="h-3.5 w-3.5 text-amber-400" />
+              <Calculator className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               <span className="hidden lg:inline">{isAr ? 'حاسبة' : 'Calc SI'}</span>
             </button>
           )}
 
+          {/* Animated Light / Dark Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="group inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-all duration-200 hover:border-amber-400/70 hover:bg-amber-50 hover:text-amber-700 active:scale-95 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-amber-400/60 dark:hover:bg-slate-800 dark:hover:text-amber-300"
+            title={
+              theme === 'dark'
+                ? isAr
+                  ? 'التبديل إلى الوضع النهاري'
+                  : 'Passer au mode clair'
+                : isAr
+                  ? 'التبديل إلى الوضع الليلي'
+                  : 'Passer au mode sombre'
+            }
+            aria-label={
+              theme === 'dark'
+                ? isAr
+                  ? 'التبديل إلى الوضع النهاري'
+                  : 'Passer au mode clair'
+                : isAr
+                  ? 'التبديل إلى الوضع الليلي'
+                  : 'Passer au mode sombre'
+            }
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5 text-amber-400 transition-transform duration-300 group-hover:rotate-45" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 text-indigo-600 transition-transform duration-300 group-hover:-rotate-12" />
+            )}
+            <span className="hidden xl:inline">
+              {theme === 'dark' ? (isAr ? 'نهاري' : 'Clair') : isAr ? 'ليلي' : 'Sombre'}
+            </span>
+          </button>
+
           <button
             onClick={() => setLang((l) => (l === 'fr' ? 'ar' : 'fr'))}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/40 px-3 py-1.5 text-xs font-semibold text-slate-100 transition hover:border-sky-500/50 hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100/80 px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-100 dark:hover:border-sky-500/50 dark:hover:bg-slate-800"
           >
-            <Languages className="h-3.5 w-3.5 text-sky-400" />
+            <Languages className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
             {isAr ? 'FR' : 'العربية'}
           </button>
         </div>
@@ -320,6 +387,7 @@ export default function App() {
         {screen === 'courses' && (
           <ClassCoursesView
             lang={lang}
+            theme={theme}
             level={currentLevel}
             stream={currentStream}
             role={role}
@@ -332,7 +400,9 @@ export default function App() {
         )}
 
         {screen === 'overview' && (
-          <CurriculumOverview lang={lang} onSelectLab={(lab) => launchLab(lab, 'lab')} />
+          <div className="light-adaptive-panel h-full">
+            <CurriculumOverview lang={lang} onSelectLab={(lab) => launchLab(lab, 'lab')} />
+          </div>
         )}
 
         {screen === 'lab' && (
@@ -340,26 +410,28 @@ export default function App() {
             {/* Spacious 3D Viewport (~65–72% width even on scaled laptops!) */}
             <div className="relative flex min-h-[300px] min-w-0 flex-1 flex-col overflow-hidden">
               {/* Clean Lab Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#0f172a]/90 px-4 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-4 py-2 dark:border-slate-800/80 dark:bg-[#0f172a]/90">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[10px]">
-                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono font-semibold text-sky-300">
+                    <span className="rounded bg-sky-100 px-1.5 py-0.5 font-mono font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
                       {activeLab.levels.join(' / ')} • {activeLab.semester}
                     </span>
                     <span className="truncate font-mono text-slate-500">{activeLab.curriculumId}</span>
                   </div>
-                  <h1 className={`mt-0.5 truncate font-bold text-white ${projectorMode ? 'text-lg' : 'text-sm'}`}>
+                  <h1 className={`mt-0.5 truncate font-bold text-slate-900 dark:text-white ${projectorMode ? 'text-lg' : 'text-sm'}`}>
                     {activeLab.title[lang]}
                   </h1>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Dual Mode Switcher */}
-                  <div className="inline-flex rounded-lg border border-slate-700 bg-[#0b1020] p-0.5">
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-[#0b1020]">
                     <button
                       onClick={() => switchLabMode('lab')}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
-                        labMode === 'lab' ? 'bg-sky-500/25 text-sky-200' : 'text-slate-400 hover:text-slate-200'
+                        labMode === 'lab'
+                          ? 'bg-white text-sky-700 shadow-sm dark:bg-sky-500/25 dark:text-sky-200 dark:shadow-none'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                       }`}
                     >
                       <FlaskConical className="h-3 w-3" />
@@ -368,7 +440,9 @@ export default function App() {
                     <button
                       onClick={() => switchLabMode('real')}
                       className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
-                        labMode === 'real' ? 'bg-amber-500/25 text-amber-200' : 'text-slate-400 hover:text-slate-200'
+                        labMode === 'real'
+                          ? 'bg-white text-amber-700 shadow-sm dark:bg-amber-500/25 dark:text-amber-200 dark:shadow-none'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                       }`}
                     >
                       <Globe2 className="h-3 w-3" />
@@ -380,24 +454,28 @@ export default function App() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => setPlaying((p) => !p)}
-                      className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-100 hover:bg-slate-700"
+                      className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:hover:bg-slate-700"
                       title={playing ? (isAr ? 'إيقاف' : 'Pause') : isAr ? 'تشغيل' : 'Play'}
                     >
-                      {playing ? <Pause className="h-3.5 w-3.5 text-amber-400" /> : <Play className="h-3.5 w-3.5 text-emerald-400" />}
+                      {playing ? (
+                        <Pause className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      )}
                     </button>
                     <button
                       onClick={() => {
                         setResetSignal((n) => n + 1);
                         setSimTime(0);
                       }}
-                      className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 hover:bg-slate-700"
+                      className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
                       title={isAr ? 'إعادة التجربة' : 'Réinitialiser'}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => setCameraResetSignal((n) => n + 1)}
-                      className="rounded-lg border border-slate-700 bg-slate-800/80 p-1.5 text-slate-200 hover:bg-slate-700"
+                      className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
                       title={isAr ? 'توسيط الكاميرا' : 'Recentrer la caméra'}
                     >
                       <Camera className="h-3.5 w-3.5" />
@@ -421,12 +499,12 @@ export default function App() {
                 />
 
                 {computed.statusNote && !hideResults && (
-                  <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-500/30 bg-[#0b1020]/85 px-3 py-1.5 text-xs font-semibold text-sky-300 shadow-lg backdrop-blur">
+                  <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
                     {computed.statusNote[lang].replace(/\u20D7/g, '')}
                   </div>
                 )}
 
-                <div className="pointer-events-none absolute bottom-2.5 end-3 rounded-lg bg-[#0b1020]/75 px-2.5 py-1 text-[10px] text-slate-400 backdrop-blur">
+                <div className="pointer-events-none absolute bottom-2.5 end-3 rounded-lg bg-white/85 px-2.5 py-1 text-[10px] font-medium text-slate-600 shadow-sm backdrop-blur dark:bg-[#0b1020]/75 dark:text-slate-400 dark:shadow-none">
                   {isAr ? 'اسحب للدوران • عجلة الفأرة للتكبير' : 'Glisser : orbite • Molette : zoom'}
                 </div>
               </div>
@@ -434,18 +512,18 @@ export default function App() {
 
             {/* Clean, Decluttered 3-Tab Right Inspector Panel */}
             <aside
-              className={`flex w-full min-w-0 shrink-0 flex-col border-s border-slate-800/80 bg-[#11182c] ${
+              className={`flex w-full min-w-0 shrink-0 flex-col border-s border-slate-200 bg-slate-50 dark:border-slate-800/80 dark:bg-[#11182c] ${
                 projectorMode ? 'md:w-[360px] lg:w-[400px]' : 'md:w-[335px] lg:w-[375px] xl:w-[400px]'
               }`}
             >
               {/* 3 Clean Tabs */}
-              <div className="grid shrink-0 grid-cols-3 border-b border-slate-800/80 bg-[#0d1426] p-1.5 text-xs font-semibold">
+              <div className="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-200 bg-white p-1.5 text-xs font-semibold dark:border-slate-800/80 dark:bg-[#0d1426]">
                 <button
                   onClick={() => setInspectorTab('manipulate')}
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
                     inspectorTab === 'manipulate'
-                      ? 'bg-sky-500/20 text-sky-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-transparent dark:hover:text-slate-200'
                   }`}
                 >
                   <Sliders className="h-3.5 w-3.5" />
@@ -455,8 +533,8 @@ export default function App() {
                   onClick={() => setInspectorTab('course')}
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
                     inspectorTab === 'course'
-                      ? 'bg-emerald-500/20 text-emerald-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-transparent dark:hover:text-slate-200'
                   }`}
                 >
                   <BookOpen className="h-3.5 w-3.5" />
@@ -466,8 +544,8 @@ export default function App() {
                   onClick={() => setInspectorTab('notebook')}
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 transition ${
                     inspectorTab === 'notebook'
-                      ? 'bg-indigo-500/20 text-indigo-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-transparent dark:hover:text-slate-200'
                   }`}
                 >
                   <ClipboardList className="h-3.5 w-3.5" />
@@ -481,15 +559,15 @@ export default function App() {
                   <>
                     {/* Compact Real-World Challenge Banner (only in Application Réelle mode) */}
                     {labMode === 'real' && (
-                      <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
-                        <div className="font-semibold text-amber-300">{pedagogy.realWorld.title[lang]}</div>
-                        <p className="text-slate-200">{pedagogy.realWorld.challenge[lang]}</p>
+                      <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-500/40 dark:bg-amber-500/10">
+                        <div className="font-semibold text-amber-800 dark:text-amber-300">{pedagogy.realWorld.title[lang]}</div>
+                        <p className="text-slate-700 dark:text-slate-200">{pedagogy.realWorld.challenge[lang]}</p>
                         {goalCheck && (
                           <div
                             className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 font-semibold ${
                               goalCheck.passed
-                                ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
-                                : 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                : 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200'
                             }`}
                           >
                             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -502,32 +580,35 @@ export default function App() {
                     {/* Live Measurements */}
                     <div className="grid grid-cols-2 gap-2">
                       {computed.outputs.map((out) => (
-                        <div key={out.symbol} className="rounded-xl border border-slate-800/80 bg-[#0d1426] p-2.5">
-                          <div className="flex items-center justify-between text-[10px] text-slate-400">
+                        <div
+                          key={out.symbol}
+                          className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm shadow-slate-200/40 dark:border-slate-800/80 dark:bg-[#0d1426] dark:shadow-none"
+                        >
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                             <span className="truncate">{out.label[lang]}</span>
-                            <span className="font-mono text-slate-500">{out.symbol}</span>
+                            <span className="font-mono text-slate-400 dark:text-slate-500">{out.symbol}</span>
                           </div>
                           <div
                             className={`mt-1 font-mono font-bold ${projectorMode ? 'text-lg' : 'text-base'} ${
-                              hideResults ? 'select-none text-slate-600 blur-[4px]' : accentClasses[out.accent || 'sky']
+                              hideResults ? 'select-none text-slate-400 blur-[4px] dark:text-slate-600' : accentClasses[out.accent || 'sky']
                             }`}
                           >
                             {hideResults ? '???' : out.value}{' '}
-                            <span className="text-xs font-normal text-slate-400">{out.unit}</span>
+                            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{out.unit}</span>
                           </div>
                         </div>
                       ))}
                     </div>
 
                     {/* Sliders */}
-                    <div className="space-y-3 rounded-xl border border-slate-800/80 bg-[#0d1426] p-3.5">
+                    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/40 dark:border-slate-800/80 dark:bg-[#0d1426] dark:shadow-none">
                       {activeLab.params.map((p) => (
                         <div key={p.key} className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-300">
-                              {p.label[lang]} <span className="font-mono text-slate-500">({p.symbol})</span>
+                            <span className="text-slate-700 dark:text-slate-300">
+                              {p.label[lang]} <span className="font-mono text-slate-400 dark:text-slate-500">({p.symbol})</span>
                             </span>
-                            <span className="font-mono font-semibold text-sky-300">
+                            <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">
                               {p.type === 'select'
                                 ? p.options?.find((o) => o.value === safeParams[p.key])?.label[lang]
                                 : `${safeParams[p.key]} ${p.unit}`}
@@ -541,8 +622,8 @@ export default function App() {
                                   onClick={() => setParams((prev) => ({ ...prev, [p.key]: opt.value }))}
                                   className={`flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
                                     safeParams[p.key] === opt.value
-                                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-500/50'
-                                      : 'bg-slate-800/70 text-slate-400 hover:text-slate-200'
+                                      ? 'bg-sky-100 text-sky-800 ring-1 ring-sky-400/60 dark:bg-sky-500/25 dark:text-sky-200 dark:ring-sky-500/50'
+                                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 dark:bg-slate-800/70 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
                                   }`}
                                 >
                                   {opt.label[lang]}
@@ -575,7 +656,7 @@ export default function App() {
                             setParams({ ...sc.params });
                             setResetSignal((n) => n + 1);
                           }}
-                          className="rounded-lg border border-slate-700/80 bg-[#0d1426] px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-sky-500/50 hover:text-sky-300"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm shadow-slate-200/40 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0d1426] dark:text-slate-300 dark:shadow-none dark:hover:border-sky-500/50 dark:hover:bg-[#0d1426] dark:hover:text-sky-300"
                         >
                           {sc.label[lang]}
                         </button>
@@ -583,35 +664,39 @@ export default function App() {
                     </div>
 
                     {/* Live Graph */}
-                    {computed.graph && !hideResults && <ChartPanel graph={computed.graph} lang={lang} />}
+                    {computed.graph && !hideResults && (
+                      <div className="light-adaptive-panel rounded-xl">
+                        <ChartPanel graph={computed.graph} lang={lang} />
+                      </div>
+                    )}
                   </>
                 )}
 
                 {inspectorTab === 'course' && (
                   <div className="space-y-3 text-xs">
-                    <div className="rounded-xl border border-slate-800 bg-[#0d1426] p-3.5 space-y-2">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/40 dark:border-slate-800 dark:bg-[#0d1426] dark:shadow-none">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {isAr ? 'ملخص الدرس الرسمي' : 'Synthèse officielle'}
                       </div>
-                      <p className="leading-relaxed text-slate-200">{pedagogy.courseSheet.summary[lang]}</p>
+                      <p className="leading-relaxed text-slate-700 dark:text-slate-200">{pedagogy.courseSheet.summary[lang]}</p>
                     </div>
 
-                    <div className="rounded-xl border border-slate-800 bg-[#0d1426] p-3.5 space-y-1.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-400">
+                    <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/40 dark:border-slate-800 dark:bg-[#0d1426] dark:shadow-none">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                         {isAr ? 'القوانين الأساسية (SI)' : 'Relations clés (SI)'}
                       </div>
-                      <div dir="ltr" className="space-y-1 font-mono text-[11px] text-emerald-300">
+                      <div dir="ltr" className="space-y-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
                         {activeLab.equations.map((eq) => (
                           <div key={eq}>• {eq}</div>
                         ))}
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-slate-800 bg-[#0d1426] p-3.5 space-y-1.5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                    <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/40 dark:border-slate-800 dark:bg-[#0d1426] dark:shadow-none">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                         {isAr ? 'الملاحظات والتفسيرات' : 'Constats & Interprétations'}
                       </div>
-                      <ul className="space-y-1.5 text-slate-300">
+                      <ul className="space-y-1.5 text-slate-700 dark:text-slate-300">
                         {pedagogy.courseSheet.observations.map((o, i) => (
                           <li key={i}>• {o[lang]}</li>
                         ))}
@@ -620,7 +705,7 @@ export default function App() {
 
                     <button
                       onClick={() => setShowCourseModal(true)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
+                      className="btn-shimmer flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400"
                     >
                       <BookOpen className="h-4 w-4" />
                       {isAr ? 'فتح الدرس الكامل والاختبار التقييمي (Quiz)' : 'Ouvrir la Fiche complète & Quiz Examen'}
@@ -631,23 +716,27 @@ export default function App() {
                 {inspectorTab === 'notebook' && (
                   <div className="space-y-3">
                     {role === 'teacher' && (
-                      <TeacherPanel
-                        lab={activeLab}
-                        sheet={pedagogy.courseSheet}
-                        lang={lang}
-                        hideResults={hideResults}
-                        onToggleHideResults={() => setHideResults((h) => !h)}
-                        projectorMode={projectorMode}
-                        onToggleProjectorMode={() => setProjectorMode((p) => !p)}
-                      />
+                      <div className="light-adaptive-panel rounded-xl">
+                        <TeacherPanel
+                          lab={activeLab}
+                          sheet={pedagogy.courseSheet}
+                          lang={lang}
+                          hideResults={hideResults}
+                          onToggleHideResults={() => setHideResults((h) => !h)}
+                          projectorMode={projectorMode}
+                          onToggleProjectorMode={() => setProjectorMode((p) => !p)}
+                        />
+                      </div>
                     )}
-                    <LabNotebook
-                      lab={activeLab}
-                      params={safeParams}
-                      outputs={computed.outputs}
-                      lang={lang}
-                      studentName={profile?.name}
-                    />
+                    <div className="light-adaptive-panel rounded-xl">
+                      <LabNotebook
+                        lab={activeLab}
+                        params={safeParams}
+                        outputs={computed.outputs}
+                        lang={lang}
+                        studentName={profile?.name}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -657,15 +746,21 @@ export default function App() {
       </main>
 
       {showCourseModal && (
-        <CourseModal
-          lab={activeLab}
-          sheet={pedagogy.courseSheet}
-          lang={lang}
-          onClose={() => setShowCourseModal(false)}
-        />
+        <div className="light-adaptive-panel contents">
+          <CourseModal
+            lab={activeLab}
+            sheet={pedagogy.courseSheet}
+            lang={lang}
+            onClose={() => setShowCourseModal(false)}
+          />
+        </div>
       )}
 
-      {showCalc && <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />}
+      {showCalc && (
+        <div className="light-adaptive-panel contents">
+          <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />
+        </div>
+      )}
     </div>
   );
 }

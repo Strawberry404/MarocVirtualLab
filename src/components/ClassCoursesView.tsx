@@ -15,9 +15,11 @@ import {
 import { OFFICIAL_COURSES, OfficialCourseEntry } from '../data/courseCatalog';
 import { ALL_LABS } from '../labs';
 import { Domain, LabDefinition, Lang } from '../types/lab';
+import { PhysicsBackdrop } from './PhysicsBackdrop';
 
 export interface ClassCoursesViewProps {
   lang: Lang;
+  theme?: 'light' | 'dark';
   level: string; // ex: '2BAC', '1BAC', 'TC', '3AC', '2AC', '1AC', '6AP'...
   stream: string; // ex: 'PC', 'SVT', 'SM', 'Sc. Ex', 'TCS', 'TCT', 'Commun'
   role: 'student' | 'teacher';
@@ -77,37 +79,44 @@ const DOMAIN_META: Record<Domain, { fr: string; ar: string; badgeClass: string }
   Électricité: {
     fr: 'Électricité',
     ar: 'الكهرباء',
-    badgeClass: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    badgeClass:
+      'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300',
   },
   Mécanique: {
     fr: 'Mécanique',
     ar: 'الميكانيك',
-    badgeClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    badgeClass:
+      'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
   },
   Optique: {
     fr: 'Optique',
     ar: 'البصريات',
-    badgeClass: 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300',
+    badgeClass:
+      'border-cyan-300 bg-cyan-50 text-cyan-800 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300',
   },
   Chimie: {
     fr: 'Chimie',
     ar: 'الكيمياء',
-    badgeClass: 'border-violet-500/30 bg-violet-500/10 text-violet-300',
+    badgeClass:
+      'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300',
   },
   Ondes: {
     fr: 'Ondes',
     ar: 'الموجات',
-    badgeClass: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+    badgeClass:
+      'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300',
   },
   Nucléaire: {
     fr: 'Nucléaire',
     ar: 'النووي',
-    badgeClass: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+    badgeClass:
+      'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300',
   },
   Matière: {
     fr: 'Matière',
     ar: 'المادة',
-    badgeClass: 'border-teal-500/30 bg-teal-500/10 text-teal-300',
+    badgeClass:
+      'border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300',
   },
 };
 
@@ -128,6 +137,7 @@ function matchesClass(course: OfficialCourseEntry, level: string, stream: string
 
 export function ClassCoursesView({
   lang,
+  theme = 'light',
   level,
   stream,
   role,
@@ -226,14 +236,20 @@ export function ClassCoursesView({
   };
 
   return (
-    <div dir={isAr ? 'rtl' : 'ltr'} className="h-full overflow-y-auto overflow-x-hidden bg-[#0b1020] px-4 py-6 sm:px-6">
-      <div className="mx-auto max-w-5xl space-y-6">
+    <div
+      dir={isAr ? 'rtl' : 'ltr'}
+      className="relative h-full overflow-y-auto overflow-x-hidden bg-slate-50/90 px-4 py-6 text-slate-900 dark:bg-[#0b1020] dark:text-slate-100 sm:px-6"
+    >
+      {/* Subtle Physics & Chemistry Backdrop */}
+      <PhysicsBackdrop theme={theme} subtle />
+
+      <div className="relative z-10 mx-auto max-w-5xl space-y-6">
         {/* 1. Bandeau de classe propre */}
-        <section className="rounded-2xl border border-slate-800/90 bg-gradient-to-br from-[#111b33] via-[#0f172a] to-[#0b1020] p-5 shadow-xl sm:p-6">
+        <section className="animate-fade-up rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white via-sky-50/60 to-emerald-50/40 p-5 shadow-md shadow-slate-200/60 backdrop-blur-md dark:border-slate-800/90 dark:from-[#111b33] dark:via-[#0f172a] dark:to-[#0b1020] dark:shadow-xl dark:shadow-black/30 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 space-y-2 text-start">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/80 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
                   {role === 'teacher' ? (
                     <GraduationCap className="h-3.5 w-3.5 shrink-0" />
                   ) : (
@@ -249,7 +265,7 @@ export function ClassCoursesView({
                   {studentName ? ` • ${studentName}` : ''}
                 </span>
                 {classLabStats.totalLabs > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <Sparkles className="h-3 w-3 shrink-0" />
                     {isAr
                       ? `${classLabStats.completedLabs} / ${classLabStats.totalLabs} محاكاة منجزة`
@@ -258,17 +274,17 @@ export function ClassCoursesView({
                 )}
               </div>
 
-              <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
                 {levelLabel}
                 {streamLabel && (
-                  <span className="font-semibold text-sky-300">
+                  <span className="font-semibold text-sky-700 dark:text-sky-300">
                     {' '}
                     — {streamLabel}
                   </span>
                 )}
               </h1>
 
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 {isAr
                   ? `${classCourses.length} درساً رسمياً مبرمجاً • ${classLabStats.totalLabs} محاكاة 3D متاحة لهذا القسم`
                   : `${classCourses.length} cours officiels au programme • ${classLabStats.totalLabs} simulations 3D disponibles pour cette classe`}
@@ -278,9 +294,9 @@ export function ClassCoursesView({
             <button
               type="button"
               onClick={onOpenFullIndex}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#0b1020]/80 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-sky-500/50 hover:text-sky-200"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0b1020]/80 dark:text-slate-300 dark:hover:border-sky-500/50 dark:hover:bg-[#11182c] dark:hover:text-sky-200"
             >
-              <Layers className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
               <span>
                 {isAr ? 'عرض البرنامج الكامل (165 درساً)' : 'Voir tout le programme (165 leçons)'}
               </span>
@@ -288,9 +304,9 @@ export function ClassCoursesView({
           </div>
 
           {/* Sélecteur rapide de niveau (3AP..2BAC) */}
-          <div className="mt-5 space-y-3 border-t border-slate-800/80 pt-4">
+          <div className="mt-5 space-y-3 border-t border-slate-200/80 pt-4 dark:border-slate-800/80">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="me-1 text-[11px] font-medium text-slate-400">
+              <span className="me-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {isAr ? 'المستوى :' : 'Niveau :'}
               </span>
               {QUICK_LEVELS.map((lv) => {
@@ -302,8 +318,8 @@ export function ClassCoursesView({
                     onClick={() => handleSelectLevel(lv)}
                     className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold transition ${
                       active
-                        ? 'border-sky-500 bg-sky-500/20 text-sky-200 shadow-sm'
-                        : 'border-slate-800 bg-[#0b1020]/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        ? 'border-sky-600 bg-sky-600 text-white shadow-sm shadow-sky-600/20 dark:border-sky-500 dark:bg-sky-500/20 dark:text-sky-200'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-800 dark:bg-[#0b1020]/80 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
                     }`}
                   >
                     {lv}
@@ -315,7 +331,7 @@ export function ClassCoursesView({
             {/* Sélecteur rapide de filière (TC, 1BAC, 2BAC) */}
             {availableStreams && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="me-1 text-[11px] font-medium text-slate-400">
+                <span className="me-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   {isAr ? 'الشعبة :' : 'Filière :'}
                 </span>
                 {availableStreams.map((st) => {
@@ -327,8 +343,8 @@ export function ClassCoursesView({
                       onClick={() => handleSelectStream(st.value)}
                       className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
                         active
-                          ? 'border-amber-500/70 bg-amber-500/15 text-amber-200'
-                          : 'border-slate-800 bg-[#0b1020]/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                          ? 'border-sky-400 bg-sky-50 font-semibold text-sky-700 shadow-sm dark:border-amber-500/70 dark:bg-amber-500/15 dark:text-amber-200'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-[#0b1020]/80 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
                       }`}
                     >
                       {isAr ? st.ar : st.fr}
@@ -342,7 +358,7 @@ export function ClassCoursesView({
 
         {/* 2. Onglets Semestre + champ recherche léger */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="inline-flex w-fit items-center gap-1 rounded-xl border border-slate-800 bg-[#11182c] p-1">
+          <div className="inline-flex w-fit items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm dark:border-slate-800 dark:bg-[#11182c]">
             {(
               [
                 { id: 'all', fr: 'Tous', ar: 'الكل', count: semesterCounts.all },
@@ -358,14 +374,16 @@ export function ClassCoursesView({
                   onClick={() => setSemester(tab.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'bg-sky-500 text-slate-950 shadow-sm'
-                      : 'text-slate-400 hover:bg-slate-800/70 hover:text-slate-200'
+                      ? 'bg-sky-600 text-white shadow-sm dark:bg-sky-500 dark:text-slate-950'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-200'
                   }`}
                 >
                   <span>{isAr ? tab.ar : tab.fr}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                      active ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                      active
+                        ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
+                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                   >
                     {tab.count}
@@ -376,20 +394,20 @@ export function ClassCoursesView({
           </div>
 
           <div className="relative w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isAr ? 'ابحث عن درس أو تجربة...' : 'Rechercher un cours ou un TP...'}
-              className="w-full rounded-xl border border-slate-800 bg-[#11182c] py-2 pe-8 ps-9 text-xs text-slate-100 placeholder-slate-500 outline-none transition focus:border-sky-500/70"
+              className="w-full rounded-xl border border-slate-200 bg-white/95 py-2 pe-8 ps-9 text-xs text-slate-900 placeholder-slate-400 shadow-sm outline-none transition focus:border-sky-500 dark:border-slate-800 dark:bg-[#11182c] dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-sky-500/70"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label={isAr ? 'مسح البحث' : 'Effacer la recherche'}
-                className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:text-slate-200"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-200"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -399,8 +417,8 @@ export function ClassCoursesView({
 
         {/* 3. Liste numérotée des cours */}
         {visibleCourses.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800/80 bg-[#11182c] px-6 py-12 text-center">
-            <p className="text-sm font-medium text-slate-300">
+          <div className="rounded-2xl border border-slate-200 bg-white/95 px-6 py-12 text-center shadow-sm dark:border-slate-800/80 dark:bg-[#11182c]/90">
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
               {query.trim()
                 ? isAr
                   ? 'لا توجد دروس مطابقة لبحثك في هذا القسم.'
@@ -416,7 +434,7 @@ export function ClassCoursesView({
                   setQuery('');
                   setSemester('all');
                 }}
-                className="mt-3 rounded-lg border border-slate-700 bg-[#0b1020] px-3 py-1.5 text-xs font-medium text-sky-300 hover:border-sky-500/60"
+                className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-[#0b1020] dark:text-sky-300 dark:hover:border-sky-500/60"
               >
                 {isAr ? 'إعادة ضبط الفلاتر' : 'Réinitialiser les filtres'}
               </button>
@@ -434,14 +452,14 @@ export function ClassCoursesView({
               return (
                 <article
                   key={`${course.level}-${course.curriculumId}-${course.number}`}
-                  className="rounded-2xl border border-slate-800/80 bg-[#11182c] p-5 transition hover:border-slate-700/90"
+                  className="card-lift rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm hover:border-sky-300/90 hover:shadow-md dark:border-slate-800 dark:bg-[#11182c]/90 dark:hover:border-slate-700/90"
                 >
                   {/* En-tête du cours */}
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-lg bg-sky-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-sky-300">
+                    <span className="inline-flex items-center rounded-lg bg-sky-100 px-2.5 py-0.5 font-mono text-xs font-bold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
                       {isAr ? `الدرس ${courseNum}` : `Cours ${courseNum}`}
                     </span>
-                    <span className="inline-flex items-center rounded-md border border-slate-700/80 bg-[#0b1020] px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-300">
+                    <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:border-slate-700/80 dark:bg-[#0b1020] dark:text-slate-300">
                       {isAr ? (course.semester === 'S1' ? 'الدورة 1' : 'الدورة 2') : course.semester}
                     </span>
                     <span
@@ -452,31 +470,31 @@ export function ClassCoursesView({
                   </div>
 
                   {/* Titre officiel */}
-                  <h2 className="mt-2.5 text-start text-base font-semibold leading-snug text-slate-100">
+                  <h2 className="mt-2.5 text-start text-base font-semibold leading-snug text-slate-900 dark:text-slate-100">
                     {course.title[lang]}
                   </h2>
 
                   {/* Simulations / Expériences 3D rattachées */}
                   {resolvedLabs.length > 0 ? (
-                    <div className="mt-4 space-y-2 border-t border-slate-800/70 pt-3.5">
+                    <div className="mt-4 space-y-2 border-t border-slate-200/80 pt-3.5 dark:border-slate-800/70">
                       {resolvedLabs.map((lab) => {
                         const isCompleted = completedSet.has(lab.id);
                         return (
                           <div
                             key={lab.id}
-                            className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800/80 bg-[#0b1020]/75 px-3.5 py-2.5 sm:flex-row sm:items-center"
+                            className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/90 px-3.5 py-2.5 dark:border-slate-800/80 dark:bg-[#0b1020]/75 sm:flex-row sm:items-center"
                           >
                             <div className="flex min-w-0 items-center gap-2.5">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
                                 <Box className="h-4 w-4" />
                               </div>
                               <div className="min-w-0 text-start">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-sm font-medium text-slate-100">
+                                  <span className="text-sm font-medium text-slate-800 dark:text-slate-100">
                                     {lab.title[lang]}
                                   </span>
                                   {isCompleted && (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                                       <CheckCircle2 className="h-3 w-3 shrink-0" />
                                       {isAr ? 'منجز' : 'Réussi'}
                                     </span>
@@ -489,7 +507,7 @@ export function ClassCoursesView({
                               <button
                                 type="button"
                                 onClick={() => onLaunchLab(lab, 'lab')}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-sky-400"
+                                className="btn-shimmer inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-sky-600/20 hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:shadow-sky-500/20 dark:hover:bg-sky-400"
                               >
                                 <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
                                 <span>{isAr ? 'تشغيل المحاكاة' : 'Lancer en 3D'}</span>
@@ -497,7 +515,7 @@ export function ClassCoursesView({
                               <button
                                 type="button"
                                 onClick={() => onLaunchLab(lab, 'real')}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:border-amber-400/60 dark:hover:bg-amber-500/20"
                               >
                                 <Globe2 className="h-3.5 w-3.5 shrink-0" />
                                 <span>{isAr ? 'تطبيق واقعي' : 'Application Réelle'}</span>
@@ -508,8 +526,8 @@ export function ClassCoursesView({
                       })}
                     </div>
                   ) : (
-                    <div className="mt-3.5 flex items-center gap-2 border-t border-slate-800/60 pt-3 text-xs text-slate-500">
-                      <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <div className="mt-3.5 flex items-center gap-2 border-t border-slate-200/70 pt-3 text-xs text-slate-500 dark:border-slate-800/60 dark:text-slate-500">
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
                       <span>
                         {isAr
                           ? 'المحاكاة ثلاثية الأبعاد قيد الإعداد — الجذاذة الرسمية مفهرسة'
