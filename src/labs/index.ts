@@ -15,10 +15,22 @@ import { EXTENDED_LABS } from './extendedLabs';
 import { createExtendedScene } from './extendedScene';
 import { WAVE2_LABS } from './wave2Labs';
 import { createWave2Scene } from './wave2Scene';
+import { COMPLETE_A_LABS } from './completeALabs';
+import { createCompleteAScene } from './completeAScene';
+import { COMPLETE_B_LABS } from './completeBLabs';
+import { createCompleteBScene } from './completeBScene';
+import { COMPLETE_C_LABS } from './completeCLabs';
+import { createCompleteCScene } from './completeCScene';
+import { COMPLETE_D_LABS } from './completeDLabs';
+import { createCompleteDScene } from './completeDScene';
 
 const EXTRA_IDS = new Set(EXTRA_LABS.map((l) => l.id));
 const EXTENDED_IDS = new Set(EXTENDED_LABS.map((l) => l.id));
 const WAVE2_IDS = new Set(WAVE2_LABS.map((l) => l.id));
+const COMPLETE_A_IDS = new Set(COMPLETE_A_LABS.map((l) => l.id));
+const COMPLETE_B_IDS = new Set(COMPLETE_B_LABS.map((l) => l.id));
+const COMPLETE_C_IDS = new Set(COMPLETE_C_LABS.map((l) => l.id));
+const COMPLETE_D_IDS = new Set(COMPLETE_D_LABS.map((l) => l.id));
 
 const LAB_STREAMS: Record<string, string[]> = {
   'ohm-law': ['Commun', 'TCS', 'TCT'],
@@ -66,6 +78,10 @@ const ALL_SOURCE = [
   ...EXTRA_LABS,
   ...EXTENDED_LABS,
   ...WAVE2_LABS,
+  ...COMPLETE_A_LABS,
+  ...COMPLETE_B_LABS,
+  ...COMPLETE_C_LABS,
+  ...COMPLETE_D_LABS,
 ];
 
 const RAW_LABS: LabDefinition[] = [1, 2, 3, 4, 5].flatMap((b) =>
@@ -78,15 +94,13 @@ export const ALL_LABS: LabDefinition[] = RAW_LABS.map((l) => ({
 }));
 
 export function createSceneForLab(lab: LabDefinition, labMode: LabMode = 'lab') {
-  if (WAVE2_IDS.has(lab.id)) {
-    return createWave2Scene(lab.id, labMode);
-  }
-  if (EXTENDED_IDS.has(lab.id)) {
-    return createExtendedScene(lab.id, labMode);
-  }
-  if (EXTRA_IDS.has(lab.id)) {
-    return createExtraScene(lab.id, labMode);
-  }
+  if (COMPLETE_A_IDS.has(lab.id)) return createCompleteAScene(lab.id, labMode);
+  if (COMPLETE_B_IDS.has(lab.id)) return createCompleteBScene(lab.id, labMode);
+  if (COMPLETE_C_IDS.has(lab.id)) return createCompleteCScene(lab.id, labMode);
+  if (COMPLETE_D_IDS.has(lab.id)) return createCompleteDScene(lab.id, labMode);
+  if (WAVE2_IDS.has(lab.id)) return createWave2Scene(lab.id, labMode);
+  if (EXTENDED_IDS.has(lab.id)) return createExtendedScene(lab.id, labMode);
+  if (EXTRA_IDS.has(lab.id)) return createExtraScene(lab.id, labMode);
   switch (lab.batch) {
     case 1:
       return createElectricScene(lab.id, labMode);

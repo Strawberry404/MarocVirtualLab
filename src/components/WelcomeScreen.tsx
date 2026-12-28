@@ -253,7 +253,7 @@ export function WelcomeScreen({ lang, onToggleLang, initialProfile, onStart }: W
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-white sm:text-[13px]">
-                  {isAr ? '34 محاكاة فيزيائية 3D' : '34 Simulations Physiques 3D'}
+                  {isAr ? '54 محاكاة فيزيائية 3D' : '54 Simulations Physiques 3D'}
                 </p>
                 <p className="truncate text-[11px] text-slate-400">
                   {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}
@@ -267,7 +267,7 @@ export function WelcomeScreen({ lang, onToggleLang, initialProfile, onStart }: W
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-white sm:text-[13px]">
-                  {isAr ? '100% المنهاج الرسمي FR/AR' : '100 % Programme Officiel FR/AR'}
+                  {isAr ? 'المنهاج الرسمي FR/AR' : 'Programme Officiel FR/AR'}
                 </p>
                 <p className="truncate text-[11px] text-slate-400">
                   {isAr ? 'الابتدائي، الإعدادي والثانوي' : 'Primaire, Collège et Lycée'}
