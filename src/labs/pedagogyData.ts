@@ -1,0 +1,71 @@
+import { CourseSheet, RealWorldApp } from '../types/lab';
+import { COURSE_SHEETS_DATA } from './courseSheetsData';
+import { REAL_WORLD_DATA } from './realWorldData';
+import { EXTENDED_COURSE_SHEETS, EXTENDED_REAL_WORLD } from './extendedPedagogy';
+import { WAVE2_COURSE_SHEETS, WAVE2_REAL_WORLD } from './wave2Pedagogy';
+
+export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
+  ...COURSE_SHEETS_DATA,
+  ...EXTENDED_COURSE_SHEETS,
+  ...WAVE2_COURSE_SHEETS,
+};
+
+export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
+  ...REAL_WORLD_DATA,
+  ...EXTENDED_REAL_WORLD,
+  ...WAVE2_REAL_WORLD,
+};
+
+export interface LabPedagogy {
+  courseSheet: CourseSheet;
+  realWorld: RealWorldApp;
+}
+
+export function getLabPedagogy(
+  labId: string,
+  curriculumId: string,
+  titleFr: string,
+  titleAr: string,
+  hypothesisFr: string,
+  hypothesisAr: string,
+  fileFallback: string,
+  levels: string[],
+  equations: string[],
+  defaultParams: Record<string, number>
+): LabPedagogy {
+  const courseSheet: CourseSheet = ALL_COURSE_SHEETS[labId] ?? {
+    officialFile: fileFallback,
+    stream: levels.join(' / '),
+    objectives: [{ fr: hypothesisFr, ar: hypothesisAr }],
+    summary: {
+      fr: `Fiche officielle du cours « ${titleFr} » (${curriculumId}). ${hypothesisFr}`,
+      ar: `البطاقة الرسمية لدرس « ${titleAr} » (${curriculumId}). ${hypothesisAr}`,
+    },
+    keyPoints: equations.map((eq) => ({ fr: eq, ar: eq })),
+    observations: [
+      {
+        fr: 'Observer la variation des grandeurs mesurables en modifiant un seul paramètre à la fois.',
+        ar: 'ملاحظة تغير المقادير الفيزيائية بتغيير متغير واحد في كل مرة.',
+      },
+    ],
+    interpretations: [{ fr: hypothesisFr, ar: hypothesisAr }],
+    toTest: [
+      {
+        fr: 'Tester les scénarios préconfigurés et vérifier les lois en unités SI.',
+        ar: 'اختبار السيناريوهات الجاهزة والتحقق من القوانين بالوحدات العالمية.',
+      },
+    ],
+  };
+
+  const realWorld: RealWorldApp = ALL_REAL_WORLD[labId] ?? {
+    title: { fr: `Application réelle : ${titleFr}`, ar: `تطبيق واقعي : ${titleAr}` },
+    context: { fr: hypothesisFr, ar: hypothesisAr },
+    challenge: {
+      fr: 'Ajustez les paramètres pour tester le comportement en conditions réelles.',
+      ar: 'اضبط المتغيرات لاختبار السلوك في ظروف واقعية.',
+    },
+    presetParams: defaultParams,
+  };
+
+  return { courseSheet, realWorld };
+}
