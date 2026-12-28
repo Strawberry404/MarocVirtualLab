@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Atom,
@@ -28,7 +28,9 @@ import { StudentProfile, UserRole, WelcomeScreen } from './components/WelcomeScr
 import { ClassCoursesView } from './components/ClassCoursesView';
 import { LabNotebook } from './components/LabNotebook';
 import { TeacherPanel } from './components/TeacherPanel';
-import { SciCalculator } from './components/SciCalculator';
+
+// Chargée à la première ouverture (éditeur mathématique MathLive)
+const SciCalculator = lazy(() => import('./components/SciCalculator').then((m) => ({ default: m.SciCalculator })));
 
 const PROFILE_KEY = 'maroc-virtuallab-profile';
 const PROGRESS_KEY = 'maroc-virtuallab-completed';
@@ -665,7 +667,11 @@ export default function App() {
         />
       )}
 
-      {showCalc && <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />}
+      {showCalc && (
+        <Suspense fallback={null}>
+          <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }
