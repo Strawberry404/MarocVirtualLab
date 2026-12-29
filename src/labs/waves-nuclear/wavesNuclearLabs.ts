@@ -215,12 +215,38 @@ export const WAVES_NUCLEAR_LABS: LabDefinition[] = [
     compute: (p) => {
       const isConductor = p.material === 0 || p.material === 1;
       const lit = p.closed === 1 && isConductor;
+      const rEq = p.material === 0 ? 15 : 18; // Ω (lampe + fil conducteur)
+      const uPile = 4.5;
+      const iNow = lit ? (uPile / rEq) * 1000 : 0;
+      const data = Array.from({ length: 13 }, (_, k) => {
+        const u = k * 0.5;
+        return { x: u, y: lit ? (u / rEq) * 1000 : 0 };
+      });
       return {
         outputs: [
           { label: { fr: 'Type de matériau', ar: 'نوع المادة' }, symbol: 'Type', value: isConductor ? 'Conducteur' : 'Isolant', unit: '', accent: isConductor ? 'emerald' : 'rose' },
           { label: { fr: 'État de la lampe', ar: 'حالة المصباح' }, symbol: 'L', value: lit ? 'Allumée' : 'Éteinte', unit: '', accent: lit ? 'amber' : 'sky' },
         ],
         statusNote: lit ? { fr: 'Le courant circule !', ar: 'التيار يمر!' } : { fr: 'Pas de courant', ar: 'لا يوجد تيار' },
+        graph: {
+          title: { fr: 'Intensité du courant I(U) selon le matériau et l’interrupteur', ar: 'شدة التيار I(U) حسب المادة وقاطع التيار' },
+          xLabel: 'U (V)',
+          yLabel: 'I (mA)',
+          xMin: 0,
+          xMax: 6,
+          yMin: 0,
+          yMax: 420,
+          series: [
+            {
+              label: lit ? 'I(U) — Circuit fermé' : 'I(U) = 0 (Ouvert / Isolant)',
+              color: lit ? '#34d399' : '#fb7185',
+              data,
+            },
+          ],
+          markers: [
+            { x: uPile, y: iNow, label: `U=4,5 V (${iNow.toFixed(0)} mA)`, color: '#fbbf24' },
+          ],
+        },
       };
     },
   },

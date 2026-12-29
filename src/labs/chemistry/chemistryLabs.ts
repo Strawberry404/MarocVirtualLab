@@ -138,12 +138,38 @@ export const CHEMISTRY_LABS: LabDefinition[] = [
       const nE = Q / F;
       const dmZn = (nE / 2) * 65.4;
       const dmCu = (nE / 2) * 63.5;
+      const c0 = 0.5; // mol/L in V = 100 mL per half-cell
+      const vol = 0.1; // L
+      const cuData: { x: number; y: number }[] = [];
+      const znData: { x: number; y: number }[] = [];
+      for (let tMin = 0; tMin <= 120; tMin += 4) {
+        const xMol = ((p.I * 1e-3) * (tMin * 60)) / (2 * F);
+        const dC = Math.min(c0, xMol / vol);
+        cuData.push({ x: tMin, y: Math.max(0, c0 - dC) });
+        znData.push({ x: tMin, y: c0 + dC });
+      }
       return {
         outputs: [
           { label: { fr: 'Charge électrique Q', ar: 'كمية الكهرباء Q' }, symbol: 'Q', value: Q.toFixed(1), unit: 'C', accent: 'sky' },
           { label: { fr: 'Masse Zn consommée', ar: 'كتلة الزنك المستهلكة' }, symbol: 'Δm(Zn)', value: dmZn.toFixed(3), unit: 'g', accent: 'amber' },
           { label: { fr: 'Masse Cu déposée', ar: 'كتلة النحاس المترسبة' }, symbol: 'Δm(Cu)', value: dmCu.toFixed(3), unit: 'g', accent: 'emerald' },
         ],
+        graph: {
+          title: { fr: 'Évolution des concentrations [Cu²⁺](t) et [Zn²⁺](t)', ar: 'تطور التركيزين [Cu²⁺](t) و [Zn²⁺](t)' },
+          xLabel: 't (min)',
+          yLabel: 'C (mol/L)',
+          xMin: 0,
+          xMax: 120,
+          yMin: 0,
+          yMax: 0.8,
+          series: [
+            { label: '[Cu²⁺](t)', color: '#38bdf8', data: cuData },
+            { label: '[Zn²⁺](t)', color: '#fbbf24', data: znData },
+          ],
+          markers: [
+            { x: p.minutes, label: `Δt=${p.minutes} min`, color: '#34d399' },
+          ],
+        },
       };
     },
   },

@@ -486,6 +486,17 @@ export const COMPLETE_A_LABS: LabDefinition[] = [
       const decanted = !isHomogeneous && stir === 0;
       const phases = isHomogeneous ? 1 : 2;
       const clarity = isHomogeneous ? (mix === 0 ? 96 : 92) : decanted ? 82 : Math.max(25, 78 - stir * 0.5);
+      // Solubility / dissolved mass vs added mass in 100 mL water at 20 °C
+      const satLimit = mix === 0 ? 36 : mix === 1 ? 50 : 0;
+      const solubilityData = Array.from({ length: 26 }, (_, k) => {
+        const added = k * 2;
+        const dissolved = mix === 1 ? added : Math.min(added, satLimit);
+        return { x: added, y: dissolved };
+      });
+      const mixMarkers: GraphMarker[] =
+        mix === 0
+          ? [{ x: 36, y: 36, label: 'Saturation NaCl (36 g/100mL)', color: '#fbbf24' }]
+          : [];
 
       return {
         outputs: [
@@ -524,6 +535,23 @@ export const COMPLETE_A_LABS: LabDefinition[] = [
             accent: clarity >= 80 ? 'emerald' : 'amber',
           },
         ],
+        graph: {
+          title: { fr: 'Masse dissoute en fonction de la masse ajoutée (100 mL d’eau)', ar: 'الكتلة المذابة بدلالة الكتلة المضافة (100 mL ماء)' },
+          xLabel: 'm_ajoutée (g)',
+          yLabel: 'm_dissoute (g)',
+          xMin: 0,
+          xMax: 50,
+          yMin: 0,
+          yMax: 55,
+          series: [
+            {
+              label: mix === 0 ? 'Eau + Sel (plateau 36 g)' : mix === 1 ? 'Eau + Sirop (miscible)' : 'Insoluble / Non miscible',
+              color: isHomogeneous ? '#38bdf8' : '#fb7185',
+              data: solubilityData,
+            },
+          ],
+          markers: mixMarkers,
+        },
         statusNote: {
           fr: isHomogeneous
             ? 'Mélange homogène : impossible de distinguer les constituants à l’œil nu.'
@@ -1115,15 +1143,24 @@ export const COMPLETE_A_LABS: LabDefinition[] = [
       const ionNames = ['Cu²⁺', 'Fe²⁺', 'Fe³⁺', 'Zn²⁺', 'Cl⁻'] as const;
       const isPositive = (ion <= 3 && reagent === 1) || (ion === 4 && reagent === 2);
 
-      const precipData: Record<number, { formula: string; colorFr: string; colorAr: string; eq: string }> = {
-        0: { formula: 'Cu(OH)₂ ↓', colorFr: 'Précipité bleu', colorAr: 'راسب أزرق', eq: 'Cu²⁺ + 2 OH⁻ → Cu(OH)₂' },
-        1: { formula: 'Fe(OH)₂ ↓', colorFr: 'Précipité vert', colorAr: 'راسب أخضر', eq: 'Fe²⁺ + 2 OH⁻ → Fe(OH)₂' },
-        2: { formula: 'Fe(OH)₃ ↓', colorFr: 'Précipité rouille', colorAr: 'راسب صدئي', eq: 'Fe³⁺ + 3 OH⁻ → Fe(OH)₃' },
-        3: { formula: 'Zn(OH)₂ ↓', colorFr: 'Précipité blanc', colorAr: 'راسب أبيض', eq: 'Zn²⁺ + 2 OH⁻ → Zn(OH)₂' },
-        4: { formula: 'AgCl ↓', colorFr: 'Précipité blanc (AgCl)', colorAr: 'راسب أبيض (AgCl)', eq: 'Ag⁺ + Cl⁻ → AgCl' },
+      const precipData: Record<number, { formula: string; colorFr: string; colorAr: string; eq: string; mMax: number; hex: string }> = {
+        0: { formula: 'Cu(OH)₂ ↓', colorFr: 'Précipité bleu', colorAr: 'راسب أزرق', eq: 'Cu²⁺ + 2 OH⁻ → Cu(OH)₂', mMax: 97.5, hex: '#38bdf8' },
+        1: { formula: 'Fe(OH)₂ ↓', colorFr: 'Précipité vert', colorAr: 'راسب أخضر', eq: 'Fe²⁺ + 2 OH⁻ → Fe(OH)₂', mMax: 89.9, hex: '#34d399' },
+        2: { formula: 'Fe(OH)₃ ↓', colorFr: 'Précipité rouille', colorAr: 'راسب صدئي', eq: 'Fe³⁺ + 3 OH⁻ → Fe(OH)₃', mMax: 106.9, hex: '#f97316' },
+        3: { formula: 'Zn(OH)₂ ↓', colorFr: 'Précipité blanc', colorAr: 'راسب أبيض', eq: 'Zn²⁺ + 2 OH⁻ → Zn(OH)₂', mMax: 99.4, hex: '#e2e8f0' },
+        4: { formula: 'AgCl ↓', colorFr: 'Précipité blanc (AgCl)', colorAr: 'راسب أبيض (AgCl)', eq: 'Ag⁺ + Cl⁻ → AgCl', mMax: 143.3, hex: '#e2e8f0' },
       };
 
       const pInfo = precipData[ion];
+      const vEq = 4; // mL for complete precipitation of 1 mmol
+      const precipCurve = Array.from({ length: 21 }, (_, k) => {
+        const v = k * 0.5;
+        const mass = isPositive ? pInfo.mMax * Math.min(1, v / vEq) : 0;
+        return { x: v, y: mass };
+      });
+      const ionMarkers: GraphMarker[] = isPositive
+        ? [{ x: vEq, y: pInfo.mMax, label: `${pInfo.formula} (${pInfo.mMax.toFixed(0)} mg)`, color: pInfo.hex }]
+        : [];
 
       return {
         outputs: [
@@ -1156,6 +1193,23 @@ export const COMPLETE_A_LABS: LabDefinition[] = [
             accent: isPositive ? 'amber' : 'sky',
           },
         ],
+        graph: {
+          title: { fr: 'Masse de précipité formé en fonction du volume de réactif', ar: 'كتلة الراسب المتكون بدلالة حجم الكاشف المضاف' },
+          xLabel: reagent === 2 ? 'V(AgNO₃) (mL)' : 'V(NaOH) (mL)',
+          yLabel: 'm_précipité (mg)',
+          xMin: 0,
+          xMax: 10,
+          yMin: 0,
+          yMax: 160,
+          series: [
+            {
+              label: isPositive ? pInfo.formula : 'Aucun précipité',
+              color: isPositive ? pInfo.hex : '#64748b',
+              data: precipCurve,
+            },
+          ],
+          markers: ionMarkers,
+        },
         statusNote: {
           fr:
             reagent === 0

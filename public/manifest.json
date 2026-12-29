@@ -1,0 +1,21 @@
+{
+  "name": "Maroc VirtualLab 3D — Laboratoire Virtuel Physique-Chimie",
+  "short_name": "MarocLab 3D",
+  "description": "Laboratoire virtuel 3D open source aligné sur le programme officiel marocain de Physique-Chimie et Éveil Scientifique (1AP à 2BAC, BIOF FR/AR).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0ea5e9",
+  "background_color": "#f8fafc",
+  "lang": "fr",
+  "categories": ["education", "science"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

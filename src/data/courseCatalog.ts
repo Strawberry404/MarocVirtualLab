@@ -14,6 +14,84 @@ export interface OfficialCourseEntry {
 
 export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
   // =========================================================================
+  // PRIMAIRE — 1AP (1ère Année Primaire / السنة الأولى ابتدائي)
+  // =========================================================================
+  {
+    number: 1,
+    curriculumId: '1ap-ev-chaud-froid',
+    level: '1AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "Le chaud et le froid — L'eau solide et liquide",
+      ar: 'الساخن والبارد — الماء الصلب والسائل',
+    },
+    labIds: ['hot-cold-states'],
+  },
+  {
+    number: 2,
+    curriculumId: '1ap-ev-pousser-tirer',
+    level: '1AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Pousser, tirer et chute des objets (gravité)',
+      ar: 'الدفع والجذب وسقوط الأجسام (الجاذبية)',
+    },
+    labIds: ['push-pull-gravity'],
+  },
+
+  // =========================================================================
+  // PRIMAIRE — 2AP (2ème Année Primaire / السنة الثانية ابتدائي)
+  // =========================================================================
+  {
+    number: 1,
+    curriculumId: '2ap-ev-etats-matiere',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "Les états de la matière (solide, liquide) et l'effet de la chaleur",
+      ar: 'حالات المادة (صلب، سائل) وتأثير الحرارة',
+    },
+    labIds: ['hot-cold-states'],
+  },
+  {
+    number: 2,
+    curriculumId: '2ap-ev-effet-force',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Effet d'une force sur le mouvement d'un objet",
+      ar: 'مفعول القوة على حركة جسم (دفع وجذب)',
+    },
+    labIds: ['push-pull-gravity'],
+  },
+  {
+    number: 3,
+    curriculumId: '2ap-ev-production-son',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Ondes',
+    title: {
+      fr: 'La production et la propagation du son (vibrations)',
+      ar: 'إنتاج الصوت وانتشاره (الاهتزازات)',
+    },
+    labIds: ['sound-vibrations'],
+  },
+
+  // =========================================================================
   // PRIMAIRE — 3AP (3ème Année Primaire / السنة الثالثة ابتدائي)
   // =========================================================================
   {
@@ -146,6 +224,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['forces-machines'],
   },
+  {
+    number: 6,
+    curriculumId: '4ap-ev-energie-conduction-thermique',
+    level: '4AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "L'énergie et la conduction thermique",
+      ar: 'الطاقة والانتشار الحراري (التوصيل الحراري)',
+    },
+    labIds: ['thermal-conduction'],
+  },
 
   // =========================================================================
   // PRIMAIRE — 5AP (5ème Année Primaire / السنة الخامسة ابتدائي)
@@ -205,6 +297,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'فصل مكونات خليط (التصفيق، الترشيح، التبخير)',
     },
     labIds: ['mixture-separation'],
+  },
+  {
+    number: 5,
+    curriculumId: '5ap-ev-alternateur-production-electricite',
+    level: '5AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: "La production d'électricité (alternateur / dynamo)",
+      ar: 'إنتاج الكهرباء (المنوب / الدينامو)',
+    },
+    labIds: ['bicycle-dynamo'],
+  },
+  {
+    number: 6,
+    curriculumId: '5ap-ev-dissolution-facteurs',
+    level: '5AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "La dissolution dans l'eau et ses facteurs",
+      ar: 'الذوبان في الماء والعوامل المؤثرة فيه',
+    },
+    labIds: ['dissolution-factors'],
   },
 
   // =========================================================================
@@ -279,6 +399,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'الوزن والكتلة',
     },
     labIds: ['weight-mass'],
+  },
+  {
+    number: 6,
+    curriculumId: '6ap-ev-consommation-electricite',
+    level: '6AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: "Consommation de l'énergie électrique et rationalisation (Compteur)",
+      ar: 'استهلاك الطاقة الكهربائية وترشيدها (العداد الكهربائي)',
+    },
+    labIds: ['home-electricity-meter'],
   },
 
   // =========================================================================
@@ -396,6 +530,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['kirchhoff-nodes'],
   },
+  {
+    number: 9,
+    curriculumId: '1ac-phys-volume',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: 'Le volume des liquides et des solides (déplacement d’eau)',
+      ar: 'حجم السوائل والأجسام الصلبة (إزاحة الماء)',
+    },
+    labIds: ['volume-displacement'],
+  },
+  {
+    number: 10,
+    curriculumId: '1ac-phys-courant-electrique-continu',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Le courant électrique continu et l’ampèremètre',
+      ar: 'التيار الكهربائي المستمر والأمبيرمتر',
+    },
+    labIds: ['dc-ammeter-current'],
+  },
 
   // =========================================================================
   // COLLÈGE — 2AC (2ème Année Collège / الثانية إعدادي)
@@ -498,6 +660,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['ac-sinusoidal'],
   },
+  {
+    number: 8,
+    curriculumId: '2ac-phys-instruments-optiques',
+    level: '2AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Optique',
+    title: {
+      fr: "Étude d'instruments optiques : la loupe et l'œil humain",
+      ar: 'دراسة بعض الأجهزة البصرية : المكبرة والعين البشرية',
+    },
+    labIds: ['eye-optics-loupe'],
+  },
+  {
+    number: 9,
+    curriculumId: '2ac-phys-installation-electrique-domestique',
+    level: '2AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: "L'installation électrique domestique et sécurité",
+      ar: 'التركيب الكهربائي المنزلي والسلامة الكهربائية',
+    },
+    labIds: ['home-electrical-panel'],
+  },
 
   // =========================================================================
   // COLLÈGE — 3AC (3ème Année Collège / الثالثة إعدادي)
@@ -574,6 +764,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
   },
   {
     number: 6,
+    curriculumId: '6ap-ev-consommation-electricite',
+    level: '6AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: "Consommation de l'énergie électrique et rationalisation (Compteur)",
+      ar: 'استهلاك الطاقة الكهربائية وترشيدها (العداد الكهربائي)',
+    },
+    labIds: ['home-electricity-meter'],
+  },
+  {
+    number: 6,
     curriculumId: '3ac-phys-loi-ohm',
     level: '3AC',
     cycle: 'Collège',
@@ -600,6 +804,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['electric-power-energy'],
   },
+  {
+    number: 8,
+    curriculumId: '3ac-chim-reactions-materiaux-solutions',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Réactions de quelques métaux avec les solutions acides (HCl)',
+      ar: 'تفاعلات بعض الفلزات مع المحاليل الحمضية والقاعدية',
+    },
+    labIds: ['acid-metal-reaction'],
+  },
 
   // =========================================================================
   // LYCÉE — TC (Tronc Commun Scientifique & Technologique / الجذع المشترك)
@@ -616,7 +834,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'La gravitation universelle — Poids et masse',
       ar: 'التجاذب الكوني — الوزن والكتلة',
     },
-    labIds: ['weight-mass'],
+    labIds: ['universal-gravitation', 'weight-mass'],
   },
   {
     number: 2,
@@ -715,6 +933,48 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'المول والتركيز المولي للأنواع الجزيئية في محلول',
     },
     labIds: ['molar-concentration'],
+  },
+  {
+    number: 9,
+    curriculumId: 'tc-phys-equilibre-trois-forces',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['TCS', 'TCT'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Équilibre d'un solide soumis à trois forces non parallèles",
+      ar: 'توازن جسم صلب خاضع لثلاث قوى غير متوازية',
+    },
+    labIds: ['three-forces-equilibrium'],
+  },
+  {
+    number: 10,
+    curriculumId: 'tc-phys-dipole-actif',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['TCS', 'TCT'],
+    domain: 'Électricité',
+    title: {
+      fr: "Caractéristique d'un dipôle actif — Loi de Pouillet",
+      ar: 'مميزة ثنائي القطب النشيط — قانون بويي',
+    },
+    labIds: ['active-dipole-pouillet'],
+  },
+  {
+    number: 11,
+    curriculumId: 'tc-chim-geometrie-molecules',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: 'La géométrie de quelques molécules (VSEPR)',
+      ar: 'هندسة بعض الجزيئات (نموذج VSEPR)',
+    },
+    labIds: ['vsepr-molecular-geometry'],
   },
 
   // =========================================================================
@@ -845,6 +1105,90 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'الكيمياء العضوية : الهياكل الكربونية والمجموعات المميزة',
     },
     labIds: ['organic-molecules'],
+  },
+  {
+    number: 10,
+    curriculumId: '1bac-phys-energie-interne-transfert-thermique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Matière',
+    title: {
+      fr: 'Travail et énergie interne — Transfert thermique (Calorimétrie)',
+      ar: 'الشغل والطاقة الداخلية — الانتقال الحراري (المسعرة)',
+    },
+    labIds: ['thermal-energy'],
+  },
+  {
+    number: 11,
+    curriculumId: '1bac-phys-champ-electrostatique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['SM'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Champ électrostatique et loi de Coulomb (SM)',
+      ar: 'المجال الكهرساكن وقانون كولوم (ع.ر)',
+    },
+    labIds: ['electrostatic-field'],
+  },
+  {
+    number: 12,
+    curriculumId: '1bac-phys-miroir-plan',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Optique',
+    title: {
+      fr: 'Visibilité d’un objet et image donnée par un miroir plan',
+      ar: 'رؤية جسم والصورة المحصل عليها بواسطة مرآة مستوية',
+    },
+    labIds: ['plane-mirror'],
+  },
+  {
+    number: 13,
+    curriculumId: '1bac-chim-conductance-conductivite',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Conductance et conductivité des solutions électrolytiques',
+      ar: 'المواصلة والموصلية للمحاليل الإلكتروليتية',
+    },
+    labIds: ['conductimetry-solution'],
+  },
+  {
+    number: 14,
+    curriculumId: '1bac-chim-reactions-oxydoreduction',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: "Les réactions d'oxydo-réduction",
+      ar: 'تفاعلات الأكسدة والاختزال',
+    },
+    labIds: ['redox-reactions'],
+  },
+  {
+    number: 15,
+    curriculumId: '1bac-phys-energie-potentielle-electrostatique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['SM'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Champ électrostatique uniforme & énergie potentielle (SM)',
+      ar: 'المجال الكهرساكن المنتظم وطاقة الوضع الكهرساكنة (ع.ر)',
+    },
+    labIds: ['uniform-electric-capacitor'],
   },
 
   // =========================================================================
@@ -986,10 +1330,10 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     streams: ['PC', 'SVT', 'SM'],
     domain: 'Mécanique',
     title: {
-      fr: 'Mouvements plans (Projectile dans un champ de pesanteur uniforme)',
-      ar: 'الحركات المستوية (حركة قذيفة في مجال الثقالة المنتظم)',
+      fr: 'Mouvements plans (Projectile & Particule chargée — Force de Lorentz)',
+      ar: 'الحركات المستوية (القذيفة وحركة دقيقة مشحونة — قوة لورنتز)',
     },
-    labIds: ['projectile'],
+    labIds: ['projectile', 'lorentz-charged-particle'],
   },
   {
     number: 11,
@@ -1102,5 +1446,47 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'تفاعلات الأسترة والحلمأة',
     },
     labIds: ['esterification-hydrolysis'],
+  },
+  {
+    number: 19,
+    curriculumId: '2bac-phys-lois-de-newton',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Les lois de Newton (Mouvement rectiligne sur plan incliné)',
+      ar: 'قوانين نيوتن (الحركة المستقيمية على مستوى مائل)',
+    },
+    labIds: ['newton-second-law-cart'],
+  },
+  {
+    number: 20,
+    curriculumId: '2bac-phys-aspects-energetiques-oscillations',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Aspects énergétiques des oscillations mécaniques',
+      ar: 'المظاهر الطاقية للتذبذبات الميكانيكية',
+    },
+    labIds: ['oscillation-energy-diagram'],
+  },
+  {
+    number: 21,
+    curriculumId: '2bac-chim-evolution-spontanee',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: "Critère d'évolution spontanée d'un système chimique (Qr,i vs K)",
+      ar: 'معيار التطور التلقائي لمجموعة كيميائية',
+    },
+    labIds: ['spontaneous-evolution-qr'],
   },
 ];

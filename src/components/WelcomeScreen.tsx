@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import {
   ArrowRight,
-  Atom,
   BookOpenCheck,
   Box,
   Check,
   GraduationCap,
   Languages,
   Moon,
-  Sparkles,
   Sun,
   User,
 } from 'lucide-react';
 import { Cycle, Lang } from '../types/lab';
+import { BrandLogo } from './BrandLogo';
 import { PhysicsBackdrop } from './PhysicsBackdrop';
 
 export type UserRole = 'student' | 'teacher';
@@ -55,7 +54,7 @@ const CYCLE_COLUMNS: CycleColumn[] = [
     titleAr: 'السلك الابتدائي',
     subtitleFr: 'Éveil Scientifique',
     subtitleAr: 'النشاط العلمي',
-    levels: ['3AP', '4AP', '5AP', '6AP'],
+    levels: ['1AP', '2AP', '3AP', '4AP', '5AP', '6AP'],
     accentBorder: 'border-emerald-400/80 dark:border-emerald-500/50',
     accentBg: 'bg-emerald-50/75 dark:bg-emerald-500/[0.07]',
     accentText: 'text-emerald-700 dark:text-emerald-300',
@@ -134,6 +133,193 @@ function resolveInitialLevel(initialProfile?: StudentProfile | null): {
   return { cycle: 'Lycée', level: '2BAC', stream: 'PC' };
 }
 
+/** Subtle Moroccan 5-point emerald-and-crimson emblem icon */
+function MoroccanStarEmblem() {
+  return (
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#c1272d]/12 ring-1 ring-[#c1272d]/30 dark:bg-[#c1272d]/20 dark:ring-[#c1272d]/45">
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
+        <path
+          d="M12 2.5L14.4 9.2L21.5 9.6L16 14L17.9 20.8L12 16.9L6.1 20.8L8 14L2.5 9.6L9.6 9.2L12 2.5Z"
+          fill="#006233"
+          stroke="#c1272d"
+          strokeWidth="1.4"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/** Interactive Pure CSS 3D Orbital Atom & Physics Showcase Card (60 FPS, zero WebGL overhead) */
+function PhysicsShowcaseCard({ isAr, isLight }: { isAr: boolean; isLight: boolean }) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -py * 10, ry: px * 12 });
+  };
+
+  const handleMouseLeave = () => setTilt({ rx: 0, ry: 0 });
+
+  return (
+    <div
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        perspective: '950px',
+      }}
+      className="animate-fade-up relative mx-auto w-full max-w-md lg:max-w-none"
+    >
+      <div
+        style={{
+          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          transition: tilt.rx === 0 && tilt.ry === 0 ? 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)' : 'transform 0.1s linear',
+        }}
+        className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white/85 p-4 shadow-xl shadow-sky-900/10 backdrop-blur-md dark:border-slate-700/80 dark:bg-[#0c1428]/85 dark:shadow-2xl dark:shadow-black/50"
+      >
+        {/* Moroccan Crimson + Emerald refined top hairline */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[3px]">
+          <div className="w-1/2 bg-gradient-to-r from-[#c1272d] to-[#c1272d]/70" />
+          <div className="w-1/2 bg-gradient-to-r from-[#006233]/75 to-[#006233]" />
+        </div>
+
+        {/* Soft inner radial glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-400/20 blur-3xl dark:bg-sky-500/20"
+        />
+
+        {/* Top status row */}
+        <div className="relative z-10 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/90 bg-sky-50/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            {isAr ? 'محاكاة 3D تفاعلية' : 'Laboratoire 3D Interactif'}
+          </span>
+
+          {/* Mini Swinging Harmonic Pendulum */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2 py-0.5 dark:border-slate-700/70 dark:bg-slate-900/70">
+            <svg width="26" height="24" viewBox="0 0 26 24" fill="none" aria-hidden="true">
+              <line x1="4" y1="2" x2="22" y2="2" stroke={isLight ? '#475569' : '#94a3b8'} strokeWidth="1.8" strokeLinecap="round" />
+              <g className="animate-pendulum-swing" style={{ transformOrigin: '13px 2px' }}>
+                <line x1="13" y1="2" x2="13" y2="17" stroke="#0ea5e9" strokeWidth="1.4" />
+                <circle cx="13" cy="18.5" r="3" fill="#10b981" />
+              </g>
+            </svg>
+            <span dir="ltr" className="font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+              T₀ = 2π√(L/g)
+            </span>
+          </div>
+        </div>
+
+        {/* Center 3D CSS Orbital Atom Stage */}
+        <div className="atom-3d-stage relative mx-auto my-2 flex h-44 w-full items-center justify-center sm:h-48">
+          {/* Floating Scientific Badges around the 3D Atom */}
+          <span
+            dir="ltr"
+            className="animate-float-slow absolute start-1 top-2 rounded-lg border border-sky-200/90 bg-white/90 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-700 shadow-sm dark:border-sky-500/30 dark:bg-slate-900/90 dark:text-sky-300"
+          >
+            E = mc²
+          </span>
+          <span
+            dir="ltr"
+            style={{ animationDelay: '0.8s' }}
+            className="animate-float-reverse absolute end-1 top-4 rounded-lg border border-emerald-200/90 bg-white/90 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-700 shadow-sm dark:border-emerald-500/30 dark:bg-slate-900/90 dark:text-emerald-300"
+          >
+            U = R·I
+          </span>
+          <span
+            dir="ltr"
+            style={{ animationDelay: '1.4s' }}
+            className="animate-float-reverse absolute bottom-3 start-1 rounded-lg border border-indigo-200/90 bg-white/90 px-2 py-0.5 font-mono text-[11px] font-bold text-indigo-700 shadow-sm dark:border-indigo-500/30 dark:bg-slate-900/90 dark:text-indigo-300"
+          >
+            τ = R·C
+          </span>
+          <span
+            dir="ltr"
+            style={{ animationDelay: '0.4s' }}
+            className="animate-float-slow absolute bottom-2 end-1 rounded-lg border border-amber-200/90 bg-white/90 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700 shadow-sm dark:border-amber-500/30 dark:bg-slate-900/90 dark:text-amber-300"
+          >
+            F = G·m₁m₂/d²
+          </span>
+
+          {/* 3D Tilted Orbital Ring 1 (Sky Blue) */}
+          <div
+            aria-hidden="true"
+            className="atom-3d-ring animate-orbit-3d-a absolute h-36 w-36 rounded-full border-2 border-sky-500/75 shadow-[0_0_16px_rgba(14,165,233,0.35)] dark:border-sky-400/80"
+          >
+            <span className="absolute -top-1.5 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8] ring-2 ring-white/80 dark:ring-slate-950" />
+          </div>
+
+          {/* 3D Tilted Orbital Ring 2 (Emerald) */}
+          <div
+            aria-hidden="true"
+            className="atom-3d-ring animate-orbit-3d-b absolute h-36 w-36 rounded-full border-2 border-emerald-500/75 shadow-[0_0_16px_rgba(16,185,129,0.35)] dark:border-emerald-400/80"
+          >
+            <span className="absolute -bottom-1.5 left-1/2 h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-emerald-400 shadow-[0_0_12px_#34d399] ring-2 ring-white/80 dark:ring-slate-950" />
+          </div>
+
+          {/* 3D Tilted Orbital Ring 3 (Indigo / Crimson glint) */}
+          <div
+            aria-hidden="true"
+            className="atom-3d-ring animate-orbit-3d-c absolute h-36 w-36 rounded-full border-2 border-indigo-500/65 shadow-[0_0_14px_rgba(99,102,241,0.3)] dark:border-indigo-400/75"
+          >
+            <span className="absolute top-1/2 -right-1.5 h-3 w-3 -translate-y-1/2 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24] ring-2 ring-white/80 dark:ring-slate-950" />
+          </div>
+
+          {/* Glowing 3D Nucleus Core */}
+          <div className="animate-nucleus-pulse relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 via-sky-600 to-emerald-500 shadow-[0_0_28px_rgba(14,165,233,0.65)] ring-4 ring-sky-400/20">
+            <div className="h-3.5 w-3.5 -translate-x-1 -translate-y-1 rounded-full bg-white/75 blur-[1px]" />
+          </div>
+        </div>
+
+        {/* Bottom Live Oscilloscope Sinusoidal Wave Strip */}
+        <div className="relative z-10 mt-1 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50/90 px-2.5 py-1.5 dark:border-slate-800 dark:bg-[#070d1c]/90">
+          <div className="mb-0.5 flex items-center justify-between text-[10px] font-medium text-slate-500 dark:text-slate-400">
+            <span dir="ltr" className="font-mono text-sky-700 dark:text-sky-300">
+              y(t) = A·sin(ωt + φ)
+            </span>
+            <span>{isAr ? '80 تجربة • 1AP ← 2BAC' : '80 Labs • 1AP → 2BAC'}</span>
+          </div>
+          <div className="relative h-7 w-full overflow-hidden">
+            <div className="absolute inset-0 flex w-[200%] items-center">
+              <svg
+                className="animate-wave-shift h-full w-full"
+                viewBox="0 0 800 36"
+                preserveAspectRatio="none"
+                fill="none"
+                aria-hidden="true"
+              >
+                <line
+                  x1="0"
+                  y1="18"
+                  x2="800"
+                  y2="18"
+                  stroke={isLight ? '#cbd5e1' : '#1e293b'}
+                  strokeDasharray="4 4"
+                  strokeWidth="1"
+                />
+                <path
+                  d="M0 18 Q 25 3, 50 18 T 100 18 T 150 18 T 200 18 T 250 18 T 300 18 T 350 18 T 400 18 T 450 18 T 500 18 T 550 18 T 600 18 T 650 18 T 700 18 T 750 18 T 800 18"
+                  stroke="#0ea5e9"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M0 18 Q 25 31, 50 18 T 100 18 T 150 18 T 200 18 T 250 18 T 300 18 T 350 18 T 400 18 T 450 18 T 500 18 T 550 18 T 600 18 T 650 18 T 700 18 T 750 18 T 800 18"
+                  stroke="#10b981"
+                  strokeOpacity="0.65"
+                  strokeWidth="1.4"
+                />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function WelcomeScreen({
   lang,
   onToggleLang,
@@ -187,22 +373,23 @@ export function WelcomeScreen({
       dir={isAr ? 'rtl' : 'ltr'}
       className="relative h-screen min-h-screen w-full overflow-y-auto overflow-x-hidden bg-gradient-to-br from-slate-50 via-sky-50/50 to-emerald-50/40 text-slate-900 selection:bg-sky-500/20 dark:from-[#070b16] dark:via-[#0b1224] dark:to-[#070b16] dark:text-slate-100 dark:selection:bg-sky-500/30"
     >
-      {/* Animated Physics & Chemistry Backdrop */}
+      {/* Animated Physics, Chemistry & Subtle Moroccan Zellige Backdrop */}
       <PhysicsBackdrop theme={theme} />
 
       {/* Top Navigation Header */}
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-md transition-colors dark:border-white/[0.06] dark:bg-[#070b16]/85">
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-md transition-colors dark:border-white/[0.07] dark:bg-[#070b16]/85">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 text-sky-600 ring-1 ring-sky-500/30 dark:from-sky-400/25 dark:to-indigo-500/25 dark:text-sky-300 dark:ring-sky-400/30">
-              <Atom className="h-5 w-5" />
-            </div>
+            <BrandLogo size={38} className="shrink-0 drop-shadow-sm" />
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
+              <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-base">
                 Maroc VirtualLab 3D
               </span>
-              <span className="hidden items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 sm:inline-flex">
-                <Sparkles className="h-3 w-3 shrink-0" />
+              <span className="hidden items-center gap-1.5 rounded-full border border-[#006233]/25 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#006233] dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 md:inline-flex">
+                <span className="flex items-center gap-0.5" aria-hidden="true">
+                  <span className="h-2 w-2 rounded-full bg-[#c1272d]" />
+                  <span className="h-2 w-2 rounded-full bg-[#006233]" />
+                </span>
                 {isAr
                   ? 'المنهاج الرسمي المغربي • 1AP–2BAC'
                   : 'Programme Officiel Marocain • 1AP–2BAC'}
@@ -212,7 +399,6 @@ export function WelcomeScreen({
 
           {/* Controls: Theme Switcher + Language Switcher */}
           <div className="flex shrink-0 items-center gap-2">
-            {/* Animated Light / Dark Theme Button */}
             <button
               type="button"
               onClick={onToggleTheme}
@@ -248,7 +434,6 @@ export function WelcomeScreen({
               </span>
             </button>
 
-            {/* Language Switcher */}
             <button
               type="button"
               onClick={onToggleLang}
@@ -283,82 +468,94 @@ export function WelcomeScreen({
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 lg:py-6">
-        {/* Hero Section */}
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-6 lg:py-6">
+        {/* Hero Section: Moroccan Identity + 3D Interactive Physics Showcase */}
         <section
-          className="animate-fade-up mx-auto flex w-full max-w-4xl flex-col items-center text-center"
+          className="animate-fade-up grid w-full grid-cols-1 items-center gap-5 lg:grid-cols-12"
           style={{ animationDelay: '40ms' }}
         >
-          {/* Mobile official badge */}
-          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-50 px-3 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 sm:hidden">
-            <Sparkles className="h-3 w-3" />
-            {isAr ? 'المنهاج الرسمي المغربي • 1AP–2BAC' : 'Programme Officiel Marocain • 1AP–2BAC'}
+          {/* Left / Start Column: Moroccan Ribbon, Headline & Benefit Cards */}
+          <div className="flex flex-col items-center text-center lg:col-span-7 lg:items-start lg:text-start">
+            {/* Official Moroccan Curriculum Ribbon */}
+            <div className="mb-3 inline-flex max-w-full items-center gap-2 rounded-full border border-[#006233]/25 bg-white/90 px-3 py-1.5 text-[11px] font-semibold leading-snug text-slate-800 shadow-sm backdrop-blur-sm dark:border-emerald-500/30 dark:bg-[#0d162a]/90 dark:text-slate-100 sm:text-xs">
+              <MoroccanStarEmblem />
+              <span className="text-start">
+                {isAr
+                  ? 'المملكة المغربية • المنهاج الرسمي للفيزياء والكيمياء والنشاط العلمي (1 ابتدائي ← 2 باكالوريا)'
+                  : 'Royaume du Maroc • Programme Officiel Physique-Chimie & Éveil Scientifique (1AP → 2BAC • BIOF)'}
+              </span>
+            </div>
+
+            <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl lg:text-[2.15rem]">
+              {isAr
+                ? 'المختبر الافتراضي ثلاثي الأبعاد للفيزياء والكيمياء'
+                : 'Le Laboratoire Virtuel 3D de Physique-Chimie'}
+            </h1>
+
+            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300/90 sm:text-[15px]">
+              {isAr
+                ? 'أنجزوا مجاناً تجارب فيزيائية وكيميائية حقيقية ثلاثية الأبعاد، مطابقة للمنهاج الرسمي المغربي من الابتدائي إلى الثانية باكالوريا (BIOF).'
+                : 'Manipulez gratuitement de vraies expériences physiques et chimiques en 3D, alignées sur le programme officiel marocain du Primaire au 2ème Bac BIOF.'}
+            </p>
+
+            {/* 3 Benefit Cards — Clean wrapping, zero truncation at ~750px */}
+            <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div
+                className="animate-fade-up card-lift flex items-start gap-2.5 rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-start shadow-md shadow-slate-200/60 backdrop-blur-sm hover:border-sky-300 hover:shadow-lg dark:border-slate-800/90 dark:bg-[#0d1426]/85 dark:shadow-none dark:hover:border-sky-500/40"
+                style={{ animationDelay: '100ms' }}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
+                  <Box className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
+                    {isAr ? '80 محاكاة فيزيائية 3D' : '80 Simulations Physiques 3D'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                    {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="animate-fade-up card-lift flex items-start gap-2.5 rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-start shadow-md shadow-slate-200/60 backdrop-blur-sm hover:border-emerald-300 hover:shadow-lg dark:border-slate-800/90 dark:bg-[#0d1426]/85 dark:shadow-none dark:hover:border-emerald-500/40"
+                style={{ animationDelay: '160ms' }}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                  <BookOpenCheck className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
+                    {isAr ? 'المنهاج الرسمي FR/AR' : 'Programme Officiel FR/AR'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                    {isAr ? 'الابتدائي، الإعدادي والثانوي' : 'Primaire, Collège et Lycée'}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className="animate-fade-up card-lift flex items-start gap-2.5 rounded-xl border border-slate-200/90 bg-white/90 px-3 py-2.5 text-start shadow-md shadow-slate-200/60 backdrop-blur-sm hover:border-indigo-300 hover:shadow-lg dark:border-slate-800/90 dark:bg-[#0d1426]/85 dark:shadow-none dark:hover:border-indigo-500/40"
+                style={{ animationDelay: '220ms' }}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
+                  <GraduationCap className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
+                    {isAr ? 'فضاء التلميذ والأستاذ' : 'Espace Élève & Professeur'}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                    {isAr ? 'دروس، قياسات وعرض للقسم' : 'Cours, mesures et projection'}
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <h1 className="max-w-3xl text-2xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-3xl lg:text-[2.15rem]">
-            {isAr
-              ? 'المختبر الافتراضي ثلاثي الأبعاد للفيزياء والكيمياء — المنهاج المغربي'
-              : 'Le Laboratoire Virtuel 3D de Physique-Chimie du Programme Marocain'}
-          </h1>
-
-          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300/90 sm:text-[15px]">
-            {isAr
-              ? 'أنجزوا مجاناً تجارب فيزيائية حقيقية ثلاثية الأبعاد، مطابقة للمنهاج الرسمي المغربي من الابتدائي إلى الثانية باكالوريا (BIOF).'
-              : 'Manipulez gratuitement de vraies expériences physiques en 3D, alignées sur le programme officiel marocain du Primaire au 2ème Bac BIOF.'}
-          </p>
-
-          {/* 3 Ultra-short Benefit Cards */}
-          <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <div
-              className="animate-fade-up card-lift flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-start shadow-md shadow-slate-200/60 backdrop-blur-sm hover:border-sky-300 hover:shadow-lg dark:border-slate-800/90 dark:bg-[#0d1426]/85 dark:shadow-none dark:hover:border-sky-500/40"
-              style={{ animationDelay: '100ms' }}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/15 dark:text-sky-400">
-                <Box className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-[13px]">
-                  {isAr ? '54 محاكاة فيزيائية 3D' : '54 Simulations Physiques 3D'}
-                </p>
-                <p className="truncate text-[11px] text-slate-600 dark:text-slate-400">
-                  {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className="animate-fade-up card-lift flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-start shadow-md shadow-slate-200/60 backdrop-blur-sm hover:border-emerald-300 hover:shadow-lg dark:border-slate-800/90 dark:bg-[#0d1426]/85 dark:shadow-none dark:hover:border-emerald-500/40"
-              style={{ animationDelay: '160ms' }}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                <BookOpenCheck className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-[13px]">
-                  {isAr ? 'المنهاج الرسمي FR/AR' : 'Programme Officiel FR/AR'}
-                </p>
-                <p className="truncate text-[11px] text-slate-600 dark:text-slate-400">
-                  {isAr ? 'الابتدائي، الإعدادي والثانوي' : 'Primaire, Collège et Lycée'}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className="animate-fade-up card-lift flex items-center gap-3 rounded-xl border border-slate-200/90 bg-white/90 px-3.5 py-2.5 text-start shadow-md shadow-slate-200/60 backdrop-blur-sm hover:border-indigo-300 hover:shadow-lg dark:border-slate-800/90 dark:bg-[#0d1426]/85 dark:shadow-none dark:hover:border-indigo-500/40"
-              style={{ animationDelay: '220ms' }}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
-                <GraduationCap className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-[13px]">
-                  {isAr ? 'فضاء التلميذ والأستاذ' : 'Espace Élève & Professeur'}
-                </p>
-                <p className="truncate text-[11px] text-slate-600 dark:text-slate-400">
-                  {isAr ? 'دروس، قياسات وعرض للقسم' : 'Cours, mesures et projection'}
-                </p>
-              </div>
-            </div>
+          {/* Right / End Column: 3D Orbital Atom & Physics Showcase Card */}
+          <div className="lg:col-span-5">
+            <PhysicsShowcaseCard isAr={isAr} isLight={isLight} />
           </div>
         </section>
 

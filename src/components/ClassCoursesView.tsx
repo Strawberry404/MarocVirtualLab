@@ -28,11 +28,12 @@ export interface ClassCoursesViewProps {
   onChangeLevel: (level: string, stream: string) => void;
   onLaunchLab: (lab: LabDefinition, initialMode?: 'lab' | 'real') => void;
   onOpenFullIndex: () => void;
+  onStartExam?: () => void;
 }
 
 type SemesterFilter = 'all' | 'S1' | 'S2';
 
-const QUICK_LEVELS = ['3AP', '4AP', '5AP', '6AP', '1AC', '2AC', '3AC', 'TC', '1BAC', '2BAC'] as const;
+const QUICK_LEVELS = ['1AP', '2AP', '3AP', '4AP', '5AP', '6AP', '1AC', '2AC', '3AC', 'TC', '1BAC', '2BAC'] as const;
 
 const LEVEL_LABELS: Record<string, { fr: string; ar: string }> = {
   '1AP': { fr: '1ère Année Primaire', ar: 'السنة الأولى ابتدائي' },
@@ -146,6 +147,7 @@ export function ClassCoursesView({
   onChangeLevel,
   onLaunchLab,
   onOpenFullIndex,
+  onStartExam,
 }: ClassCoursesViewProps) {
   const isAr = lang === 'ar';
   const [semester, setSemester] = useState<SemesterFilter>('all');
@@ -264,13 +266,30 @@ export function ClassCoursesView({
                       : 'Mes Cours'}
                   {studentName ? ` • ${studentName}` : ''}
                 </span>
-                {classLabStats.totalLabs > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                    <Sparkles className="h-3 w-3 shrink-0" />
-                    {isAr
-                      ? `${classLabStats.completedLabs} / ${classLabStats.totalLabs} محاكاة منجزة`
-                      : `${classLabStats.completedLabs} / ${classLabStats.totalLabs} TP 3D réussis`}
-                  </span>
+                {role === 'teacher' ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-indigo-300/80 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      {isAr
+                        ? 'وضع الأستاذ • جميع التجارب مفعّلة'
+                        : 'Mode Enseignant • Tous les TP actifs'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <Sparkles className="h-3 w-3 shrink-0" />
+                      {isAr
+                        ? `${classCourses.length} / ${classCourses.length} درس جاهز للعرض`
+                        : `${classCourses.length} / ${classCourses.length} cours prêts (3D)`}
+                    </span>
+                  </>
+                ) : (
+                  classLabStats.totalLabs > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                      <Sparkles className="h-3 w-3 shrink-0" />
+                      {isAr
+                        ? `${classLabStats.completedLabs} / ${classLabStats.totalLabs} محاكاة منجزة`
+                        : `${classLabStats.completedLabs} / ${classLabStats.totalLabs} TP 3D réussis`}
+                    </span>
+                  )
                 )}
               </div>
 
@@ -291,16 +310,28 @@ export function ClassCoursesView({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onOpenFullIndex}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0b1020]/80 dark:text-slate-300 dark:hover:border-sky-500/50 dark:hover:bg-[#11182c] dark:hover:text-sky-200"
-            >
-              <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
-              <span>
-                {isAr ? 'عرض البرنامج الكامل (165 درساً)' : 'Voir tout le programme (165 leçons)'}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onStartExam && (
+                <button
+                  type="button"
+                  onClick={onStartExam}
+                  className="btn-shimmer inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-amber-500/25 transition hover:from-amber-400 hover:to-orange-400"
+                >
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isAr ? 'وضع الامتحان (/20)' : 'Mode Examen (/20)'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenFullIndex}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0b1020]/80 dark:text-slate-300 dark:hover:border-sky-500/50 dark:hover:bg-[#11182c] dark:hover:text-sky-200"
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                <span>
+                  {isAr ? 'عرض البرنامج الكامل (165 درساً)' : 'Voir tout le programme (165 leçons)'}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Sélecteur rapide de niveau (3AP..2BAC) */}
@@ -455,18 +486,26 @@ export function ClassCoursesView({
                   className="card-lift rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm hover:border-sky-300/90 hover:shadow-md dark:border-slate-800 dark:bg-[#11182c]/90 dark:hover:border-slate-700/90"
                 >
                   {/* En-tête du cours */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-lg bg-sky-100 px-2.5 py-0.5 font-mono text-xs font-bold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                      {isAr ? `الدرس ${courseNum}` : `Cours ${courseNum}`}
-                    </span>
-                    <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:border-slate-700/80 dark:bg-[#0b1020] dark:text-slate-300">
-                      {isAr ? (course.semester === 'S1' ? 'الدورة 1' : 'الدورة 2') : course.semester}
-                    </span>
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${domainInfo.badgeClass}`}
-                    >
-                      {isAr ? domainInfo.ar : domainInfo.fr}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center rounded-lg bg-sky-100 px-2.5 py-0.5 font-mono text-xs font-bold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                        {isAr ? `الدرس ${courseNum}` : `Cours ${courseNum}`}
+                      </span>
+                      <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100/90 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:border-slate-700/80 dark:bg-[#0b1020] dark:text-slate-300">
+                        {isAr ? (course.semester === 'S1' ? 'الدورة 1' : 'الدورة 2') : course.semester}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${domainInfo.badgeClass}`}
+                      >
+                        {isAr ? domainInfo.ar : domainInfo.fr}
+                      </span>
+                    </div>
+                    {role === 'teacher' && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3 w-3 shrink-0" />
+                        <span>{isAr ? 'جاهز للقسم' : 'Prêt pour la classe'}</span>
+                      </span>
+                    )}
                   </div>
 
                   {/* Titre officiel */}
@@ -493,10 +532,19 @@ export function ClassCoursesView({
                                   <span className="text-sm font-medium text-slate-800 dark:text-slate-100">
                                     {lab.title[lang]}
                                   </span>
-                                  {isCompleted && (
+                                  {role === 'teacher' ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-indigo-300/80 bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                      {isAr ? 'جاهز للقسم' : 'Prêt pour la classe'}
+                                    </span>
+                                  ) : isCompleted ? (
                                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                                       <CheckCircle2 className="h-3 w-3 shrink-0" />
-                                      {isAr ? 'منجز' : 'Réussi'}
+                                      {isAr ? 'منجز' : 'Fait'}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-300/80 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400">
+                                      {isAr ? 'لم يُجرَّب بعد' : 'Non testé'}
                                     </span>
                                   )}
                                 </div>

@@ -208,12 +208,34 @@ export const EXTRA_LABS: LabDefinition[] = [
       };
       const dRed = calcD(1.51);
       const dViolet = calcD(1.54);
+      // Cauchy dispersion curve n(λ) = A_c + B_c / λ² matching n(700nm)=1.51 and n(400nm)=1.54
+      const cauchyA = 1.495455;
+      const cauchyB = 0.00712727;
+      const cauchyData = Array.from({ length: 61 }, (_, k) => {
+        const lam = 400 + k * 5;
+        const lamUm = lam / 1000;
+        return { x: lam, y: cauchyA + cauchyB / (lamUm * lamUm) };
+      });
       return {
         outputs: [
           { label: { fr: 'Déviation Rouge (700 nm)', ar: 'انحراف الأحمر' }, symbol: 'DR', value: Number.isFinite(dRed) ? dRed.toFixed(1) : 'Réf.', unit: '°', accent: 'rose' },
           { label: { fr: 'Déviation Violet (400 nm)', ar: 'انحراف البنفسجي' }, symbol: 'DV', value: Number.isFinite(dViolet) ? dViolet.toFixed(1) : 'Réf.', unit: '°', accent: 'sky' },
           { label: { fr: 'Écart angulaire', ar: 'الفرق الزاوي' }, symbol: 'ΔD', value: Number.isFinite(dRed) && Number.isFinite(dViolet) ? Math.abs(dViolet - dRed).toFixed(2) : '—', unit: '°', accent: 'amber' },
         ],
+        graph: {
+          title: { fr: 'Courbe de dispersion de Cauchy n(λ)', ar: 'منحنى التبدد لكوشي n(λ)' },
+          xLabel: 'λ (nm)',
+          yLabel: 'n(λ)',
+          xMin: 400,
+          xMax: 700,
+          yMin: 1.5,
+          yMax: 1.55,
+          series: [{ label: 'n(λ) = A + B/λ²', color: '#38bdf8', data: cauchyData }],
+          markers: [
+            { x: 400, y: 1.54, label: 'Violet (400 nm)', color: '#a78bfa' },
+            { x: 700, y: 1.51, label: 'Rouge (700 nm)', color: '#fb7185' },
+          ],
+        },
       };
     },
   },
@@ -479,13 +501,33 @@ export const EXTRA_LABS: LabDefinition[] = [
       },
     ],
     compute: (p) => {
-      const F = Math.abs(p.I) * (p.B * 1e-3) * (p.L * 1e-2);
+      const BL = (p.B * 1e-3) * (p.L * 1e-2);
+      const F = Math.abs(p.I) * BL;
+      const signedF = p.I * BL;
+      const fMax = Math.max(0.05, 10 * BL * 1.15);
+      const forceData = Array.from({ length: 41 }, (_, k) => {
+        const curr = -10 + k * 0.5;
+        return { x: curr, y: curr * BL };
+      });
       return {
         outputs: [
           { label: { fr: 'Force de Laplace', ar: 'شدة قوة لابلاص' }, symbol: 'F', value: (F * 1000).toFixed(1), unit: 'mN', accent: 'sky' },
           { label: { fr: 'Sens de déplacement', ar: 'منحى الحركة' }, symbol: 'Dir', value: p.I > 0 ? '→ Droite' : p.I < 0 ? '← Gauche' : 'Arrêt', unit: '', accent: 'amber' },
         ],
         statusNote: p.I > 0 ? { fr: 'Force dirigée vers la droite', ar: 'القوة موجهة نحو اليمين' } : p.I < 0 ? { fr: 'Force dirigée vers la gauche', ar: 'القوة موجهة نحو اليسار' } : { fr: 'F = 0 N', ar: 'F = 0 N' },
+        graph: {
+          title: { fr: 'Force de Laplace F_L(I) en fonction du courant I', ar: 'قوة لابلاص F_L(I) بدلالة شدة التيار I' },
+          xLabel: 'I (A)',
+          yLabel: 'F_L (N)',
+          xMin: -10,
+          xMax: 10,
+          yMin: -fMax,
+          yMax: fMax,
+          series: [{ label: 'F_L = I · L · B', color: '#38bdf8', data: forceData }],
+          markers: [
+            { x: p.I, y: signedF, label: `I=${p.I} A (${signedF.toFixed(3)} N)`, color: '#fbbf24' },
+          ],
+        },
       };
     },
   },

@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import type { Lang } from '../types/lab';
 
 export interface SceneController {
   scene: THREE.Scene;
@@ -10,21 +11,25 @@ export interface SceneController {
   dispose?: () => void;
 }
 
+export interface CreatedScene {
+  scene: THREE.Scene;
+  cameraPos: [number, number, number];
+  targetPos?: [number, number, number];
+  update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => void;
+  dispose?: () => void;
+}
+
 export interface LabViewportProps {
   labId: string;
+  lang?: Lang;
   params: Record<string, number>;
   playing: boolean;
   hideLabels?: boolean;
   resetSignal: number;
   cameraResetSignal: number;
-  createScene: () => {
-    scene: THREE.Scene;
-    cameraPos: [number, number, number];
-    targetPos?: [number, number, number];
-    update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => void;
-    dispose?: () => void;
-  };
+  createScene: () => CreatedScene | Promise<CreatedScene>;
   onSimTime?: (t: number) => void;
+  onScreenshotReady?: (captureFn: (() => string | null) | null) => void;
 }
 
 function computeFramedCameraPos(
@@ -44,6 +49,7 @@ function computeFramedCameraPos(
 
 export function LabViewport({
   labId,
+  lang = 'fr',
   params,
   playing,
   hideLabels = false,
@@ -51,11 +57,13 @@ export function LabViewport({
   cameraResetSignal,
   createScene,
   onSimTime,
+  onScreenshotReady,
 }: LabViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const paramsRef = useRef(params);
   const playingRef = useRef(playing);
   const hideLabelsRef = useRef(hideLabels);
+  const onScreenshotReadyRef = useRef(onScreenshotReady);
   const elapsedRef = useRef(0);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -63,10 +71,12 @@ export function LabViewport({
     pos: [0, 4, 9],
     target: [0, 0.8, 0],
   });
+  const [loading, setLoading] = useState(true);
 
   paramsRef.current = params;
   playingRef.current = playing;
   hideLabelsRef.current = hideLabels;
+  onScreenshotReadyRef.current = onScreenshotReady;
 
   useEffect(() => {
     elapsedRef.current = 0;
@@ -89,121 +99,171 @@ export function LabViewport({
     const container = containerRef.current;
     if (!container) return;
 
-    const width = container.clientWidth || 800;
-    const height = container.clientHeight || 500;
-    const aspect = width / Math.max(height, 1);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
-
-    renderer.domElement.style.position = 'absolute';
-    renderer.domElement.style.inset = '0';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-
-    const { scene, cameraPos, targetPos = [0, 0.8, 0], update, dispose } = createScene();
-    initCamRef.current = { pos: cameraPos, target: targetPos };
-
-    // Studio IBL Environment Map for realistic PBR reflections on glass, brass, copper & steel
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envRT = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = 0.72;
-    roomEnv.dispose();
-    pmrem.dispose();
-
-    const framedPos = computeFramedCameraPos(cameraPos, targetPos, aspect);
-    const camera = new THREE.PerspectiveCamera(44, aspect, 0.1, 140);
-    camera.position.set(...framedPos);
-    cameraRef.current = camera;
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
-    controls.minDistance = 2.5;
-    controls.maxDistance = 36;
-    controls.maxPolarAngle = Math.PI * 0.495;
-    controls.target.set(...targetPos);
-    controls.update();
-    controlsRef.current = controls;
-
-    elapsedRef.current = 0;
-    let lastTime = performance.now();
-    let lastReported = 0;
+    let cancelled = false;
     let rafId = 0;
+    let resizeObserver: ResizeObserver | null = null;
+    let controls: OrbitControls | null = null;
+    let envRT: THREE.WebGLRenderTarget | null = null;
+    let renderer: THREE.WebGLRenderer | null = null;
+    let disposeFn: (() => void) | undefined;
 
-    const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
+    setLoading(true);
+    onScreenshotReadyRef.current?.(null);
+    container.innerHTML = '';
 
-      if (playingRef.current) {
-        elapsedRef.current += dt;
+    (async () => {
+      const created = await Promise.resolve(createScene());
+      if (cancelled) {
+        created.dispose?.();
+        return;
       }
 
-      try {
-        update(dt, elapsedRef.current, paramsRef.current, playingRef.current);
-      } catch {
-        // Resilient against transient parameter switches
-      }
+      const { scene, cameraPos, targetPos = [0, 0.8, 0], update, dispose } = created;
+      disposeFn = dispose;
+      initCamRef.current = { pos: cameraPos, target: targetPos };
 
-      // Teacher Mode "Masquer résultats": hide 3D floating measurement labels cleanly
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Sprite && obj.userData.isLabLabel) {
-          if (hideLabelsRef.current) {
-            if (obj.userData.prevVis === undefined) obj.userData.prevVis = obj.visible;
-            obj.visible = false;
-          } else if (obj.userData.prevVis !== undefined) {
-            obj.visible = Boolean(obj.userData.prevVis);
-            delete obj.userData.prevVis;
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 500;
+      const aspect = width / Math.max(height, 1);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+
+      renderer.domElement.style.position = 'absolute';
+      renderer.domElement.style.inset = '0';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Studio IBL Environment Map for realistic PBR reflections on glass, brass, copper & steel
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envRT = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envRT.texture;
+      scene.environmentIntensity = 0.72;
+      roomEnv.dispose();
+      pmrem.dispose();
+
+      const framedPos = computeFramedCameraPos(cameraPos, targetPos, aspect);
+      const camera = new THREE.PerspectiveCamera(44, aspect, 0.1, 140);
+      camera.position.set(...framedPos);
+      cameraRef.current = camera;
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 2.5;
+      controls.maxDistance = 36;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.target.set(...targetPos);
+      controls.update();
+      controlsRef.current = controls;
+
+      elapsedRef.current = 0;
+      let lastTime = performance.now();
+      let lastReported = 0;
+
+      const activeRenderer = renderer;
+      const activeControls = controls;
+
+      const animate = (now: number) => {
+        if (cancelled) return;
+        rafId = requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (playingRef.current) {
+          elapsedRef.current += dt;
+        }
+
+        try {
+          update(dt, elapsedRef.current, paramsRef.current, playingRef.current);
+        } catch {
+          // Resilient against transient parameter switches
+        }
+
+        // Teacher Mode "Masquer résultats": hide 3D floating measurement labels cleanly
+        scene.traverse((obj) => {
+          if (obj instanceof THREE.Sprite && obj.userData.isLabLabel) {
+            if (hideLabelsRef.current) {
+              if (obj.userData.prevVis === undefined) obj.userData.prevVis = obj.visible;
+              obj.visible = false;
+            } else if (obj.userData.prevVis !== undefined) {
+              obj.visible = Boolean(obj.userData.prevVis);
+              delete obj.userData.prevVis;
+            }
           }
+        });
+
+        activeControls.update();
+        activeRenderer.render(scene, camera);
+
+        if (onSimTime && now - lastReported > 100) {
+          lastReported = now;
+          onSimTime(elapsedRef.current);
+        }
+      };
+
+      setLoading(false);
+      onScreenshotReadyRef.current?.(() => {
+        if (cancelled) return null;
+        try {
+          activeControls.update();
+          activeRenderer.render(scene, camera);
+          return activeRenderer.domElement.toDataURL('image/png');
+        } catch {
+          return null;
         }
       });
+      rafId = requestAnimationFrame(animate);
 
-      controls.update();
-      renderer.render(scene, camera);
-
-      if (onSimTime && now - lastReported > 100) {
-        lastReported = now;
-        onSimTime(elapsedRef.current);
-      }
-    };
-    rafId = requestAnimationFrame(animate);
-
-    const handleResize = () => {
-      if (!container) return;
-      const w = container.clientWidth || 1;
-      const h = container.clientHeight || 1;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    const resizeObserver = new ResizeObserver(handleResize);
-    resizeObserver.observe(container);
+      const handleResize = () => {
+        if (!container || cancelled) return;
+        const w = container.clientWidth || 1;
+        const h = container.clientHeight || 1;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        activeRenderer.setSize(w, h);
+      };
+      resizeObserver = new ResizeObserver(handleResize);
+      resizeObserver.observe(container);
+    })();
 
     return () => {
-      cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      controls.dispose();
-      envRT.dispose();
-      dispose?.();
-      renderer.dispose();
+      cancelled = true;
+      onScreenshotReadyRef.current?.(null);
+      if (rafId) cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+      controls?.dispose();
+      envRT?.dispose();
+      disposeFn?.();
+      renderer?.dispose();
+      cameraRef.current = null;
+      controlsRef.current = null;
     };
   }, [labId]);
 
   return (
-    <div
-      ref={containerRef}
-      className="relative h-full w-full cursor-grab overflow-hidden bg-[#0a0f1f] active:cursor-grabbing"
-    />
+    <div className="relative h-full w-full overflow-hidden bg-[#0a0f1f]">
+      <div
+        ref={containerRef}
+        className="relative h-full w-full touch-none cursor-grab active:cursor-grabbing"
+      />
+      {loading && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0a0f1f]/90 text-slate-200 backdrop-blur-sm">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-400" />
+          <div className="text-xs font-medium tracking-wide text-sky-200">
+            {lang === 'ar' ? 'جاري تحميل المختبر 3D...' : 'Chargement de la scène 3D...'}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
