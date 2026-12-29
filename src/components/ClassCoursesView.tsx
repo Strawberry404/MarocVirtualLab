@@ -28,11 +28,12 @@ export interface ClassCoursesViewProps {
   onChangeLevel: (level: string, stream: string) => void;
   onLaunchLab: (lab: LabDefinition, initialMode?: 'lab' | 'real') => void;
   onOpenFullIndex: () => void;
+  onStartExam?: () => void;
 }
 
 type SemesterFilter = 'all' | 'S1' | 'S2';
 
-const QUICK_LEVELS = ['3AP', '4AP', '5AP', '6AP', '1AC', '2AC', '3AC', 'TC', '1BAC', '2BAC'] as const;
+const QUICK_LEVELS = ['1AP', '2AP', '3AP', '4AP', '5AP', '6AP', '1AC', '2AC', '3AC', 'TC', '1BAC', '2BAC'] as const;
 
 const LEVEL_LABELS: Record<string, { fr: string; ar: string }> = {
   '1AP': { fr: '1ère Année Primaire', ar: 'السنة الأولى ابتدائي' },
@@ -146,6 +147,7 @@ export function ClassCoursesView({
   onChangeLevel,
   onLaunchLab,
   onOpenFullIndex,
+  onStartExam,
 }: ClassCoursesViewProps) {
   const isAr = lang === 'ar';
   const [semester, setSemester] = useState<SemesterFilter>('all');
@@ -291,16 +293,28 @@ export function ClassCoursesView({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onOpenFullIndex}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0b1020]/80 dark:text-slate-300 dark:hover:border-sky-500/50 dark:hover:bg-[#11182c] dark:hover:text-sky-200"
-            >
-              <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
-              <span>
-                {isAr ? 'عرض البرنامج الكامل (165 درساً)' : 'Voir tout le programme (165 leçons)'}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onStartExam && (
+                <button
+                  type="button"
+                  onClick={onStartExam}
+                  className="btn-shimmer inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-amber-500/25 transition hover:from-amber-400 hover:to-orange-400"
+                >
+                  <Clock className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isAr ? 'وضع الامتحان (/20)' : 'Mode Examen (/20)'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenFullIndex}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0b1020]/80 dark:text-slate-300 dark:hover:border-sky-500/50 dark:hover:bg-[#11182c] dark:hover:text-sky-200"
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                <span>
+                  {isAr ? 'عرض البرنامج الكامل (165 درساً)' : 'Voir tout le programme (165 leçons)'}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Sélecteur rapide de niveau (3AP..2BAC) */}

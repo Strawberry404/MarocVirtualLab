@@ -7,6 +7,8 @@ import { COMPLETE_A_COURSE_SHEETS, COMPLETE_A_REAL_WORLD } from './completeAPeda
 import { COMPLETE_B_COURSE_SHEETS, COMPLETE_B_REAL_WORLD } from './completeBPedagogy';
 import { COMPLETE_C_COURSE_SHEETS, COMPLETE_C_REAL_WORLD } from './completeCPedagogy';
 import { COMPLETE_D_COURSE_SHEETS, COMPLETE_D_REAL_WORLD } from './completeDPedagogy';
+import { WAVE3_PRIMAIRE_COURSE_SHEETS, WAVE3_PRIMAIRE_REAL_WORLD } from './wave3PrimairePedagogy';
+import { WAVE3_LYCEE_COURSE_SHEETS, WAVE3_LYCEE_REAL_WORLD } from './wave3LyceePedagogy';
 
 export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
   ...COURSE_SHEETS_DATA,
@@ -16,6 +18,8 @@ export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
   ...COMPLETE_B_COURSE_SHEETS,
   ...COMPLETE_C_COURSE_SHEETS,
   ...COMPLETE_D_COURSE_SHEETS,
+  ...WAVE3_PRIMAIRE_COURSE_SHEETS,
+  ...WAVE3_LYCEE_COURSE_SHEETS,
 };
 
 export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
@@ -26,6 +30,8 @@ export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
   ...COMPLETE_B_REAL_WORLD,
   ...COMPLETE_C_REAL_WORLD,
   ...COMPLETE_D_REAL_WORLD,
+  ...WAVE3_PRIMAIRE_REAL_WORLD,
+  ...WAVE3_LYCEE_REAL_WORLD,
 };
 
 export interface LabPedagogy {

@@ -18,6 +18,8 @@ import {
   RotateCcw,
   Sliders,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
 import { getLabPedagogy } from './labs/pedagogyData';
@@ -31,6 +33,8 @@ import { ClassCoursesView } from './components/ClassCoursesView';
 import { LabNotebook } from './components/LabNotebook';
 import { TeacherPanel } from './components/TeacherPanel';
 import { SciCalculator } from './components/SciCalculator';
+import { ExamModeModal } from './components/ExamModeModal';
+import { isSoundEnabled, playClick, playVictory, setSoundEnabled } from './utils/soundFx';
 
 const PROFILE_KEY = 'maroc-virtuallab-profile';
 const PROGRESS_KEY = 'maroc-virtuallab-completed';
@@ -115,9 +119,18 @@ export default function App() {
 
   const [labMode, setLabMode] = useState<LabMode>('lab');
   const [showCourseModal, setShowCourseModal] = useState(false);
+  const [showExamModal, setShowExamModal] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
+  const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [hideResults, setHideResults] = useState(false);
   const [projectorMode, setProjectorMode] = useState(false);
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) playClick();
+  };
 
   const initialLab = ALL_LABS.find((l) => l.id === 'dipole-rc') || ALL_LABS[0];
   const [activeLab, setActiveLab] = useState<LabDefinition>(initialLab);
@@ -227,6 +240,7 @@ export default function App() {
 
   useEffect(() => {
     if (goalCheck?.passed && !completedIds.includes(activeLab.id)) {
+      playVictory();
       const next = [...completedIds, activeLab.id];
       setCompletedIds(next);
       try {
@@ -339,6 +353,20 @@ export default function App() {
             </button>
           )}
 
+          {/* Sound Effects Mute / Unmute Toggle */}
+          <button
+            onClick={toggleSound}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              soundOn
+                ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:border-emerald-400/70 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-emerald-300'
+                : 'border-slate-200 bg-slate-100/40 text-slate-400 hover:bg-slate-200/70 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-500'
+            }`}
+            title={soundOn ? (isAr ? 'كتم الصوت' : 'Couper les sons') : isAr ? 'تفعيل الصوت' : 'Activer les sons'}
+            aria-label={soundOn ? (isAr ? 'كتم الصوت' : 'Couper les sons') : isAr ? 'تفعيل الصوت' : 'Activer les sons'}
+          >
+            {soundOn ? <Volume2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <VolumeX className="h-3.5 w-3.5" />}
+          </button>
+
           {/* Animated Light / Dark Theme Toggle */}
           <button
             onClick={toggleTheme}
@@ -396,6 +424,10 @@ export default function App() {
             onChangeLevel={handleChangeLevel}
             onLaunchLab={(lab, mode) => launchLab(lab, mode ?? 'lab')}
             onOpenFullIndex={() => setScreen('overview')}
+            onStartExam={() => {
+              playClick();
+              setShowExamModal(true);
+            }}
           />
         )}
 
@@ -760,6 +792,16 @@ export default function App() {
         <div className="light-adaptive-panel contents">
           <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />
         </div>
+      )}
+
+      {showExamModal && (
+        <ExamModeModal
+          lang={lang}
+          level={currentLevel}
+          stream={currentStream}
+          studentName={profile?.name}
+          onClose={() => setShowExamModal(false)}
+        />
       )}
     </div>
   );

@@ -55,7 +55,7 @@ const CYCLE_COLUMNS: CycleColumn[] = [
     titleAr: 'السلك الابتدائي',
     subtitleFr: 'Éveil Scientifique',
     subtitleAr: 'النشاط العلمي',
-    levels: ['3AP', '4AP', '5AP', '6AP'],
+    levels: ['1AP', '2AP', '3AP', '4AP', '5AP', '6AP'],
     accentBorder: 'border-emerald-400/80 dark:border-emerald-500/50',
     accentBg: 'bg-emerald-50/75 dark:bg-emerald-500/[0.07]',
     accentText: 'text-emerald-700 dark:text-emerald-300',
@@ -318,7 +318,7 @@ export function WelcomeScreen({
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-slate-900 dark:text-white sm:text-[13px]">
-                  {isAr ? '54 محاكاة فيزيائية 3D' : '54 Simulations Physiques 3D'}
+                  {isAr ? '62 محاكاة فيزيائية 3D' : '62 Simulations Physiques 3D'}
                 </p>
                 <p className="truncate text-[11px] text-slate-600 dark:text-slate-400">
                   {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}

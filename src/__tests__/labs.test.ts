@@ -230,15 +230,19 @@ function assertComputeStable(
 }
 
 describe('Catalogue ALL_LABS — Intégrité générale', () => {
-  it('contient exactement 54 TP avec des identifiants uniques', () => {
-    expect(ALL_LABS).toHaveLength(54);
+  it('contient exactement 62 TP avec des identifiants uniques', () => {
+    expect(ALL_LABS).toHaveLength(62);
     const ids = ALL_LABS.map((lab) => lab.id);
     expect(new Set(ids).size).toBe(ALL_LABS.length);
   });
 
-  it('100 % des 75 cours officiels de OFFICIAL_COURSES possèdent au moins une simulation 3D valide', () => {
+  it('100 % des cours officiels de OFFICIAL_COURSES (1AP–2BAC) possèdent au moins une simulation 3D valide', () => {
     const validIds = new Set(ALL_LABS.map((l) => l.id));
-    expect(OFFICIAL_COURSES.length).toBeGreaterThanOrEqual(75);
+    expect(OFFICIAL_COURSES.length).toBeGreaterThanOrEqual(80);
+    const coveredLevels = new Set(OFFICIAL_COURSES.map((c) => c.level));
+    for (const lvl of ['1AP', '2AP', '3AP', '4AP', '5AP', '6AP', '1AC', '2AC', '3AC', 'TC', '1BAC', '2BAC']) {
+      expect(coveredLevels.has(lvl), `Niveau manquant dans OFFICIAL_COURSES : ${lvl}`).toBe(true);
+    }
     for (const c of OFFICIAL_COURSES) {
       expect(c.labIds.length, `Cours vide : [${c.level}] ${c.curriculumId}`).toBeGreaterThan(0);
       for (const lid of c.labIds) {

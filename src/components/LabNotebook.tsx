@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ClipboardList, Copy, PlusCircle, Trash2 } from 'lucide-react';
+import { Check, ClipboardList, Copy, PlusCircle, Printer, Trash2 } from 'lucide-react';
 import { LabDefinition, LabOutput, LabParamDef, Lang } from '../types/lab';
+import { playClick, playMeasure } from '../utils/soundFx';
 
 export interface LabNotebookProps {
   lab: LabDefinition;
@@ -29,6 +30,400 @@ function formatParamValue(param: LabParamDef, value: number | undefined, lang: L
 
 function escapeMdCell(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildPrintableReportHtml(
+  lab: LabDefinition,
+  entries: MeasurementEntry[],
+  lang: Lang,
+  studentName?: string
+): string {
+  const isAr = lang === 'ar';
+  const paramSymbols = new Set(lab.params.map((p) => p.symbol));
+  const referenceOutputs = entries[0]?.outputs ?? [];
+
+  const dateStr = new Date().toLocaleDateString(isAr ? 'ar-MA' : 'fr-FR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const cleanStudent = studentName?.trim() || (isAr ? '........................................' : '........................................');
+  const levelsText = `${lab.levels.join(' / ')} • ${lab.semester}`;
+
+  const paramHeaderCells = lab.params
+    .map((p) => {
+      const unitPart = p.unit ? ` <span class="unit">(${escapeHtml(p.unit)})</span>` : '';
+      return `<th><span dir="ltr">${escapeHtml(p.symbol)}${unitPart}</span></th>`;
+    })
+    .join('');
+
+  const outputHeaderCells = referenceOutputs
+    .map((o) => {
+      const sym = paramSymbols.has(o.symbol) ? `${o.symbol} [${isAr ? 'قياس' : 'mes.'}]` : o.symbol;
+      const unitPart = o.unit ? ` <span class="unit">(${escapeHtml(o.unit)})</span>` : '';
+      return `<th class="out-col"><span dir="ltr">${escapeHtml(sym)}${unitPart}</span></th>`;
+    })
+    .join('');
+
+  const tableRowsHtml = entries
+    .map((entry, idx) => {
+      const paramCells = lab.params
+        .map((p) => {
+          const formatted = formatParamValue(p, entry.params[p.key], lang);
+          const dirAttr = p.type === 'select' ? 'auto' : 'ltr';
+          return `<td><span dir="${dirAttr}">${escapeHtml(formatted)}</span></td>`;
+        })
+        .join('');
+
+      const outputCells = referenceOutputs
+        .map((refOut, oIdx) => {
+          const matched = entry.outputs[oIdx] ?? entry.outputs.find((o) => o.symbol === refOut.symbol);
+          return `<td class="out-val"><span dir="ltr">${escapeHtml(matched ? matched.value : '—')}</span></td>`;
+        })
+        .join('');
+
+      return `<tr><td class="idx-col">${idx + 1}</td>${paramCells}${outputCells}</tr>`;
+    })
+    .join('');
+
+  const equationsHtml =
+    lab.equations.length > 0
+      ? `<section class="card">
+          <h2>${isAr ? 'العلاقات الأساسية للنموذج الفيزيائي' : 'Relations du modèle physique'}</h2>
+          <div class="equations" dir="ltr">
+            ${lab.equations.map((eq) => `<span class="eq-pill">${escapeHtml(eq)}</span>`).join('')}
+          </div>
+        </section>`
+      : '';
+
+  const pageTitle = isAr
+    ? `تقرير التجربة — ${lab.title.ar}`
+    : `Compte-rendu de TP — ${lab.title.fr}`;
+
+  const officialHeader = isAr
+    ? 'المملكة المغربية — تقرير الأشغال التطبيقية في الفيزياء والكيمياء'
+    : 'Royaume du Maroc — Compte-rendu de TP Physique-Chimie';
+
+  const officialSubHeader = isAr
+    ? 'وزارة التربية الوطنية والتعليم الأولي والرياضة • المختبر الافتراضي (BIOF)'
+    : 'Ministère de l’Éducation Nationale • Laboratoire Virtuel (BIOF)';
+
+  return `<!DOCTYPE html>
+<html lang="${isAr ? 'ar' : 'fr'}" dir="${isAr ? 'rtl' : 'ltr'}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(pageTitle)}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: ${
+        isAr
+          ? "'Tahoma', 'Segoe UI', 'Arial', sans-serif"
+          : "'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+      };
+      color: #0f172a;
+      background: #f8fafc;
+      line-height: 1.5;
+      font-size: 13px;
+    }
+    .sheet {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 24px 28px;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    }
+    .toolbar {
+      max-width: 820px;
+      margin: 0 auto 14px auto;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .toolbar button {
+      border: 1px solid #0284c7;
+      background: #0284c7;
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toolbar button.secondary {
+      background: #ffffff;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    header.official {
+      text-align: center;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    header.official .kingdom {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #0f172a;
+      margin: 0 0 4px 0;
+    }
+    header.official .ministry {
+      font-size: 11px;
+      color: #475569;
+      margin: 0;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 18px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .meta-item {
+      font-size: 12.5px;
+    }
+    .meta-label {
+      font-weight: 700;
+      color: #334155;
+    }
+    .meta-value {
+      color: #0f172a;
+    }
+    .meta-full {
+      grid-column: 1 / -1;
+    }
+    .code-badge {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+    section.card {
+      margin-bottom: 16px;
+    }
+    h2 {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0 0 8px 0;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .equations {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .eq-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 3px 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    thead th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: #1e293b;
+    }
+    thead th.out-col {
+      background: #ecfdf5;
+      color: #065f46;
+    }
+    .unit {
+      font-weight: 400;
+      font-size: 10.5px;
+      color: #64748b;
+    }
+    td.idx-col {
+      font-weight: 700;
+      color: #64748b;
+      width: 36px;
+    }
+    td.out-val {
+      font-weight: 700;
+      color: #0369a1;
+    }
+    tbody tr:nth-child(even) {
+      background: #f8fafc;
+    }
+    .conclusion-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 14px 14px 14px;
+      min-height: 110px;
+      background: #ffffff;
+    }
+    .writing-line {
+      height: 24px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+    .signatures {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .sig-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      min-height: 82px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .sig-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .sig-note {
+      font-size: 11.5px;
+      color: #475569;
+      margin-top: 28px;
+    }
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .toolbar {
+        display: none;
+      }
+      .sheet {
+        box-shadow: none;
+        border: none;
+        padding: 0;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" onclick="window.print()">${isAr ? 'طباعة / حفظ بصيغة PDF' : 'Imprimer / Enregistrer en PDF'}</button>
+    <button type="button" class="secondary" onclick="window.close()">${isAr ? 'إغلاق' : 'Fermer'}</button>
+  </div>
+  <main class="sheet">
+    <header class="official">
+      <p class="kingdom">${escapeHtml(officialHeader)}</p>
+      <p class="ministry">${escapeHtml(officialSubHeader)}</p>
+    </header>
+
+    <section class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">${isAr ? 'التلميذ(ة) :' : 'Nom de l’élève :'}</span>
+        <span class="meta-value"> ${escapeHtml(cleanStudent)}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">${isAr ? 'التاريخ :' : 'Date :'}</span>
+        <span class="meta-value"> ${escapeHtml(dateStr)}</span>
+      </div>
+      <div class="meta-item meta-full">
+        <span class="meta-label">${isAr ? 'الدرس / التجربة :' : 'Cours / TP :'}</span>
+        <span class="meta-value"> ${escapeHtml(lab.title[lang])}${isAr ? ` (${escapeHtml(lab.title.fr)})` : ''}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">${isAr ? 'المرجع الرسمي :' : 'ID officiel :'}</span>
+        <span class="code-badge" dir="ltr">${escapeHtml(lab.curriculumId)}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">${isAr ? 'المستوى / الأسدوس :' : 'Niveau / Semestre :'}</span>
+        <span class="meta-value"> ${escapeHtml(levelsText)}</span>
+      </div>
+    </section>
+
+    ${equationsHtml}
+
+    <section class="card">
+      <h2>${isAr ? 'جدول القياسات المسجلة (الوحدات العالمية SI)' : 'Tableau des mesures enregistrées (Unités SI)'}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            ${paramHeaderCells}
+            ${outputHeaderCells}
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRowsHtml}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>${isAr ? 'الاستنتاج والتحليل الشخصي' : 'Conclusion et interprétation'}</h2>
+      <div class="conclusion-box">
+        <div class="writing-line"></div>
+        <div class="writing-line"></div>
+        <div class="writing-line"></div>
+        <div class="writing-line"></div>
+      </div>
+    </section>
+
+    <section class="signatures">
+      <div class="sig-box">
+        <div class="sig-title">${isAr ? 'توقيع التلميذ(ة)' : 'Signature de l’élève'}</div>
+        <div class="sig-note">${isAr ? 'التاريخ :' : 'Fait le :'} ${escapeHtml(dateStr)}</div>
+      </div>
+      <div class="sig-box">
+        <div class="sig-title">${isAr ? 'ملاحظة وتوقيع الأستاذ(ة)' : 'Appréciation & Signature du professeur'}</div>
+        <div class="sig-note">${isAr ? 'النقطة : ............ / 20' : 'Note : ............ / 20'}</div>
+      </div>
+    </section>
+  </main>
+  <script>
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        try {
+          window.focus();
+          window.print();
+        } catch (e) {}
+      }, 250);
+    });
+  </script>
+</body>
+</html>`;
 }
 
 function buildMarkdownReport(
@@ -185,6 +580,7 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
 
     setEntries((prev) => [...prev.filter((e) => e.labId === lab.id), snapshot]);
     setCopied(false);
+    playMeasure();
   };
 
   const handleDeleteEntry = (entryId: number) => {
@@ -200,6 +596,7 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
 
   const handleCopyReport = async () => {
     if (visibleEntries.length === 0) return;
+    playClick();
     const report = buildMarkdownReport(lab, visibleEntries, lang, studentName);
     const success = await copyToClipboard(report);
     if (success) {
@@ -212,6 +609,17 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
         copyTimerRef.current = null;
       }, 2500);
     }
+  };
+
+  const handlePrintPdf = () => {
+    if (visibleEntries.length === 0 || typeof window === 'undefined') return;
+    playClick();
+    const html = buildPrintableReportHtml(lab, visibleEntries, lang, studentName);
+    const printWin = window.open('', '_blank', 'width=920,height=780');
+    if (!printWin) return;
+    printWin.document.open();
+    printWin.document.write(html);
+    printWin.document.close();
   };
 
   const countLabel = isAr
@@ -358,29 +766,42 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
         </div>
       )}
 
-      {/* Copy Markdown Report Button */}
-      <button
-        type="button"
-        onClick={handleCopyReport}
-        disabled={visibleEntries.length === 0}
-        className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-          copied
-            ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
-            : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
-        }`}
-      >
-        {copied ? (
-          <>
-            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>{isAr ? 'تم النسخ!' : 'Copié !'}</span>
-          </>
-        ) : (
-          <>
-            <Copy className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            <span>{isAr ? 'نسخ تقرير التجربة' : 'Copier le compte-rendu TP'}</span>
-          </>
-        )}
-      </button>
+      {/* Export Actions: Copy Markdown Report + Print / PDF */}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleCopyReport}
+          disabled={visibleEntries.length === 0}
+          className={`inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+            copied
+              ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+              : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+          }`}
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span className="truncate">{isAr ? 'تم النسخ!' : 'Copié !'}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span className="truncate">{isAr ? 'نسخ تقرير التجربة' : 'Copier le compte-rendu TP'}</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handlePrintPdf}
+          disabled={visibleEntries.length === 0}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-200 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+          title={isAr ? 'طباعة التقرير أو حفظه بصيغة PDF' : 'Imprimer le compte-rendu ou enregistrer en PDF'}
+        >
+          <Printer className="h-3.5 w-3.5 shrink-0 text-indigo-300" />
+          <span>{isAr ? 'طباعة / PDF' : 'Imprimer / PDF'}</span>
+        </button>
+      </div>
     </section>
   );
 }

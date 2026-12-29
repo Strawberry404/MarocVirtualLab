@@ -14,6 +14,84 @@ export interface OfficialCourseEntry {
 
 export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
   // =========================================================================
+  // PRIMAIRE — 1AP (1ère Année Primaire / السنة الأولى ابتدائي)
+  // =========================================================================
+  {
+    number: 1,
+    curriculumId: '1ap-ev-chaud-froid',
+    level: '1AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "Le chaud et le froid — L'eau solide et liquide",
+      ar: 'الساخن والبارد — الماء الصلب والسائل',
+    },
+    labIds: ['hot-cold-states'],
+  },
+  {
+    number: 2,
+    curriculumId: '1ap-ev-pousser-tirer',
+    level: '1AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Pousser, tirer et chute des objets (gravité)',
+      ar: 'الدفع والجذب وسقوط الأجسام (الجاذبية)',
+    },
+    labIds: ['push-pull-gravity'],
+  },
+
+  // =========================================================================
+  // PRIMAIRE — 2AP (2ème Année Primaire / السنة الثانية ابتدائي)
+  // =========================================================================
+  {
+    number: 1,
+    curriculumId: '2ap-ev-etats-matiere',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "Les états de la matière (solide, liquide) et l'effet de la chaleur",
+      ar: 'حالات المادة (صلب، سائل) وتأثير الحرارة',
+    },
+    labIds: ['hot-cold-states'],
+  },
+  {
+    number: 2,
+    curriculumId: '2ap-ev-effet-force',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Effet d'une force sur le mouvement d'un objet",
+      ar: 'مفعول القوة على حركة جسم (دفع وجذب)',
+    },
+    labIds: ['push-pull-gravity'],
+  },
+  {
+    number: 3,
+    curriculumId: '2ap-ev-production-son',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Ondes',
+    title: {
+      fr: 'La production et la propagation du son (vibrations)',
+      ar: 'إنتاج الصوت وانتشاره (الاهتزازات)',
+    },
+    labIds: ['sound-vibrations'],
+  },
+
+  // =========================================================================
   // PRIMAIRE — 3AP (3ème Année Primaire / السنة الثالثة ابتدائي)
   // =========================================================================
   {
@@ -616,7 +694,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'La gravitation universelle — Poids et masse',
       ar: 'التجاذب الكوني — الوزن والكتلة',
     },
-    labIds: ['weight-mass'],
+    labIds: ['universal-gravitation', 'weight-mass'],
   },
   {
     number: 2,
@@ -846,6 +924,48 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['organic-molecules'],
   },
+  {
+    number: 10,
+    curriculumId: '1bac-phys-energie-interne-transfert-thermique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Matière',
+    title: {
+      fr: 'Travail et énergie interne — Transfert thermique (Calorimétrie)',
+      ar: 'الشغل والطاقة الداخلية — الانتقال الحراري (المسعرة)',
+    },
+    labIds: ['thermal-energy'],
+  },
+  {
+    number: 11,
+    curriculumId: '1bac-phys-champ-electrostatique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['SM'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Champ électrostatique et loi de Coulomb (SM)',
+      ar: 'المجال الكهرساكن وقانون كولوم (ع.ر)',
+    },
+    labIds: ['electrostatic-field'],
+  },
+  {
+    number: 12,
+    curriculumId: '1bac-phys-miroir-plan',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Optique',
+    title: {
+      fr: 'Visibilité d’un objet et image donnée par un miroir plan',
+      ar: 'رؤية جسم والصورة المحصل عليها بواسطة مرآة مستوية',
+    },
+    labIds: ['plane-mirror'],
+  },
 
   // =========================================================================
   // LYCÉE — 2BAC (2ème Année Baccalauréat / الثانية باكالوريا)
@@ -986,10 +1106,10 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     streams: ['PC', 'SVT', 'SM'],
     domain: 'Mécanique',
     title: {
-      fr: 'Mouvements plans (Projectile dans un champ de pesanteur uniforme)',
-      ar: 'الحركات المستوية (حركة قذيفة في مجال الثقالة المنتظم)',
+      fr: 'Mouvements plans (Projectile & Particule chargée — Force de Lorentz)',
+      ar: 'الحركات المستوية (القذيفة وحركة دقيقة مشحونة — قوة لورنتز)',
     },
-    labIds: ['projectile'],
+    labIds: ['projectile', 'lorentz-charged-particle'],
   },
   {
     number: 11,

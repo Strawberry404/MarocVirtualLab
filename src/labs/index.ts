@@ -23,6 +23,10 @@ import { COMPLETE_C_LABS } from './completeCLabs';
 import { createCompleteCScene } from './completeCScene';
 import { COMPLETE_D_LABS } from './completeDLabs';
 import { createCompleteDScene } from './completeDScene';
+import { WAVE3_PRIMAIRE_LABS } from './wave3PrimaireLabs';
+import { createWave3PrimaireScene } from './wave3PrimaireScene';
+import { WAVE3_LYCEE_LABS } from './wave3LyceeLabs';
+import { createWave3LyceeScene } from './wave3LyceeScene';
 
 const EXTRA_IDS = new Set(EXTRA_LABS.map((l) => l.id));
 const EXTENDED_IDS = new Set(EXTENDED_LABS.map((l) => l.id));
@@ -31,6 +35,8 @@ const COMPLETE_A_IDS = new Set(COMPLETE_A_LABS.map((l) => l.id));
 const COMPLETE_B_IDS = new Set(COMPLETE_B_LABS.map((l) => l.id));
 const COMPLETE_C_IDS = new Set(COMPLETE_C_LABS.map((l) => l.id));
 const COMPLETE_D_IDS = new Set(COMPLETE_D_LABS.map((l) => l.id));
+const WAVE3_PRIMAIRE_IDS = new Set(WAVE3_PRIMAIRE_LABS.map((l) => l.id));
+const WAVE3_LYCEE_IDS = new Set(WAVE3_LYCEE_LABS.map((l) => l.id));
 
 const LAB_STREAMS: Record<string, string[]> = {
   'ohm-law': ['Commun', 'TCS', 'TCT'],
@@ -82,6 +88,8 @@ const ALL_SOURCE = [
   ...COMPLETE_B_LABS,
   ...COMPLETE_C_LABS,
   ...COMPLETE_D_LABS,
+  ...WAVE3_PRIMAIRE_LABS,
+  ...WAVE3_LYCEE_LABS,
 ];
 
 const RAW_LABS: LabDefinition[] = [1, 2, 3, 4, 5].flatMap((b) =>
@@ -94,6 +102,8 @@ export const ALL_LABS: LabDefinition[] = RAW_LABS.map((l) => ({
 }));
 
 export function createSceneForLab(lab: LabDefinition, labMode: LabMode = 'lab') {
+  if (WAVE3_PRIMAIRE_IDS.has(lab.id)) return createWave3PrimaireScene(lab.id, labMode);
+  if (WAVE3_LYCEE_IDS.has(lab.id)) return createWave3LyceeScene(lab.id, labMode);
   if (COMPLETE_A_IDS.has(lab.id)) return createCompleteAScene(lab.id, labMode);
   if (COMPLETE_B_IDS.has(lab.id)) return createCompleteBScene(lab.id, labMode);
   if (COMPLETE_C_IDS.has(lab.id)) return createCompleteCScene(lab.id, labMode);
