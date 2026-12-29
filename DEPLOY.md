@@ -12,7 +12,17 @@ Le dossier `dist/` généré contient tout le site statique prêt à être hébe
 ## 2. Déployer en 1 clic sur Vercel / Netlify / Cloudflare Pages
 - **Build command** : `npm run build`
 - **Output directory** : `dist`
-- **Node version** : `20.x`
+- **Node version** : `22.x`
+
+### Déploiement automatique sur Netlify (GitHub Actions)
+Le workflow `.github/workflows/ci.yml` lance les tests et le build à chaque push, et produit l'APK Android (onglet **Actions** → exécution → **Artifacts**). Sur la branche `main`, si les tests passent, le site est publié sur Netlify.
+
+Configuration, une seule fois :
+1. Sur Netlify, créer un projet **sans le relier à GitHub** (sinon chaque push serait déployé deux fois), par exemple en déposant le dossier `dist/`.
+2. Copier son **Project ID** (Project configuration → General) et créer un **Personal access token** (User settings → Applications).
+3. Sur GitHub, dans **Settings → Secrets and variables → Actions**, ajouter `NETLIFY_SITE_ID` et `NETLIFY_AUTH_TOKEN`.
+
+Tant que ces secrets manquent, l'étape de déploiement est ignorée avec un avertissement.
 
 ## 3. Importer dans Google AI Studio (Apps / Build)
 1. Ouvrir **Google AI Studio → Build** (`https://aistudio.google.com/apps`).

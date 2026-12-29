@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Ne jamais interrompre un déploiement en cours sur main
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  web:
+    name: Tests et build web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    name: APK Android (debug)
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: dist
+      - run: npx cap sync android
+      - run: ./gradlew assembleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: maroc-virtuallab-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    name: Déploiement Netlify
+    needs: web
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+    steps:
+      - name: Vérifier les secrets Netlify
+        id: netlify
+        run: |
+          if [ -n "$NETLIFY_AUTH_TOKEN" ] && [ -n "$NETLIFY_SITE_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Déploiement ignoré : ajoutez les secrets NETLIFY_AUTH_TOKEN et NETLIFY_SITE_ID (voir DEPLOY.md)."
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.netlify.outputs.ready == 'true'
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        if: steps.netlify.outputs.ready == 'true'
+        with:
+          name: web
+          path: dist
+      - name: Publier dist/ en production
+        if: steps.netlify.outputs.ready == 'true'
+        run: npx --yes netlify-cli@27.33.0 deploy --prod --no-build --dir=dist --message "$GITHUB_SHA"
