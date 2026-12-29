@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   BookOpen,
   CheckCircle2,
   CheckSquare,
+  Compass,
   Eye,
   FileText,
   GraduationCap,
@@ -13,6 +15,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { getExamGuideForLab } from '../data/examTipsData';
 import { BilingualText, CourseSheet, Domain, LabDefinition, LabQuizQuestion, Lang } from '../types/lab';
 import { isLikelyFormula, MathFormula } from './MathFormula';
 
@@ -24,6 +27,16 @@ interface CourseModalProps {
 }
 
 type ModalTab = 'course' | 'quiz';
+
+const DOMAIN_LABELS_AR: Record<Domain, string> = {
+  Mécanique: 'الميكانيك',
+  Électricité: 'الكهرباء',
+  Optique: 'البصريات',
+  Chimie: 'الكيمياء',
+  Ondes: 'الموجات',
+  Nucléaire: 'الفيزياء النووية',
+  Matière: 'المادة',
+};
 
 const DOMAIN_FORMULA_POOL: { domain: Domain; eq: string }[] = [
   { domain: 'Électricité', eq: 'U = R · I' },
@@ -176,6 +189,7 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
   }, [onClose]);
 
   const hasOfficialQuiz = Boolean(sheet.quiz && sheet.quiz.length > 0);
+  const examGuide = useMemo(() => getExamGuideForLab(lab.domain), [lab.domain]);
   const quizQuestions = useMemo<LabQuizQuestion[]>(
     () => (sheet.quiz && sheet.quiz.length > 0 ? sheet.quiz : buildFallbackQuiz(lab, sheet)),
     [lab, sheet]
@@ -407,6 +421,99 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                   ))}
                 </div>
               </div>
+
+              {/* Exam Tips & Common Traps Section */}
+              <section
+                aria-label={isAr ? 'نصائح الامتحان والأخطاء الشائعة' : "Astuces d'Examen & Pièges à éviter"}
+                className="space-y-3.5 rounded-2xl border border-sky-200/80 bg-gradient-to-br from-slate-50 via-white to-sky-50/60 p-4 text-start shadow-sm dark:border-slate-700/80 dark:from-[#0d152a] dark:via-[#0b1020] dark:to-[#101a33]"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300">
+                      <Compass className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-xs font-bold tracking-wide text-slate-900 dark:text-white sm:text-sm">
+                        {isAr ? 'نصائح الامتحان والأخطاء الشائعة' : "Astuces d'Examen & Pièges à éviter"}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {isAr
+                          ? `منهجية الإجابة في الامتحانات الوطنية والجهوية — مجال ${DOMAIN_LABELS_AR[lab.domain]}`
+                          : `Méthodologie Bac / Brevet Maroc — Domaine ${lab.domain}`}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full border border-sky-300/70 bg-sky-100/80 px-2.5 py-0.5 text-[10px] font-semibold text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                    {isAr ? 'الاستعداد للامتحان' : 'Spécial Examen'}
+                  </span>
+                </div>
+
+                {/* 1. Méthodologie de résolution (3 numbered steps) */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-300">
+                    <Compass className="h-3.5 w-3.5 shrink-0" />
+                    <span>{isAr ? 'منهجية الحل (3 خطوات أساسية)' : 'Méthodologie de résolution'}</span>
+                  </div>
+                  <ol className="grid gap-2">
+                    {examGuide.methodology.map((step, i) => (
+                      <li
+                        key={i}
+                        className="flex items-start gap-2.5 rounded-xl border border-slate-200/80 bg-white/90 p-2.5 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-200"
+                      >
+                        <span
+                          dir="ltr"
+                          className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-600 font-mono text-[11px] font-bold text-white dark:bg-sky-500/25 dark:text-sky-300"
+                        >
+                          {i + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">{step[lang]}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {/* 2. Pièges classiques à éviter (amber/rose callout cards) */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{isAr ? 'أخطاء وفخاخ شائعة يجب تجنبها' : 'Pièges classiques à éviter'}</span>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {examGuide.traps.map((trap, i) => (
+                      <div
+                        key={i}
+                        className={`flex items-start gap-2 rounded-xl border p-2.5 text-xs leading-relaxed ${
+                          i % 2 === 0
+                            ? 'border-amber-300/80 bg-amber-50/90 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100'
+                            : 'border-rose-300/80 bg-rose-50/90 text-rose-950 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-100'
+                        }`}
+                      >
+                        <AlertTriangle
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                            i % 2 === 0
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        />
+                        <span className="min-w-0 flex-1">{trap[lang]}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. L'astuce du prof (emerald highlight box) */}
+                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-300/80 bg-emerald-50/90 p-3 text-xs leading-relaxed text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-100">
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+                    <Lightbulb className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="font-bold text-emerald-800 dark:text-emerald-300">
+                      {isAr ? 'نصيحة الأستاذ الذهبية' : "L'astuce du prof"}
+                    </div>
+                    <p>{examGuide.proTip[lang]}</p>
+                  </div>
+                </div>
+              </section>
             </>
           ) : (
             /* Quiz Examen Tab */

@@ -17,79 +17,183 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
   const isReal = labMode === 'real';
   scene.add(createLabTable(7.8, 4.4));
 
+  // Subtle bench grounding: chemical-resistant slate mat + brushed aluminum side rail trims
+  const matTrimMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.24 });
+  const benchMat = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 0.02, 3.4),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82, metalness: 0.12 })
+  );
+  benchMat.position.set(0, 0.17, 0);
+  benchMat.receiveShadow = true;
+  scene.add(benchMat);
+
+  [-3.88, 3.88].forEach((xEdge) => {
+    const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 4.42), matTrimMetal);
+    sideRail.position.set(xEdge, 0.17, 0);
+    sideRail.castShadow = true;
+    sideRail.receiveShadow = true;
+    scene.add(sideRail);
+  });
+
+  const makeBorosilicateGlass = (tint = 0xeef8ff, opacity = 0.36, transmission = 0.82) => {
+    const mat = createGlassMaterial(1.52, tint, opacity);
+    mat.transmission = transmission;
+    mat.thickness = 0.14;
+    mat.ior = 1.52;
+    mat.clearcoat = 1.0;
+    mat.clearcoatRoughness = 0.03;
+    mat.roughness = 0.04;
+    return mat;
+  };
+
+  const makePbrLiquid = (color: number, opacity = 0.78, roughness = 0.06) => {
+    const mat = createLiquidMaterial(color, opacity, roughness);
+    mat.transmission = 0.22;
+    mat.thickness = 0.35;
+    mat.clearcoat = 1.0;
+    mat.clearcoatRoughness = 0.05;
+    return mat;
+  };
+
   if (labId === 'acid-base-titration') {
     // Support stand + magnetic stirrer plate
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 0.16, 1.55),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.74, roughness: 0.28 })
     );
-    base.position.set(0, 0.24, 0);
+    base.position.set(0, 0.25, 0);
+    base.castShadow = true;
+    base.receiveShadow = true;
     scene.add(base);
 
+    // Rubber grounding feet under stirrer base
+    const footMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.08 });
+    [
+      [-0.92, -0.64],
+      [0.92, -0.64],
+      [-0.92, 0.64],
+      [0.92, 0.64],
+    ].forEach(([fx, fz]) => {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.04, 12), footMat);
+      foot.position.set(fx, 0.18, fz);
+      foot.castShadow = true;
+      foot.receiveShadow = true;
+      scene.add(foot);
+    });
+
     const stirrerPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.76, 0.8, 0.1, 24),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.3, roughness: 0.35 })
+      new THREE.CylinderGeometry(0.76, 0.8, 0.1, 28),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.26 })
     );
-    stirrerPlate.position.set(0.25, 0.37, 0);
+    stirrerPlate.position.set(0.25, 0.38, 0);
+    stirrerPlate.castShadow = true;
+    stirrerPlate.receiveShadow = true;
     scene.add(stirrerPlate);
 
     const rod = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.06, 4.3, 12),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8 })
+      new THREE.CylinderGeometry(0.06, 0.06, 4.3, 16),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
     );
     rod.position.set(-0.75, 2.4, 0);
+    rod.castShadow = true;
+    rod.receiveShadow = true;
     scene.add(rod);
 
-    // Burette clamp arm
+    // Machined rod flange collar + burette clamp bosshead
+    const rodCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.1, 16), matTrimMetal);
+    rodCollar.position.set(-0.75, 0.38, 0);
+    rodCollar.castShadow = true;
+    rodCollar.receiveShadow = true;
+    scene.add(rodCollar);
+
+    const bosshead = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.2, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.24 })
+    );
+    bosshead.position.set(-0.75, 3.15, 0);
+    bosshead.castShadow = true;
+    bosshead.receiveShadow = true;
+    scene.add(bosshead);
+
+    // Burette clamp arm + ring jaws
     const clampArm = new THREE.Mesh(
       new THREE.BoxGeometry(1.05, 0.08, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7 })
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.22 })
     );
     clampArm.position.set(-0.25, 3.15, 0);
+    clampArm.castShadow = true;
+    clampArm.receiveShadow = true;
     scene.add(clampArm);
 
-    // Beaker (borosilicate glass PBR IOR 1.52)
-    const beakerMat = createGlassMaterial(1.52, 0xeef8ff, 0.28);
-    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.32, 24, 1, true), beakerMat);
-    beaker.position.set(0.25, 1.08, 0);
+    const buretteRing = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.024, 10, 24), matTrimMetal);
+    buretteRing.rotation.x = Math.PI / 2;
+    buretteRing.position.set(0.25, 3.15, 0);
+    buretteRing.castShadow = true;
+    buretteRing.receiveShadow = true;
+    scene.add(buretteRing);
+
+    // Beaker (borosilicate glass PBR IOR 1.52, transmission + clearcoat)
+    const beakerMat = makeBorosilicateGlass(0xeef8ff, 0.32, 0.84);
+    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.32, 28, 1, true), beakerMat);
+    beaker.position.set(0.25, 1.09, 0);
+    beaker.castShadow = true;
+    beaker.receiveShadow = true;
     scene.add(beaker);
 
+    const beakerRim = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.022, 10, 32), beakerMat);
+    beakerRim.rotation.x = Math.PI / 2;
+    beakerRim.position.set(0.25, 1.75, 0);
+    beakerRim.castShadow = true;
+    const beakerBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.03, 28), beakerMat);
+    beakerBottom.position.set(0.25, 0.44, 0);
+    beakerBottom.receiveShadow = true;
+    scene.add(beakerRim, beakerBottom);
+
     // Liquid inside beaker (changes color with pH, PBR IOR 1.333)
-    const liquidMat = createLiquidMaterial(0xfbbf24, 0.78);
-    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.59, 0.7, 24), liquidMat);
+    const liquidMat = makePbrLiquid(0xfbbf24, 0.8);
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.59, 0.7, 28), liquidMat);
     liquid.position.set(0.25, 0.78, 0);
+    liquid.castShadow = true;
+    liquid.receiveShadow = true;
     scene.add(liquid);
 
     // Spinning magnetic stir bar (barreau aimanté) at bottom of beaker
     const stirBar = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.055, 0.34, 8, 12),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2 })
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.2, metalness: 0.1 })
     );
     stirBar.rotation.z = Math.PI / 2;
     stirBar.position.set(0.25, 0.49, 0);
+    stirBar.castShadow = true;
+    stirBar.receiveShadow = true;
     scene.add(stirBar);
 
     // pH-meter probe dipped into beaker + digital pH-meter box
     const probeBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.045, 1.25, 12),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.4 })
+      new THREE.CylinderGeometry(0.045, 0.045, 1.25, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.7 })
     );
     probeBody.position.set(0.62, 1.25, 0.18);
     probeBody.rotation.z = -0.14;
+    probeBody.castShadow = true;
+    probeBody.receiveShadow = true;
     scene.add(probeBody);
 
     const probeTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.052, 12, 12),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+      new THREE.SphereGeometry(0.052, 14, 14),
+      makeBorosilicateGlass(0x38bdf8, 0.72, 0.6)
     );
     probeTip.position.set(0.54, 0.64, 0.18);
+    probeTip.castShadow = true;
     scene.add(probeTip);
 
     const phMeterBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.65, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.3 })
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.42 })
     );
-    phMeterBox.position.set(2.05, 0.48, 0.25);
+    phMeterBox.position.set(2.05, 0.505, 0.25);
+    phMeterBox.castShadow = true;
+    phMeterBox.receiveShadow = true;
     scene.add(phMeterBox);
 
     const phScreenCanvas = document.createElement('canvas');
@@ -151,31 +255,39 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(vbLabel.sprite);
 
     // Burette above beaker
-    const burette = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 2.35, 16, 1, true), beakerMat);
+    const burette = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 2.35, 20, 1, true), beakerMat);
     burette.position.set(0.25, 3.18, 0);
+    burette.castShadow = true;
+    burette.receiveShadow = true;
     scene.add(burette);
 
     // Burette stopcock (robinet)
     const stopcockBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.09, 0.26, 12),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3 })
+      new THREE.CylinderGeometry(0.09, 0.09, 0.26, 14),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.26, metalness: 0.25 })
     );
     stopcockBody.rotation.z = Math.PI / 2;
     stopcockBody.position.set(0.25, 2.08, 0);
+    stopcockBody.castShadow = true;
+    stopcockBody.receiveShadow = true;
     scene.add(stopcockBody);
 
     const stopcockHandle = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.32, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3, metalness: 0.15 })
     );
     stopcockHandle.position.set(0.42, 2.08, 0);
+    stopcockHandle.castShadow = true;
+    stopcockHandle.receiveShadow = true;
     scene.add(stopcockHandle);
 
     const titrant = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.075, 1.75, 16),
-      createLiquidMaterial(0xbae6fd, 0.72)
+      new THREE.CylinderGeometry(0.085, 0.075, 1.75, 18),
+      makePbrLiquid(0xbae6fd, 0.74, 0.05)
     );
     titrant.position.set(0.25, 3.05, 0);
+    titrant.castShadow = true;
+    titrant.receiveShadow = true;
     scene.add(titrant);
 
     const drop = new THREE.Mesh(
@@ -191,25 +303,31 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
 
     // Real mode: Vinegar bottle prop + label on the side
     if (isReal) {
-      const bottleGlassMat = createGlassMaterial(1.52, 0xd97706, 0.55);
+      const bottleGlassMat = makeBorosilicateGlass(0xd97706, 0.56, 0.7);
       const bottleBody = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.35, 1.05, 18),
+        new THREE.CylinderGeometry(0.32, 0.35, 1.05, 22),
         bottleGlassMat
       );
-      bottleBody.position.set(-2.2, 0.68, 0.4);
+      bottleBody.position.set(-2.2, 0.7, 0.4);
+      bottleBody.castShadow = true;
+      bottleBody.receiveShadow = true;
       const bottleNeck = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.16, 0.45, 14),
+        new THREE.CylinderGeometry(0.11, 0.16, 0.45, 16),
         bottleGlassMat
       );
-      bottleNeck.position.set(-2.2, 1.4, 0.4);
+      bottleNeck.position.set(-2.2, 1.42, 0.4);
+      bottleNeck.castShadow = true;
+      bottleNeck.receiveShadow = true;
       const cap = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.12, 0.14, 14),
-        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+        new THREE.CylinderGeometry(0.12, 0.12, 0.14, 16),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.12 })
       );
-      cap.position.set(-2.2, 1.66, 0.4);
+      cap.position.set(-2.2, 1.68, 0.4);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
       const vinBadge = createTextSprite('Vinaigre', '#fef3c7', 'rgba(146,64,14,0.9)');
       vinBadge.scale.set(1.25, 0.3, 1);
-      vinBadge.position.set(-2.2, 2.06, 0.4);
+      vinBadge.position.set(-2.2, 2.08, 0.4);
       scene.add(bottleBody, bottleNeck, cap, vinBadge);
     }
 
@@ -273,36 +391,81 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
   }
 
   // Daniell Cell (Zn | Zn2+ || Cu2+ | Cu)
-  const beakerMat = createGlassMaterial(1.52, 0xeef8ff, 0.26);
-  const leftBeaker = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.85, 1.5, 24, 1, true), beakerMat);
-  leftBeaker.position.set(-1.7, 0.95, 0);
+  // Grounded circular lab coasters with brushed steel trim rings beneath both beakers
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 });
+  [-1.7, 1.7].forEach((bx) => {
+    const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.02, 0.04, 28), padMat);
+    coaster.position.set(bx, 0.19, 0);
+    coaster.castShadow = true;
+    coaster.receiveShadow = true;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.018, 10, 32), matTrimMetal);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(bx, 0.21, 0);
+    ring.castShadow = true;
+    scene.add(coaster, ring);
+  });
+
+  const beakerMat = makeBorosilicateGlass(0xeef8ff, 0.3, 0.84);
+  const leftBeaker = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.85, 1.5, 28, 1, true), beakerMat);
+  leftBeaker.position.set(-1.7, 0.96, 0);
+  leftBeaker.castShadow = true;
+  leftBeaker.receiveShadow = true;
   const rightBeaker = leftBeaker.clone();
-  rightBeaker.position.set(1.7, 0.95, 0);
+  rightBeaker.position.set(1.7, 0.96, 0);
   scene.add(leftBeaker, rightBeaker);
 
+  [-1.7, 1.7].forEach((bx) => {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.022, 10, 32), beakerMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(bx, 1.71, 0);
+    rim.castShadow = true;
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.03, 28), beakerMat);
+    bottom.position.set(bx, 0.225, 0);
+    bottom.receiveShadow = true;
+    scene.add(rim, bottom);
+  });
+
   const znSol = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.81, 0.95, 24),
-    createLiquidMaterial(0xe0f2fe, 0.36, 0.06)
+    new THREE.CylinderGeometry(0.84, 0.81, 0.95, 28),
+    makePbrLiquid(0xe0f2fe, 0.42, 0.06)
   );
   znSol.position.set(-1.7, 0.72, 0);
+  znSol.castShadow = true;
+  znSol.receiveShadow = true;
   const cuSol = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.81, 0.95, 24),
-    createLiquidMaterial(0x0284c7, 0.74, 0.08)
+    new THREE.CylinderGeometry(0.84, 0.81, 0.95, 28),
+    makePbrLiquid(0x0284c7, 0.78, 0.06)
   );
   cuSol.position.set(1.7, 0.72, 0);
+  cuSol.castShadow = true;
+  cuSol.receiveShadow = true;
   scene.add(znSol, cuSol);
 
   const znPlate = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 1.8, 0.55),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0xb4c0cf, metalness: 0.84, roughness: 0.24 })
   );
   znPlate.position.set(-2.05, 1.25, 0);
+  znPlate.castShadow = true;
+  znPlate.receiveShadow = true;
   const cuPlate = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 1.8, 0.55),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.78, roughness: 0.28 })
+    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.22 })
   );
   cuPlate.position.set(2.05, 1.25, 0);
+  cuPlate.castShadow = true;
+  cuPlate.receiveShadow = true;
   scene.add(znPlate, cuPlate);
+
+  // Metallic crocodile clip terminals atop Zn & Cu electrodes
+  const clipMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+  [-2.05, 2.05].forEach((ex) => {
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.18), clipMat);
+    clip.position.set(ex, 2.16, 0);
+    clip.castShadow = true;
+    clip.receiveShadow = true;
+    scene.add(clip);
+  });
 
   // Translucent salt bridge tube + animated migrating ions (K+ -> right, NO3- -> left)
   const bridgePts: [number, number, number][] = [
@@ -314,10 +477,30 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
   ];
   const bridgeCurve = new THREE.CatmullRomCurve3(bridgePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const bridgeTube = new THREE.Mesh(
-    new THREE.TubeGeometry(bridgeCurve, 40, 0.14, 12, false),
-    createGlassMaterial(1.52, 0xfef3c7, 0.36)
+    new THREE.TubeGeometry(bridgeCurve, 40, 0.14, 14, false),
+    makeBorosilicateGlass(0xfef3c7, 0.42, 0.78)
   );
+  bridgeTube.castShadow = true;
+  bridgeTube.receiveShadow = true;
   scene.add(bridgeTube);
+
+  // Rear vertical instrument stand supporting the voltmeter box so it never floats in void
+  const standBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 0.08, 0.72),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.74, roughness: 0.28 })
+  );
+  standBase.position.set(0, 0.22, -0.58);
+  standBase.castShadow = true;
+  standBase.receiveShadow = true;
+  const standPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 2.86, 14), matTrimMetal);
+  standPost.position.set(0, 1.65, -0.58);
+  standPost.castShadow = true;
+  standPost.receiveShadow = true;
+  const standArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.42), matTrimMetal);
+  standArm.position.set(0, 3.05, -0.38);
+  standArm.castShadow = true;
+  standArm.receiveShadow = true;
+  scene.add(standBase, standPost, standArm);
 
   const ionGeo = new THREE.SphereGeometry(0.055, 10, 10);
   const posIonMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.7 });
@@ -349,11 +532,13 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
       color: 0x334155,
       emissive: 0x1e293b,
       emissiveIntensity: 0.35,
-      roughness: 0.32,
-      metalness: 0.65,
+      roughness: 0.28,
+      metalness: 0.72,
     })
   );
   meterBox.position.set(0, 3.05, 0);
+  meterBox.castShadow = true;
+  meterBox.receiveShadow = true;
   scene.add(meterBox);
 
   const vmCanvas = document.createElement('canvas');

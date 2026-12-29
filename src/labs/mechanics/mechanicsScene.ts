@@ -26,13 +26,38 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
   const isReal = labMode === 'real';
 
   if (labId === 'projectile') {
-    // Launcher platform
+    // Launcher platform with metallic trim & grounded bench range track in lab mode
     const pad = new THREE.Mesh(
       new THREE.BoxGeometry(1.2, 0.2, 1.2),
-      new THREE.MeshStandardMaterial({ color: isReal ? 0x7c2d12 : 0x334155, roughness: 0.6 })
+      new THREE.MeshStandardMaterial({
+        color: isReal ? 0x7c2d12 : 0x334155,
+        metalness: isReal ? 0.2 : 0.76,
+        roughness: isReal ? 0.6 : 0.26,
+      })
     );
     pad.position.set(-4.5, 0.1, 0);
+    pad.castShadow = true;
+    pad.receiveShadow = true;
     scene.add(pad);
+
+    if (!isReal) {
+      const rangeTrack = new THREE.Mesh(
+        new THREE.BoxGeometry(13.2, 0.04, 2.1),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.18 })
+      );
+      rangeTrack.position.set(0.6, 0.01, 0);
+      rangeTrack.receiveShadow = true;
+      scene.add(rangeTrack);
+
+      const trimRailMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.24 });
+      [-1.04, 1.04].forEach((zOff) => {
+        const edgeRail = new THREE.Mesh(new THREE.BoxGeometry(13.24, 0.05, 0.05), trimRailMat);
+        edgeRail.position.set(0.6, 0.03, zOff);
+        edgeRail.castShadow = true;
+        edgeRail.receiveShadow = true;
+        scene.add(edgeRail);
+      });
+    }
 
     const launcherLabel = createDynamicLabel('v₀ = 15 m/s, α = 45°', '#38bdf8');
     launcherLabel.sprite.scale.set(2.2, 0.44, 1);
@@ -40,15 +65,17 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(launcherLabel.sprite);
 
     const ball = new THREE.Mesh(
-      new THREE.SphereGeometry(isReal ? 0.26 : 0.22, 20, 20),
+      new THREE.SphereGeometry(isReal ? 0.26 : 0.22, 24, 24),
       new THREE.MeshStandardMaterial({
         color: isReal ? 0xf97316 : 0x38bdf8,
         emissive: isReal ? 0xc2410c : 0x0284c7,
         emissiveIntensity: 0.45,
-        roughness: isReal ? 0.55 : 0.25,
+        metalness: isReal ? 0.08 : 0.72,
+        roughness: isReal ? 0.55 : 0.22,
       })
     );
     ball.castShadow = true;
+    ball.receiveShadow = true;
     scene.add(ball);
 
     const trailLine = new THREE.Line(
@@ -111,27 +138,42 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
       );
 
       const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.1, rimY + 0.8, 12),
-        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 })
+        new THREE.CylinderGeometry(0.08, 0.1, rimY + 0.8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.24 })
       );
       pole.position.set(targetX + 0.55, (rimY + 0.8) / 2, 0);
+      pole.castShadow = true;
+      pole.receiveShadow = true;
       scene.add(pole);
 
       const board = new THREE.Mesh(
         new THREE.BoxGeometry(0.12, 1.35, 1.8),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf8fafc,
+          roughness: 0.12,
+          metalness: 0.04,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.08,
+          ior: 1.52,
+        })
       );
       board.position.set(targetX + 0.42, rimY + 0.4, 0);
+      board.castShadow = true;
+      board.receiveShadow = true;
       scene.add(board);
 
       rimMat = new THREE.MeshStandardMaterial({
         color: 0xef4444,
         emissive: 0xb91c1c,
         emissiveIntensity: 0.4,
+        metalness: 0.72,
+        roughness: 0.28,
       });
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 10, 24), rimMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 12, 24), rimMat);
       rim.rotation.x = Math.PI / 2;
       rim.position.set(targetX, rimY, 0);
+      rim.castShadow = true;
+      rim.receiveShadow = true;
       scene.add(rim);
 
       // Conical white openwork basketball net under the rim
@@ -294,23 +336,41 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(createLabTable(9.4, 3.4));
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(0.35, 1.6, 1.5),
-      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.76, roughness: 0.26 })
     );
     wall.position.set(-3.8, 0.96, 0);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
     scene.add(wall);
 
+    // Grounded bench mounting flange under the anchor wall & end stop
+    const bracketMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.25 });
+    const wallFlange = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 1.72), bracketMat);
+    wallFlange.position.set(-3.8, 0.2, 0);
+    wallFlange.castShadow = true;
+    wallFlange.receiveShadow = true;
+    const endFlange = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 1.24), bracketMat);
+    endFlange.position.set(3.95, 0.2, 0);
+    endFlange.castShadow = true;
+    endFlange.receiveShadow = true;
+    scene.add(wallFlange, endFlange);
+
     // Smooth chrome guide rails + end bracket
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.15 });
-    const railFront = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 7.6, 12), railMat);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+    const railFront = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 7.6, 14), railMat);
     railFront.rotation.z = Math.PI / 2;
     railFront.position.set(0.15, 0.34, 0.34);
+    railFront.castShadow = true;
+    railFront.receiveShadow = true;
     const railBack = railFront.clone();
     railBack.position.set(0.15, 0.34, -0.34);
     const endStop = new THREE.Mesh(
       new THREE.BoxGeometry(0.18, 0.55, 1.0),
-      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 })
+      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.24 })
     );
     endStop.position.set(3.95, 0.44, 0);
+    endStop.castShadow = true;
+    endStop.receiveShadow = true;
     scene.add(railFront, railBack, endStop);
 
     // Real-world automotive suspension chassis + wheel
@@ -318,16 +378,20 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
     if (isReal) {
       const chassisBar = new THREE.Mesh(
         new THREE.BoxGeometry(0.55, 1.65, 1.75),
-        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55, roughness: 0.35 })
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.28 })
       );
       chassisBar.position.set(-3.95, 0.98, 0);
+      chassisBar.castShadow = true;
+      chassisBar.receiveShadow = true;
       scene.add(chassisBar);
 
       const chassisAccent = new THREE.Mesh(
         new THREE.BoxGeometry(0.12, 1.45, 1.78),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.4, roughness: 0.35 })
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.5, roughness: 0.3 })
       );
       chassisAccent.position.set(-3.66, 0.98, 0);
+      chassisAccent.castShadow = true;
+      chassisAccent.receiveShadow = true;
       scene.add(chassisAccent);
 
       wheelGroup = new THREE.Group();
@@ -335,20 +399,26 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
         new THREE.TorusGeometry(0.58, 0.2, 16, 28),
         new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.15 })
       );
+      tire.castShadow = true;
+      tire.receiveShadow = true;
       const sidewallRing = new THREE.Mesh(
         new THREE.TorusGeometry(0.46, 0.03, 10, 28),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.4 })
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.7 })
       );
       sidewallRing.position.z = 0.16;
       const hub = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.36, 0.36, 0.28, 18),
-        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.18 })
+        new THREE.CylinderGeometry(0.36, 0.36, 0.28, 20),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
       );
       hub.rotation.x = Math.PI / 2;
-      const spokeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+      hub.castShadow = true;
+      hub.receiveShadow = true;
+      const spokeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.74, roughness: 0.26 });
       for (let s = 0; s < 5; s++) {
         const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.3), spokeMat);
         spoke.rotation.z = (s / 5) * Math.PI;
+        spoke.castShadow = true;
+        spoke.receiveShadow = true;
         wheelGroup.add(spoke);
       }
       wheelGroup.add(tire, sidewallRing, hub);
@@ -364,11 +434,12 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
       new THREE.BoxGeometry(0.9, 0.8, 0.9),
       new THREE.MeshStandardMaterial({
         color: isReal ? 0x0ea5e9 : 0x34d399,
-        roughness: 0.35,
-        metalness: 0.35,
+        roughness: 0.24,
+        metalness: 0.72,
       })
     );
     mass.castShadow = true;
+    mass.receiveShadow = true;
     mass.position.set(0.5, 0.64, 0);
     scene.add(mass);
 
@@ -487,24 +558,64 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
   }
 
   // Simple pendulum (with true RK4 integration + trajectory arc + grandfather clock in real mode)
+  // Grounded laboratory plinth base with metallic trim rail & leg flange sockets
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(3.1, 0.16, 1.35),
+    new THREE.MeshStandardMaterial({
+      color: isReal ? 0x451a03 : 0x1e293b,
+      metalness: isReal ? 0.12 : 0.45,
+      roughness: isReal ? 0.65 : 0.38,
+    })
+  );
+  plinth.position.set(0, 0.08, 0);
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  scene.add(plinth);
+
+  const plinthTrimMat = new THREE.MeshStandardMaterial({
+    color: isReal ? 0xd97706 : 0x94a3b8,
+    metalness: 0.82,
+    roughness: 0.22,
+  });
+  const plinthTrim = new THREE.Mesh(new THREE.BoxGeometry(3.14, 0.05, 0.05), plinthTrimMat);
+  plinthTrim.position.set(0, 0.14, 0.68);
+  plinthTrim.castShadow = true;
+  scene.add(plinthTrim);
+
   const frameBar = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.16, 0.22),
-    new THREE.MeshStandardMaterial({ color: isReal ? 0x78350f : 0x64748b, metalness: isReal ? 0.2 : 0.45, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({
+      color: isReal ? 0x78350f : 0x64748b,
+      metalness: isReal ? 0.2 : 0.78,
+      roughness: isReal ? 0.45 : 0.25,
+    })
   );
   frameBar.position.set(0, 4.2, 0);
+  frameBar.castShadow = true;
+  frameBar.receiveShadow = true;
   scene.add(frameBar);
 
-  const legGeo = new THREE.CylinderGeometry(0.07, 0.09, 4.2, 12);
+  const legGeo = new THREE.CylinderGeometry(0.07, 0.09, 4.12, 16);
   const legMat = new THREE.MeshStandardMaterial({
     color: isReal ? 0x78350f : 0x64748b,
-    metalness: isReal ? 0.15 : 0.45,
-    roughness: 0.35,
+    metalness: isReal ? 0.15 : 0.8,
+    roughness: isReal ? 0.45 : 0.24,
   });
   const legL = new THREE.Mesh(legGeo, legMat);
-  legL.position.set(-1.15, 2.1, 0);
+  legL.position.set(-1.15, 2.14, 0);
+  legL.castShadow = true;
+  legL.receiveShadow = true;
   const legR = legL.clone();
-  legR.position.set(1.15, 2.1, 0);
+  legR.position.set(1.15, 2.14, 0);
   scene.add(legL, legR);
+
+  [-1.15, 1.15].forEach((lx) => {
+    const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 16), plinthTrimMat);
+    socket.position.set(lx, 0.19, 0);
+    socket.castShadow = true;
+    socket.receiveShadow = true;
+    scene.add(socket);
+  });
 
   // Real mode: Grandfather clock dial in the background
   let minuteHand: THREE.Mesh | null = null;
@@ -514,21 +625,27 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
       new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.75 })
     );
     clockBack.position.set(0, 2.2, -0.55);
+    clockBack.castShadow = true;
+    clockBack.receiveShadow = true;
     scene.add(clockBack);
 
     const dial = new THREE.Mesh(
       new THREE.CylinderGeometry(0.88, 0.88, 0.08, 32),
-      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 })
     );
     dial.rotation.x = Math.PI / 2;
     dial.position.set(0, 3.65, -0.42);
+    dial.castShadow = true;
+    dial.receiveShadow = true;
     scene.add(dial);
 
     const bezel = new THREE.Mesh(
       new THREE.TorusGeometry(0.9, 0.06, 12, 32),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.25 })
+      new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.22 })
     );
     bezel.position.set(0, 3.65, -0.38);
+    bezel.castShadow = true;
+    bezel.receiveShadow = true;
     scene.add(bezel);
 
     // 12 hour tick marks
@@ -564,24 +681,32 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
   pivot.position.set(0, 4.15, 0);
   scene.add(pivot);
 
+  const pivotClevis = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.26, 14), plinthTrimMat);
+  pivotClevis.rotation.x = Math.PI / 2;
+  pivotClevis.castShadow = true;
+  pivot.add(pivotClevis);
+
   const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.025, 1, 8),
-    new THREE.MeshStandardMaterial({ color: isReal ? 0xfbbf24 : 0xe2e8f0, metalness: 0.7 })
+    new THREE.CylinderGeometry(0.025, 0.025, 1, 10),
+    new THREE.MeshStandardMaterial({ color: isReal ? 0xfbbf24 : 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
   );
   rod.position.y = -0.5;
+  rod.castShadow = true;
+  rod.receiveShadow = true;
   pivot.add(rod);
 
   const bob = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 22, 22),
+    new THREE.SphereGeometry(0.28, 26, 26),
     new THREE.MeshStandardMaterial({
       color: isReal ? 0xf59e0b : 0x38bdf8,
       emissive: isReal ? 0xb45309 : 0x0284c7,
       emissiveIntensity: 0.35,
-      metalness: isReal ? 0.85 : 0.5,
-      roughness: 0.22,
+      metalness: isReal ? 0.85 : 0.78,
+      roughness: 0.2,
     })
   );
   bob.castShadow = true;
+  bob.receiveShadow = true;
   bob.position.y = -1;
   pivot.add(bob);
 

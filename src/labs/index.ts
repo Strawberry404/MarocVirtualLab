@@ -13,6 +13,10 @@ import { COMPLETE_C_LABS } from './completeCLabs';
 import { COMPLETE_D_LABS } from './completeDLabs';
 import { WAVE3_PRIMAIRE_LABS } from './wave3PrimaireLabs';
 import { WAVE3_LYCEE_LABS } from './wave3LyceeLabs';
+import { WAVE4_PRIMAIRE_LABS } from './wave4PrimaireLabs';
+import { WAVE4_COLLEGE_LABS } from './wave4CollegeLabs';
+import { WAVE5_LYCEE_A_LABS } from './wave5LyceeALabs';
+import { WAVE5_LYCEE_B_LABS } from './wave5LyceeBLabs';
 
 const EXTRA_IDS = new Set(EXTRA_LABS.map((l) => l.id));
 const EXTENDED_IDS = new Set(EXTENDED_LABS.map((l) => l.id));
@@ -23,6 +27,10 @@ const COMPLETE_C_IDS = new Set(COMPLETE_C_LABS.map((l) => l.id));
 const COMPLETE_D_IDS = new Set(COMPLETE_D_LABS.map((l) => l.id));
 const WAVE3_PRIMAIRE_IDS = new Set(WAVE3_PRIMAIRE_LABS.map((l) => l.id));
 const WAVE3_LYCEE_IDS = new Set(WAVE3_LYCEE_LABS.map((l) => l.id));
+const WAVE4_PRIMAIRE_IDS = new Set(WAVE4_PRIMAIRE_LABS.map((l) => l.id));
+const WAVE4_COLLEGE_IDS = new Set(WAVE4_COLLEGE_LABS.map((l) => l.id));
+const WAVE5_LYCEE_A_IDS = new Set(WAVE5_LYCEE_A_LABS.map((l) => l.id));
+const WAVE5_LYCEE_B_IDS = new Set(WAVE5_LYCEE_B_LABS.map((l) => l.id));
 
 const LAB_STREAMS: Record<string, string[]> = {
   'ohm-law': ['Commun', 'TCS', 'TCT'],
@@ -76,6 +84,10 @@ const ALL_SOURCE = [
   ...COMPLETE_D_LABS,
   ...WAVE3_PRIMAIRE_LABS,
   ...WAVE3_LYCEE_LABS,
+  ...WAVE4_PRIMAIRE_LABS,
+  ...WAVE4_COLLEGE_LABS,
+  ...WAVE5_LYCEE_A_LABS,
+  ...WAVE5_LYCEE_B_LABS,
 ];
 
 const RAW_LABS: LabDefinition[] = [1, 2, 3, 4, 5].flatMap((b) =>
@@ -88,6 +100,22 @@ export const ALL_LABS: LabDefinition[] = RAW_LABS.map((l) => ({
 }));
 
 export async function createSceneForLab(lab: LabDefinition, labMode: LabMode = 'lab') {
+  if (WAVE4_PRIMAIRE_IDS.has(lab.id)) {
+    const { createWave4PrimaireScene } = await import('./wave4PrimaireScene');
+    return createWave4PrimaireScene(lab.id, labMode);
+  }
+  if (WAVE4_COLLEGE_IDS.has(lab.id)) {
+    const { createWave4CollegeScene } = await import('./wave4CollegeScene');
+    return createWave4CollegeScene(lab.id, labMode);
+  }
+  if (WAVE5_LYCEE_A_IDS.has(lab.id)) {
+    const { createWave5LyceeAScene } = await import('./wave5LyceeAScene');
+    return createWave5LyceeAScene(lab.id, labMode);
+  }
+  if (WAVE5_LYCEE_B_IDS.has(lab.id)) {
+    const { createWave5LyceeBScene } = await import('./wave5LyceeBScene');
+    return createWave5LyceeBScene(lab.id, labMode);
+  }
   if (WAVE3_PRIMAIRE_IDS.has(lab.id)) {
     const { createWave3PrimaireScene } = await import('./wave3PrimaireScene');
     return createWave3PrimaireScene(lab.id, labMode);

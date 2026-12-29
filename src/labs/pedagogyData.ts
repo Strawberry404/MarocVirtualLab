@@ -9,6 +9,10 @@ import { COMPLETE_C_COURSE_SHEETS, COMPLETE_C_REAL_WORLD } from './completeCPeda
 import { COMPLETE_D_COURSE_SHEETS, COMPLETE_D_REAL_WORLD } from './completeDPedagogy';
 import { WAVE3_PRIMAIRE_COURSE_SHEETS, WAVE3_PRIMAIRE_REAL_WORLD } from './wave3PrimairePedagogy';
 import { WAVE3_LYCEE_COURSE_SHEETS, WAVE3_LYCEE_REAL_WORLD } from './wave3LyceePedagogy';
+import { WAVE4_PRIMAIRE_COURSE_SHEETS, WAVE4_PRIMAIRE_REAL_WORLD } from './wave4PrimairePedagogy';
+import { WAVE4_COLLEGE_COURSE_SHEETS, WAVE4_COLLEGE_REAL_WORLD } from './wave4CollegePedagogy';
+import { WAVE5_LYCEE_A_COURSE_SHEETS, WAVE5_LYCEE_A_REAL_WORLD } from './wave5LyceeAPedagogy';
+import { WAVE5_LYCEE_B_COURSE_SHEETS, WAVE5_LYCEE_B_REAL_WORLD } from './wave5LyceeBPedagogy';
 
 export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
   ...COURSE_SHEETS_DATA,
@@ -20,6 +24,10 @@ export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
   ...COMPLETE_D_COURSE_SHEETS,
   ...WAVE3_PRIMAIRE_COURSE_SHEETS,
   ...WAVE3_LYCEE_COURSE_SHEETS,
+  ...WAVE4_PRIMAIRE_COURSE_SHEETS,
+  ...WAVE4_COLLEGE_COURSE_SHEETS,
+  ...WAVE5_LYCEE_A_COURSE_SHEETS,
+  ...WAVE5_LYCEE_B_COURSE_SHEETS,
 };
 
 export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
@@ -32,6 +40,10 @@ export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
   ...COMPLETE_D_REAL_WORLD,
   ...WAVE3_PRIMAIRE_REAL_WORLD,
   ...WAVE3_LYCEE_REAL_WORLD,
+  ...WAVE4_PRIMAIRE_REAL_WORLD,
+  ...WAVE4_COLLEGE_REAL_WORLD,
+  ...WAVE5_LYCEE_A_REAL_WORLD,
+  ...WAVE5_LYCEE_B_REAL_WORLD,
 };
 
 export interface LabPedagogy {
