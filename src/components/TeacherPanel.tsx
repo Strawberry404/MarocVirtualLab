@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Share } from '@capacitor/share';
 import {
   Check,
   Clock,
@@ -9,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   Printer,
+  Share2,
   ShieldAlert,
 } from 'lucide-react';
 import { CourseSheet, LabDefinition, Lang } from '../types/lab';
@@ -73,6 +76,17 @@ export function TeacherPanel({
       setTimeout(() => setCopiedSheet(false), 2000);
     } catch {
       setCopiedSheet(false);
+    }
+  };
+
+  // Impression impossible dans l'application Android : on partage le texte de la fiche
+  const isNative = Capacitor.isNativePlatform();
+
+  const handleShareWorksheet = async () => {
+    try {
+      await Share.share({ title: lab.title[lang], text: buildWorksheetMarkdown() });
+    } catch {
+      // Partage annulé par l'utilisateur
     }
   };
 
@@ -154,11 +168,13 @@ export function TeacherPanel({
       {/* Worksheet export / print */}
       <div className="grid grid-cols-2 gap-1.5">
         <button
-          onClick={handlePrintWorksheet}
+          onClick={isNative ? handleShareWorksheet : handlePrintWorksheet}
           className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d1426] px-2 py-1.5 font-medium text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300"
         >
-          <Printer className="h-3.5 w-3.5" />
-          {isAr ? 'طباعة ورقة TP' : 'Imprimer Fiche TP'}
+          {isNative ? <Share2 className="h-3.5 w-3.5" /> : <Printer className="h-3.5 w-3.5" />}
+          {isNative
+            ? isAr ? 'مشاركة ورقة TP' : 'Partager Fiche TP'
+            : isAr ? 'طباعة ورقة TP' : 'Imprimer Fiche TP'}
         </button>
         <button
           onClick={handleCopyWorksheet}

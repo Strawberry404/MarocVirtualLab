@@ -30,6 +30,7 @@ import { StudentProfile, UserRole, WelcomeScreen } from './components/WelcomeScr
 import { ClassCoursesView } from './components/ClassCoursesView';
 import { LabNotebook } from './components/LabNotebook';
 import { TeacherPanel } from './components/TeacherPanel';
+import { useBackButton } from './native/useBackButton';
 
 // Chargée à la première ouverture (éditeur mathématique MathLive)
 const SciCalculator = lazy(() => import('./components/SciCalculator').then((m) => ({ default: m.SciCalculator })));
@@ -238,6 +239,14 @@ export default function App() {
       }
     }
   }, [goalCheck?.passed, activeLab.id, completedIds]);
+
+  useBackButton(() => {
+    if (showCourseModal) setShowCourseModal(false);
+    else if (showCalc) setShowCalc(false);
+    else if (screen === 'lab' || screen === 'overview' || (screen === 'welcome' && profile)) setScreen('courses');
+    else return false;
+    return true;
+  });
 
   if (screen === 'welcome') {
     return (
