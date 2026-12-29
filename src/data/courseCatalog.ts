@@ -28,7 +28,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Les propriétés de l'aimant",
       ar: 'خاصيات المغناطيس',
     },
-    labIds: [],
+    labIds: ['magnet-properties'],
   },
   {
     number: 2,
@@ -42,7 +42,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Les types de forces',
       ar: 'أنواع القوى',
     },
-    labIds: [],
+    labIds: ['forces-machines'],
   },
   {
     number: 3,
@@ -56,7 +56,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Utilisation du thermomètre et échange thermique',
       ar: 'استعمال المحرار والتبادل الحراري',
     },
-    labIds: [],
+    labIds: ['thermometer-heat'],
   },
   {
     number: 4,
@@ -88,7 +88,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Classification et propriétés de la matière',
       ar: 'تصنيف وخواص المادة (الصلبة والسائلة والغازية)',
     },
-    labIds: [],
+    labIds: ['matter-mixtures'],
   },
   {
     number: 2,
@@ -144,7 +144,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Effet des forces sur le mouvement et machines simples',
       ar: 'تأثير القوى على حركة الأجسام والآلات البسيطة',
     },
-    labIds: [],
+    labIds: ['forces-machines'],
   },
 
   // =========================================================================
@@ -162,7 +162,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "L'aimant, le champ magnétique et la boussole",
       ar: 'المغناطيس والمجال المغناطيسي والبوصلة',
     },
-    labIds: [],
+    labIds: ['magnet-properties'],
   },
   {
     number: 2,
@@ -190,7 +190,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Les mélanges et la dissolution dans l'eau",
       ar: 'الخلائط والذوبان في الماء',
     },
-    labIds: [],
+    labIds: ['matter-mixtures'],
   },
   {
     number: 4,
@@ -204,7 +204,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Séparation des constituants d'un mélange",
       ar: 'فصل مكونات خليط (التصفيق، الترشيح، التبخير)',
     },
-    labIds: [],
+    labIds: ['mixture-separation'],
   },
 
   // =========================================================================
@@ -222,7 +222,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "L'air qui nous entoure : propriétés et constituants",
       ar: 'الهواء من حولنا : خصائصه ومكوناته',
     },
-    labIds: [],
+    labIds: ['air-pressure'],
   },
   {
     number: 2,
@@ -324,7 +324,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'La pression et la pression atmosphérique',
       ar: 'الضغط والضغط الجوي',
     },
-    labIds: [],
+    labIds: ['air-pressure'],
   },
   {
     number: 4,
@@ -338,7 +338,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Les mélanges et la séparation des constituants d'un mélange",
       ar: 'الخلائط وفصل مكونات خليط',
     },
-    labIds: [],
+    labIds: ['mixture-separation'],
   },
   {
     number: 5,
@@ -394,7 +394,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Loi des nœuds et loi d'additivité des tensions",
       ar: 'قانون العقد وقانون إضافية التوترات',
     },
-    labIds: [],
+    labIds: ['kirchhoff-nodes'],
   },
 
   // =========================================================================
@@ -412,7 +412,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Les molécules et les atomes',
       ar: 'الجزيئات والذرات',
     },
-    labIds: [],
+    labIds: ['atoms-molecules'],
   },
   {
     number: 2,
@@ -440,7 +440,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Notion et lois de la réaction chimique',
       ar: 'مفهوم وقوانين التفاعل الكيميائي',
     },
-    labIds: [],
+    labIds: ['chemical-conservation'],
   },
   {
     number: 4,
@@ -496,7 +496,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Le courant électrique alternatif sinusoïdal',
       ar: 'التيار الكهربائي المتناوب الجيبي',
     },
-    labIds: [],
+    labIds: ['ac-sinusoidal'],
   },
 
   // =========================================================================
@@ -514,7 +514,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Les matériaux et l'électricité (atomes et ions)",
       ar: 'المواد والكهرباء (الذرات والأيونات)',
     },
-    labIds: [],
+    labIds: ['atoms-molecules'],
   },
   {
     number: 2,
@@ -542,7 +542,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Tests de reconnaissance de quelques ions',
       ar: 'روائز الكشف عن بعض الأيونات',
     },
-    labIds: [],
+    labIds: ['ion-tests'],
   },
   {
     number: 4,
@@ -556,7 +556,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Le mouvement, le repos et la vitesse moyenne',
       ar: 'الحركة والسكون والسرعة المتوسطة',
     },
-    labIds: [],
+    labIds: ['average-speed'],
   },
   {
     number: 5,
@@ -598,7 +598,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "La puissance et l'énergie électriques",
       ar: 'القدرة الكهربائية والطاقة الكهربائية',
     },
-    labIds: [],
+    labIds: ['electric-power-energy'],
   },
 
   // =========================================================================
@@ -630,7 +630,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Le mouvement et le principe d'inertie",
       ar: 'الحركة ومبدأ القصور',
     },
-    labIds: [],
+    labIds: ['inertia-principle'],
   },
   {
     number: 3,
@@ -658,7 +658,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Équilibre d'un corps solide susceptible de tourner autour d'un axe fixe",
       ar: 'توازن جسم صلب قابل للدوران حول محور ثابت',
     },
-    labIds: [],
+    labIds: ['torque-equilibrium'],
   },
   {
     number: 5,
@@ -672,7 +672,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Le modèle de l'atome et la classification périodique",
       ar: 'نموذج الذرة والترتيب الدوري للعناصر الكيميائية',
     },
-    labIds: [],
+    labIds: ['atoms-molecules'],
   },
   {
     number: 6,
@@ -732,7 +732,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "Mouvement de rotation d'un corps solide autour d'un axe fixe",
       ar: 'حركة دوران جسم صلب غير قابل للتشويه حول محور ثابت',
     },
-    labIds: [],
+    labIds: ['fixed-axis-rotation'],
   },
   {
     number: 2,
@@ -760,7 +760,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Travail et énergie potentielle de pesanteur — Énergie mécanique',
       ar: 'الشغل وطاقة الوضع الثقالية — الطاقة الميكانيكية',
     },
-    labIds: [],
+    labIds: ['mechanical-energy'],
   },
   {
     number: 4,
@@ -844,7 +844,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Chimie organique : squelettes carbonés et groupes caractéristiques',
       ar: 'الكيمياء العضوية : الهياكل الكربونية والمجموعات المميزة',
     },
-    labIds: [],
+    labIds: ['organic-molecules'],
   },
 
   // =========================================================================
@@ -905,7 +905,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: 'Noyaux, masse et énergie',
       ar: 'النوى والكتلة والطاقة',
     },
-    labIds: [],
+    labIds: ['nuclear-mass-energy'],
   },
   {
     number: 5,
@@ -1045,7 +1045,7 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       fr: "État d'équilibre d'un système chimique",
       ar: 'حالة توازن مجموعة كيميائية',
     },
-    labIds: [],
+    labIds: ['chemical-equilibrium'],
   },
   {
     number: 15,

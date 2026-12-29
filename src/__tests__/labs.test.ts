@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ALL_LABS } from '../labs';
+import { OFFICIAL_COURSES } from '../data/courseCatalog';
 import { ALL_COURSE_SHEETS, ALL_REAL_WORLD } from '../labs/pedagogyData';
 import { BilingualText, LabDefinition, LabParamDef, RealWorldApp } from '../types/lab';
 
@@ -229,10 +230,21 @@ function assertComputeStable(
 }
 
 describe('Catalogue ALL_LABS — Intégrité générale', () => {
-  it('contient exactement 34 TP avec des identifiants uniques', () => {
-    expect(ALL_LABS).toHaveLength(34);
+  it('contient exactement 54 TP avec des identifiants uniques', () => {
+    expect(ALL_LABS).toHaveLength(54);
     const ids = ALL_LABS.map((lab) => lab.id);
     expect(new Set(ids).size).toBe(ALL_LABS.length);
+  });
+
+  it('100 % des 75 cours officiels de OFFICIAL_COURSES possèdent au moins une simulation 3D valide', () => {
+    const validIds = new Set(ALL_LABS.map((l) => l.id));
+    expect(OFFICIAL_COURSES.length).toBeGreaterThanOrEqual(75);
+    for (const c of OFFICIAL_COURSES) {
+      expect(c.labIds.length, `Cours vide : [${c.level}] ${c.curriculumId}`).toBeGreaterThan(0);
+      for (const lid of c.labIds) {
+        expect(validIds.has(lid), `labId inconnu "${lid}" dans ${c.curriculumId}`).toBe(true);
+      }
+    }
   });
 });
 
