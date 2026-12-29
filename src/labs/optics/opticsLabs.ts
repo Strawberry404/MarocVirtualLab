@@ -65,6 +65,30 @@ export const OPTICS_LABS: LabDefinition[] = [
         : OAp > 0
           ? { fr: 'Réelle, renversée', ar: 'حقيقية ومقلوبة' }
           : { fr: 'Virtuelle, droite (loupe)', ar: 'وهمية ومعتدلة (مكبرة)' };
+      const clampOAp = (val: number) => Math.max(-150, Math.min(150, val));
+      const virtualData: { x: number; y: number }[] = [];
+      const realData: { x: number; y: number }[] = [];
+      for (let d = 5; d <= 90; d += 1) {
+        if (Math.abs(d - p.f) < 1.5) continue;
+        const val = (d * p.f) / (d - p.f);
+        if (!Number.isFinite(val)) continue;
+        const pt = { x: d, y: clampOAp(val) };
+        if (d < p.f) virtualData.push(pt);
+        else realData.push(pt);
+      }
+      const series = [
+        ...(realData.length > 0 ? [{ label: "OA' (réelle, |OA| > f')", color: '#38bdf8', data: realData }] : []),
+        ...(virtualData.length > 0 ? [{ label: "OA' (virtuelle, |OA| < f')", color: '#a78bfa', data: virtualData, dashed: true }] : []),
+      ];
+      const markers = [
+        {
+          x: p.d,
+          ...(Number.isFinite(OAp) ? { y: clampOAp(OAp) } : {}),
+          label: `|OA|=${p.d} cm`,
+          color: '#fbbf24',
+        },
+        { x: p.f, label: `f'=${p.f} cm`, color: '#fb7185' },
+      ];
       return {
         outputs: [
           { label: { fr: 'Vergence', ar: 'قوة العدسة' }, symbol: 'C', value: C.toFixed(2), unit: 'δ', accent: 'amber' },
@@ -73,6 +97,17 @@ export const OPTICS_LABS: LabDefinition[] = [
           { label: { fr: 'Taille image', ar: 'طول الصورة' }, symbol: "A'B'", value: isInfinity ? '∞' : ApBp.toFixed(1), unit: 'cm', accent: 'rose' },
         ],
         statusNote: nature,
+        graph: {
+          title: { fr: "Position de l'image OA' en fonction de |OA|", ar: "موضع الصورة OA' بدلالة مسافة الجسم |OA|" },
+          xLabel: '|OA| (cm)',
+          yLabel: "OA' (cm)",
+          xMin: 5,
+          xMax: 90,
+          yMin: -150,
+          yMax: 150,
+          series,
+          markers,
+        },
       };
     },
   },

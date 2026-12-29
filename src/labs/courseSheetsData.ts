@@ -74,6 +74,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'وضع القاطع K في الحالة «مفتوح» والتحقق من أن I = 0 mA رغم أن U = 12 V.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Un conducteur ohmique de résistance R = 200 Ω est traversé par un courant I = 50 mA. Quelle est la tension U à ses bornes ?',
+          ar: 'يمر تيار كهربائي شدته I = 50 mA في موصل أومي مقاومته R = 200 Ω. ما قيمة التوتر U بين مربطيه؟',
+        },
+        options: [
+          { fr: 'U = 10 V', ar: 'U = 10 V' },
+          { fr: 'U = 4 V', ar: 'U = 4 V' },
+          { fr: 'U = 10 000 V', ar: 'U = 10 000 V' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'D’après la loi d’Ohm, U = R · I = 200 × 0,050 = 10 V (ne pas oublier de convertir 50 mA en 0,050 A).',
+          ar: 'حسب قانون أوم U = R · I = 200 × 0,050 = 10 V (يجب تحويل 50 mA إلى 0,050 A).',
+        },
+      },
+      {
+        question: {
+          fr: 'Que représente le coefficient directeur de la caractéristique U = f(I) d’un conducteur ohmique ?',
+          ar: 'ماذا يمثل المعامل الموجه للمستقيم الممثل للمميزة U = f(I) لموصل أومي؟',
+        },
+        options: [
+          { fr: 'La puissance électrique P', ar: 'القدرة الكهربائية P' },
+          { fr: 'La résistance électrique R', ar: 'المقاومة الكهربائية R' },
+          { fr: 'La conductance G = 1/R', ar: 'المواصلة G = 1/R' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Comme U = R · I est une fonction linéaire, le coefficient directeur ΔU / ΔI de la droite U = f(I) est égal à la résistance R (en Ω).',
+          ar: 'بما أن U = R · I دالة خطية، فإن المعامل الموجه ΔU / ΔI للمستقيم U = f(I) يساوي المقاومة الكهربائية R (بالأوم Ω).',
+        },
+      },
+    ],
   },
 
   'dipole-rc': {
@@ -151,6 +185,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Passer K en position Décharge et constater que uC(τ) ≈ 0,37·E et que Ee décroît vers 0 mJ.',
         ar: 'تحويل القاطع K إلى وضع التفريغ وملاحظة أن uC(τ) ≈ 0,37·E وتناقص Ee نحو 0 mJ.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Un dipôle RC (R = 2,0 kΩ, C = 50 µF) est soumis à un échelon de tension E = 12 V. Quelle est sa constante de temps τ ?',
+          ar: 'يخضع ثنائي القطب RC (R = 2,0 kΩ و C = 50 µF) لرتبة توتر E = 12 V. ما قيمة ثابتة الزمن τ؟',
+        },
+        options: [
+          { fr: 'τ = 0,10 s', ar: 'τ = 0,10 s' },
+          { fr: 'τ = 0,04 s', ar: 'τ = 0,04 s' },
+          { fr: 'τ = 10 s', ar: 'τ = 10 s' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'τ = R · C = 2000 × 50 × 10⁻⁶ = 0,10 s (soit 100 ms).',
+          ar: 'τ = R · C = 2000 × 50 × 10⁻⁶ = 0,10 s (أي 100 ms).',
+        },
+      },
+      {
+        question: {
+          fr: 'Lors de la charge d’un condensateur initialement déchargé sous une tension E, quelle est la valeur de uC à t = τ ?',
+          ar: 'أثناء شحن مكثف غير مشحون بدئياً تحت توتر E، ما قيمة التوتر uC عند اللحظة t = τ؟',
+        },
+        options: [
+          { fr: 'uC(τ) ≈ 0,37 · E', ar: 'uC(τ) ≈ 0,37 · E' },
+          { fr: 'uC(τ) ≈ 0,50 · E', ar: 'uC(τ) ≈ 0,50 · E' },
+          { fr: 'uC(τ) ≈ 0,63 · E', ar: 'uC(τ) ≈ 0,63 · E' },
+        ],
+        correctIndex: 2,
+        explanation: {
+          fr: 'En charge, uC(t) = E·(1 − e^(−t/τ)), donc à t = τ on obtient uC(τ) = E·(1 − e⁻¹) ≈ 0,63 · E.',
+          ar: 'أثناء الشحن uC(t) = E·(1 − e^(−t/τ))، ومنه عند t = τ نجد uC(τ) = E·(1 − e⁻¹) ≈ 0,63 · E.',
+        },
       },
     ],
   },
@@ -232,6 +300,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'رفع المقاومة الداخلية r من 10 Ω إلى 50 Ω وملاحظة انخفاض I₀ و τ معاً.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Dans un circuit RL série (E = 10 V, R = 90 Ω, bobine L = 0,5 H, r = 10 Ω), quelle est la constante de temps τ ?',
+          ar: 'في دارة RL متوالية (E = 10 V، R = 90 Ω، وشيعة L = 0,5 H و r = 10 Ω)، ما قيمة ثابتة الزمن τ؟',
+        },
+        options: [
+          { fr: 'τ = 5,0 ms', ar: 'τ = 5,0 ms' },
+          { fr: 'τ = 50 ms', ar: 'τ = 50 ms' },
+          { fr: 'τ = 200 ms', ar: 'τ = 200 ms' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'τ = L / (R + r) = 0,5 / (90 + 10) = 0,005 s = 5,0 ms.',
+          ar: 'τ = L / (R + r) = 0,5 / (90 + 10) = 0,005 s = 5,0 ms.',
+        },
+      },
+      {
+        question: {
+          fr: 'En régime permanent (courant constant I₀), comment se comporte une bobine réelle (L, r) ?',
+          ar: 'في النظام الدائم (تيار ثابت I₀)، كيف تتصرف وشيعة حقيقية (L, r)؟',
+        },
+        options: [
+          { fr: 'Comme un interrupteur ouvert (i = 0)', ar: 'كقاطع تيار مفتوح (i = 0)' },
+          { fr: 'Comme un conducteur ohmique de résistance r', ar: 'كموصل أومي مقاومته r' },
+          { fr: 'Comme un générateur de f.é.m. E', ar: 'كمولد قوته الكهرمحركة E' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'En régime permanent, di/dt = 0 donc uL = r·I₀ + L·(di/dt) = r·I₀ : la bobine équivaut à sa seule résistance interne r.',
+          ar: 'في النظام الدائم di/dt = 0 ومنه uL = r·I₀، أي أن الوشيعة تتصرف كموصل أومي مقاومته r فقط.',
+        },
+      },
+    ],
   },
 
   'circuit-rlc': {
@@ -311,6 +413,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'ضرب السعة C في 4 (من 40 µF إلى 160 µF) والتحقق من تضاعف الدور الخاص T₀.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Si l’on multiplie la capacité C d’un circuit LC idéal par 4 à inductance L constante, comment varie la période propre T₀ ?',
+          ar: 'إذا ضاعفنا سعة المكثف C أربع مرات في دارة LC مثالية بثبات L، كيف يتغير الدور الخاص T₀؟',
+        },
+        options: [
+          { fr: 'T₀ est divisée par 2', ar: 'ينقسم T₀ على 2' },
+          { fr: 'T₀ est multipliée par 2', ar: 'يتضاعف T₀ مرتين (× 2)' },
+          { fr: 'T₀ est multipliée par 4', ar: 'يتضاعف T₀ أربع مرات (× 4)' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'D’après la formule de Thomson T₀ = 2π·√(L·C), si C → 4C alors T₀′ = 2π·√(4LC) = 2·T₀.',
+          ar: 'حسب علاقة طومسون T₀ = 2π·√(L·C)، عندما تصبح السعة 4C فإن T₀′ = 2·T₀.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quelle est la cause physique de l’amortissement des oscillations dans un circuit RLC série libre (Rt > 0) ?',
+          ar: 'ما السبب الفيزيائي لخمود التذبذبات الكهربائية الحرة في دارة RLC متوالية (Rt > 0)؟',
+        },
+        options: [
+          { fr: 'La dissipation d’énergie par effet Joule dans Rt', ar: 'تبدد الطاقة بمفعول جول في المقاومة الكلية Rt' },
+          { fr: 'La variation de la capacité C au cours du temps', ar: 'تغير سعة المكثف C مع الزمن' },
+          { fr: 'La disparition du champ magnétique de la bobine', ar: 'اختفاء المجال المغناطيسي للوشيعة' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'La dérivée de l’énergie totale vaut dET/dt = −Rt·i² ≤ 0 : la résistance totale dissipe l’énergie en chaleur par effet Joule.',
+          ar: 'مشتقة الطاقة الكلية هي dET/dt = −Rt·i² ≤ 0، مما يدل على تبدد الطاقة على شكل حرارة بمفعول جول في Rt.',
+        },
+      },
+    ],
   },
 
   'resistor-association': {
@@ -376,6 +512,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Comparer la pente de la droite U = Req·I entre le scénario Série et le scénario Parallèle.',
         ar: 'مقارنة ميل المستقيم U = Req·I بين حالتي التوالي والتوازي.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Deux conducteurs ohmiques R₁ = 100 Ω et R₂ = 100 Ω sont associés en parallèle. Quelle est leur résistance équivalente Req ?',
+          ar: 'نركب موصلين أوميين R₁ = 100 Ω و R₂ = 100 Ω على التوازي. ما قيمة المقاومة المكافئة Req؟',
+        },
+        options: [
+          { fr: 'Req = 200 Ω', ar: 'Req = 200 Ω' },
+          { fr: 'Req = 100 Ω', ar: 'Req = 100 Ω' },
+          { fr: 'Req = 50 Ω', ar: 'Req = 50 Ω' },
+        ],
+        correctIndex: 2,
+        explanation: {
+          fr: 'En parallèle, Req = (R₁·R₂)/(R₁ + R₂) = (100 × 100)/(100 + 100) = 50 Ω.',
+          ar: 'في التركيب على التوازي، Req = (R₁·R₂)/(R₁ + R₂) = 10000 / 200 = 50 Ω.',
+        },
+      },
+      {
+        question: {
+          fr: 'Pour deux résistances R₁ et R₂ quelconques montées en dérivation, quelle propriété vérifie toujours Req ?',
+          ar: 'بالنسبة لمقاومتين R₁ و R₂ مركبتين على التوازي، ما الخاصية التي تحققها دائماً المقاومة المكافئة Req؟',
+        },
+        options: [
+          { fr: 'Req est toujours inférieure à la plus petite des deux résistances', ar: 'Req دائماً أصغر من أصغر مقاومة' },
+          { fr: 'Req est toujours égale à la moyenne (R₁ + R₂)/2', ar: 'Req دائماً تساوي المعدل (R₁ + R₂)/2' },
+          { fr: 'Req est toujours supérieure à R₁ + R₂', ar: 'Req دائماً أكبر من R₁ + R₂' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'Comme 1/Req = 1/R₁ + 1/R₂ > 1/min(R₁, R₂), on a toujours Req < min(R₁, R₂).',
+          ar: 'بما أن 1/Req = 1/R₁ + 1/R₂ أكبر من مقلوب أصغر مقاومة، فإن Req تكون دائماً أصغر من أصغر مقاومة.',
+        },
       },
     ],
   },
@@ -453,6 +623,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'مقارنة fp/fs = 6 و fp/fs = 20 عند m = 0,5 للتحقق من أهمية الشرط fp ≥ 10·fs.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Sur l’oscillogramme d’un signal AM, on mesure Umax = 4,0 V et Umin = 1,0 V. Quel est le taux de modulation m ?',
+          ar: 'على شاشة راسم التذبذب لإشارة مضمنة الوسع نقيس Umax = 4,0 V و Umin = 1,0 V. ما قيمة نسبة التضمين m؟',
+        },
+        options: [
+          { fr: 'm = 0,60 (bonne modulation)', ar: 'm = 0,60 (تضمين جيد)' },
+          { fr: 'm = 1,67 (surmodulation)', ar: 'm = 1,67 (تضمين مفرط)' },
+          { fr: 'm = 0,25 (bonne modulation)', ar: 'm = 0,25 (تضمين جيد)' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'm = (Umax − Umin)/(Umax + Umin) = (4,0 − 1,0)/(4,0 + 1,0) = 3/5 = 0,60 < 1 : la modulation est de bonne qualité.',
+          ar: 'm = (Umax − Umin)/(Umax + Umin) = 3 / 5 = 0,60 < 1، إذن التضمين جيد.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quelles sont les deux conditions indispensables pour obtenir une modulation d’amplitude sans distorsion ?',
+          ar: 'ما هما الشرطان اللازمان للحصول على تضمين وسع جيد دون تشوه؟',
+        },
+        options: [
+          { fr: 'm > 1 et fp < fs', ar: 'm > 1 و fp < fs' },
+          { fr: 'm < 1 et fp ≫ fs (pratiquement fp ≥ 10·fs)', ar: 'm < 1 و fp ≫ fs (عملياً fp ≥ 10·fs)' },
+          { fr: 'm = 1 et fp = fs', ar: 'm = 1 و fp = fs' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Il faut m = Sm/U₀ < 1 pour éviter la surmodulation et fp ≥ 10·fs pour que la détection d’enveloppe restitue fidèlement le signal.',
+          ar: 'يجب أن يكون m < 1 لتفادي التضمين المفرط، و fp ≥ 10·fs ليتمكن كاشف الغلاف من استرجاع الإشارة بدقة.',
+        },
+      },
+    ],
   },
 
   'thin-lens': {
@@ -526,6 +730,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Activer le scénario Loupe (f′ = 25 cm, |OA| = 16 cm) et vérifier que OA′ < 0 et γ > +1.',
         ar: 'تجربة وضع المكبرة (f′ = 25 cm و |OA| = 16 cm) والتحقق من OA′ < 0 و γ > +1.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Une lentille mince convergente a une distance focale f′ = 20 cm. Quelle est sa vergence C ?',
+          ar: 'عدسة رقيقة مجمعة بعدها البؤري f′ = 20 cm. ما قوة هذه العدسة C؟',
+        },
+        options: [
+          { fr: 'C = 0,05 δ', ar: 'C = 0,05 δ' },
+          { fr: 'C = 5,0 δ', ar: 'C = 5,0 δ' },
+          { fr: 'C = 20 δ', ar: 'C = 20 δ' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'C = 1 / f′ avec f′ en mètres : C = 1 / 0,20 = +5,0 δ.',
+          ar: 'C = 1 / f′ مع تحويل f′ إلى المتر: C = 1 / 0,20 = +5,0 δ.',
+        },
+      },
+      {
+        question: {
+          fr: 'Où doit-on placer un objet réel AB devant une lentille convergente pour qu’elle fonctionne en loupe (image virtuelle, droite et agrandie) ?',
+          ar: 'أين يجب وضع جسم حقيقي AB أمام عدسة مجمعة لكي تعمل كمكبرة (صورة وهمية معتدلة ومكبرة)؟',
+        },
+        options: [
+          { fr: 'À une distance |OA| > 2f′', ar: 'على مسافة |OA| > 2f′' },
+          { fr: 'À une distance |OA| = 2f′', ar: 'على مسافة |OA| = 2f′' },
+          { fr: 'Entre le centre optique O et le foyer objet F (|OA| < f′)', ar: 'بين المركز البصري O والبؤرة الشيئية F (|OA| < f′)' },
+        ],
+        correctIndex: 2,
+        explanation: {
+          fr: 'Lorsque |OA| < f′, la relation de conjugaison donne OA′ < 0 (image virtuelle) et γ = OA′/OA > +1 (droite et agrandie).',
+          ar: 'عندما يكون |OA| < f′ تعطي علاقة التوافق OA′ < 0 (صورة وهمية) و γ > +1 (معتدلة ومكبرة).',
+        },
       },
     ],
   },
@@ -603,6 +841,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'الانتقال من الليزر الأحمر (632 nm) إلى الأخضر (532 nm) وملاحظة تقلص عرض البقعة المركزية.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'On divise par 2 la largeur a de la fente en gardant λ et D constants. Comment varie la largeur L de la tache centrale de diffraction ?',
+          ar: 'نقسم عرض الشق a على 2 مع الحفاظ على ثبات λ و D. كيف يتغير عرض البقعة المركزية L؟',
+        },
+        options: [
+          { fr: 'L est divisée par 2', ar: 'ينقسم L على 2' },
+          { fr: 'L est multipliée par 2', ar: 'يتضاعف L مرتين (× 2)' },
+          { fr: 'L reste inchangée', ar: 'يبقى L ثابتاً' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Comme L = (2·λ·D)/a est inversement proportionnelle à a, diviser a par 2 double exactement L.',
+          ar: 'بما أن L = (2·λ·D)/a يتناسب عكسياً مع a، فإن قسمة a على 2 تضاعف L بالضبط.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quel phénomène physique fondamental est mis en évidence par la diffraction d’un faisceau laser ?',
+          ar: 'ما الخاصية الفيزيائية الأساسية التي تبرزها ظاهرة حيود حزمة ليزر؟',
+        },
+        options: [
+          { fr: 'La nature ondulatoire de la lumière', ar: 'الطبيعة الموجية للضوء' },
+          { fr: 'La dispersion de la lumière monochromatique', ar: 'تبدد الضوء الأحادي اللون' },
+          { fr: 'La polarisation par réflexion', ar: 'استقطاب الضوء بالانعكاس' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'La diffraction est un phénomène propre aux ondes ; son observation avec un laser prouve l’aspect ondulatoire de la lumière.',
+          ar: 'الحيود ظاهرة مميزة للموجات، وملاحظتها بواسطة الليزر تبرهن على الطبيعة الموجية للضوء.',
+        },
+      },
+    ],
   },
 
   'prism-dispersion': {
@@ -676,6 +948,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Faire varier i de 25° à 75° pour A = 60° afin de repérer la zone de réflexion totale puis le minimum de déviation.',
         ar: 'تغيير زاوية الورود i من 25° إلى 75° عند A = 60° لرصد الانعكاس الكلي ثم أصغر انحراف.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Lors de la dispersion de la lumière blanche par un prisme en verre, quelle radiation est la plus déviée ?',
+          ar: 'أثناء تبدد الضوء الأبيض بواسطة موشور زجاجي، أي إشعاع يكون الأكثر انحرافاً؟',
+        },
+        options: [
+          { fr: 'Le rouge (λ ≈ 700 nm)', ar: 'الأحمر (λ ≈ 700 nm)' },
+          { fr: 'Le vert (λ ≈ 530 nm)', ar: 'الأخضر (λ ≈ 530 nm)' },
+          { fr: 'Le violet (λ ≈ 400 nm)', ar: 'البنفسجي (λ ≈ 400 nm)' },
+        ],
+        correctIndex: 2,
+        explanation: {
+          fr: 'D’après la loi de Cauchy n(λ) = A + B/λ², l’indice n(violet) > n(rouge), donc le violet est le plus dévié.',
+          ar: 'حسب قانون كوشي n(λ) = A + B/λ²، معامل انكسار البنفسجي أكبر من الأحمر، لذا ينحرف البنفسجي أكثر.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quelle grandeur reste invariante lorsqu’une radiation monochromatique passe de l’air dans le verre du prisme ?',
+          ar: 'ما المقدار الفيزيائي الذي يبقى ثابتاً عند انتقال إشعاع أحادي اللون من الهواء إلى زجاج الموشور؟',
+        },
+        options: [
+          { fr: 'Sa fréquence ν', ar: 'تردده ν' },
+          { fr: 'Sa célérité v', ar: 'سرعة انتشاره v' },
+          { fr: 'Sa longueur d’onde λ', ar: 'طول موجته λ' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'La fréquence ν est imposée par la source lumineuse ; dans le verre, v = c/n et λ = λ₀/n diminuent tandis que ν reste constante.',
+          ar: 'التردد ν يفرضه المنبع الضوئي فقط، بينما تنخفض السرعة v = c/n وطول الموجة λ = λ₀/n داخل الزجاج.',
+        },
       },
     ],
   },
@@ -757,6 +1063,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'اختيار القمر (g = 1,62 m/s²) مع v₀ = 10 m/s و α = 45° ومقارنة النتيجة مع الأرض.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Pour un projectile lancé depuis le sol (h₀ = 0) avec une vitesse initiale v₀ donnée, quel angle de tir α maximise la portée horizontale xP ?',
+          ar: 'لقذيفة أطلقت من سطح الأرض (h₀ = 0) بسرعة بدئية v₀ معلومة، ما زاوية الإطلاق α التي تعطي أقصى مدى أفقي xP؟',
+        },
+        options: [
+          { fr: 'α = 30°', ar: 'α = 30°' },
+          { fr: 'α = 45°', ar: 'α = 45°' },
+          { fr: 'α = 60°', ar: 'α = 60°' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'La portée vaut xP = (v₀²·sin 2α)/g ; elle est maximale lorsque sin(2α) = 1, soit 2α = 90° donc α = 45°.',
+          ar: 'تعبير المدى هو xP = (v₀²·sin 2α)/g، ويكون أقصى عندما يكون sin(2α) = 1 أي α = 45°.',
+        },
+      },
+      {
+        question: {
+          fr: 'Au sommet S (flèche) de la trajectoire parabolique d’un projectile, que vaut le vecteur vitesse vS ?',
+          ar: 'عند قمة المسار S (أقصى ارتفاع) لقذيفة في سقوط حر، ما قيمة متجهة السرعة vS؟',
+        },
+        options: [
+          { fr: 'Elle est nulle (vS = 0)', ar: 'تكون منعدمة (vS = 0)' },
+          { fr: 'Elle est verticale et égale à v₀·sin(α)', ar: 'رأسية وتساوي v₀·sin(α)' },
+          { fr: 'Elle est horizontale et vaut vS = v₀·cos(α)', ar: 'أفقية وتساوي vS = v₀·cos(α)' },
+        ],
+        correctIndex: 2,
+        explanation: {
+          fr: 'Au sommet S, seule la composante verticale vy s’annule ; la composante horizontale vx = v₀·cos(α) reste constante pendant tout le vol.',
+          ar: 'عند القمة S تنعدم المركبة الرأسية vy فقط، بينما تبقى المركبة الأفقية vx = v₀·cos(α) ثابتة طوال الحركة.',
+        },
+      },
+    ],
   },
 
   'elastic-pendulum': {
@@ -836,6 +1176,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'رفع b من 0 إلى 0,4 ثم 1,8 N·s/m لمقارنة التذبذبات الحرة والمخمدة واللادورية.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Un pendule élastique horizontal sans frottement (m, k) oscille avec une amplitude Xm. Si on double Xm, comment évoluent T₀ et l’énergie mécanique Em ?',
+          ar: 'يتذبذب نواس مرن أفقي دون احتكاك (m, k) بوسع Xm. إذا ضاعفنا الوسع Xm مرتين، كيف يتغير كل من T₀ و Em؟',
+        },
+        options: [
+          { fr: 'T₀ reste constante et Em est multipliée par 4', ar: 'يبقى T₀ ثابتاً وتُضرب Em في 4' },
+          { fr: 'T₀ double et Em double', ar: 'يتضاعف T₀ وتتضاعف Em' },
+          { fr: 'T₀ et Em restent constantes', ar: 'يبقى كل من T₀ و Em ثابتاً' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'La période propre T₀ = 2π·√(m/k) est indépendante de Xm (isochronisme), tandis que Em = ½·k·Xm² est proportionnelle à Xm².',
+          ar: 'الدور الخاص T₀ = 2π·√(m/k) مستقل عن الوسع Xm (تساوي الأدوار)، بينما Em = ½·k·Xm² تتناسب مع Xm².',
+        },
+      },
+      {
+        question: {
+          fr: 'Quelle est l’expression de la période propre T₀ d’un pendule élastique horizontal de masse m et de raideur k ?',
+          ar: 'ما تعبير الدور الخاص T₀ لنواس مرن أفقي كتلته m وصلابة نابضه k؟',
+        },
+        options: [
+          { fr: 'T₀ = 2π · √(k / m)', ar: 'T₀ = 2π · √(k / m)' },
+          { fr: 'T₀ = 2π · √(m / k)', ar: 'T₀ = 2π · √(m / k)' },
+          { fr: 'T₀ = (1 / 2π) · √(m / k)', ar: 'T₀ = (1 / 2π) · √(m / k)' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'De l’équation m·ẍ + k·x = 0, la pulsation propre vaut ω₀ = √(k/m), d’où T₀ = 2π/ω₀ = 2π·√(m/k).',
+          ar: 'من المعادلة m·ẍ + k·x = 0 نجد النبض الخاص ω₀ = √(k/m)، ومنه T₀ = 2π/ω₀ = 2π·√(m/k).',
+        },
+      },
+    ],
   },
 
   'simple-pendulum': {
@@ -911,6 +1285,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'خفض شدة الثقالة g إلى 1,62 m/s² (القمر) وملاحظة الارتفاع الكبير في الدور.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Dans l’approximation des petits angles, de quels paramètres dépend la période propre T₀ d’un pendule simple ?',
+          ar: 'في تقريب الزوايا الصغيرة، بأي مقادير يتعلق الدور الخاص T₀ لنواس بسيط؟',
+        },
+        options: [
+          { fr: 'De la masse m et de l’amplitude θ₀', ar: 'بالكتلة m وبالوسع الزاوي θ₀' },
+          { fr: 'De la longueur L et de l’intensité de pesanteur g', ar: 'بطول الخيط L وبشدة الثقالة g' },
+          { fr: 'De la masse m et de la longueur L', ar: 'بالكتلة m وبطول الخيط L' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'T₀ = 2π·√(L/g) : aux petits angles, la période ne dépend ni de la masse m ni de l’amplitude θ₀.',
+          ar: 'T₀ = 2π·√(L/g): عند الزوايا الصغيرة لا يتعلق الدور الخاص لا بالكتلة m ولا بالوسع θ₀.',
+        },
+      },
+      {
+        question: {
+          fr: 'Que se passe-t-il pour la période réelle T d’un pendule simple lorsqu’on le lâche d’un grand angle (ex. θ₀ = 75°) ?',
+          ar: 'كيف يتصرف الدور الفعلي T لنواس بسيط عند إطلاقه من زاوية كبيرة (مثلاً θ₀ = 75°)؟',
+        },
+        options: [
+          { fr: 'T devient supérieure à T₀', ar: 'يصبح الدور الفعلي T أكبر من T₀' },
+          { fr: 'T devient inférieure à T₀', ar: 'يصبح الدور الفعلي T أصغر من T₀' },
+          { fr: 'T reste rigoureusement égale à T₀', ar: 'يبقى T مساوياً تماماً لـ T₀' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'Aux grands angles, sin(θ) < θ donc le rappel est plus faible et la période réelle T ≈ T₀·(1 + θ₀²/16) > T₀.',
+          ar: 'عند الزوايا الكبيرة يكون sin(θ) < θ مما يضعف الارتداد فيصبح الدور الفعلي T أكبر من T₀.',
+        },
+      },
+    ],
   },
 
   'vertical-fall': {
@@ -982,6 +1390,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'التحقق من المبيان أن v(τ) ≈ 0,63 · vlim وأن النظام الدائم يُبلغ حوالي 5τ.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Lors de la chute verticale d’une bille dans un fluide visqueux (frottement f = −k·v), quelle relation lie les forces en régime permanent (v = vlim) ?',
+          ar: 'أثناء السقوط الرأسي لكرية في مائع لزج (احتكاك f = −k·v)، ما العلاقة بين القوى في النظام الدائم (v = vlim)؟',
+        },
+        options: [
+          { fr: 'P = FA + f  (accélération nulle)', ar: 'P = FA + f  (التسارع منعدم)' },
+          { fr: 'P = FA  (frottement nul)', ar: 'P = FA  (الاحتكاك منعدم)' },
+          { fr: 'P + FA = f', ar: 'P + FA = f' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'En régime permanent, v = vlim = cte donc dv/dt = 0 : le poids est exactement compensé par la poussée d’Archimède et la force de frottement (P = FA + f).',
+          ar: 'في النظام الدائم تكون السرعة ثابتة (dv/dt = 0)، فيتوازن الوزن تماماً مع دافعة أرخميدس وقوة الاحتكاك (P = FA + f).',
+        },
+      },
+      {
+        question: {
+          fr: 'Comment s’exprime le temps caractéristique τ d’une chute verticale avec frottement laminaire f = −k·v ?',
+          ar: 'ما تعبير الزمن المميز τ لسقوط رأسي باحتكاك خطي f = −k·v؟',
+        },
+        options: [
+          { fr: 'τ = k / m', ar: 'τ = k / m' },
+          { fr: 'τ = m / k', ar: 'τ = m / k' },
+          { fr: 'τ = m · k', ar: 'τ = m · k' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'L’équation dv/dt + (k/m)·v = a₀ s’écrit dv/dt + v/τ = a₀, d’où τ = m / k (en secondes).',
+          ar: 'تكتب المعادلة التفاضلية dv/dt + (k/m)·v = a₀ على شكل dv/dt + v/τ = a₀، ومنه τ = m / k.',
+        },
+      },
+    ],
   },
 
   'weight-mass': {
@@ -1047,6 +1489,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Comparer la pente de la droite P = f(m) sur la Lune et sur Jupiter.',
         ar: 'مقارنة ميل المستقيم P = f(m) على القمر وعلى المشتري.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Un astronaute emporte un objet de masse m = 2,0 kg de la Terre (g = 9,81 N/kg) vers la Lune (g = 1,62 N/kg). Quelles sont sa masse et son poids sur la Lune ?',
+          ar: 'ينقل رائد فضاء جسماً كتلته m = 2,0 kg من الأرض (g = 9,81 N/kg) إلى القمر (g = 1,62 N/kg). ما كتلته ووزنه على القمر؟',
+        },
+        options: [
+          { fr: 'm = 2,0 kg et P = 3,24 N', ar: 'm = 2,0 kg و P = 3,24 N' },
+          { fr: 'm = 0,33 kg et P = 19,62 N', ar: 'm = 0,33 kg و P = 19,62 N' },
+          { fr: 'm = 2,0 kg et P = 19,62 N', ar: 'm = 2,0 kg و P = 19,62 N' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'La masse m est invariable (2,0 kg), tandis que le poids vaut P = m · gLune = 2,0 × 1,62 = 3,24 N.',
+          ar: 'الكتلة m مقدار ثابت لا يتغير بالمكان (2,0 kg)، بينما الوزن يساوي P = m · g = 2,0 × 1,62 = 3,24 N.',
+        },
+      },
+      {
+        question: {
+          fr: 'Avec quel appareil mesure-t-on l’intensité du poids P d’un corps et en quelle unité du SI ?',
+          ar: 'بأي جهاز نقيس شدة وزن جسم P وبأي وحدة في النظام العالمي للوحدات؟',
+        },
+        options: [
+          { fr: 'Une balance, en kilogramme (kg)', ar: 'الميزان، بالكيلوغرام (kg)' },
+          { fr: 'Un dynamomètre, en newton (N)', ar: 'الدينامومتر، بالنيوتن (N)' },
+          { fr: 'Un manomètre, en pascal (Pa)', ar: 'المانومتر، بالباسكال (Pa)' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Le poids est une force qui se mesure à l’aide d’un dynamomètre et s’exprime en newtons (N).',
+          ar: 'الوزن قوة تُقاس شدتها بواسطة الدينامومتر ووحدتها العالمية هي النيوتن (N).',
+        },
       },
     ],
   },
@@ -1124,6 +1600,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'تغيير Ca إلى 0,15 mol/L مع Cb = 0,10 mol/L و Va = 20 mL والتحقق من أن VbE = 30,0 mL.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'On dose Va = 20,0 mL d’acide chlorhydrique de concentration Ca par une solution de soude Cb = 0,10 mol/L. L’équivalence est atteinte pour VbE = 15,0 mL. Que vaut Ca ?',
+          ar: 'نعاير حجماً Va = 20,0 mL من محلول حمض الكلوريدريك تركيزه Ca بمحلول الصودا Cb = 0,10 mol/L، فنحصل على التكافؤ عند VbE = 15,0 mL. ما قيمة Ca؟',
+        },
+        options: [
+          { fr: 'Ca = 0,075 mol/L', ar: 'Ca = 0,075 mol/L' },
+          { fr: 'Ca = 0,133 mol/L', ar: 'Ca = 0,133 mol/L' },
+          { fr: 'Ca = 0,150 mol/L', ar: 'Ca = 0,150 mol/L' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'À l’équivalence, Ca·Va = Cb·VbE ⇒ Ca = (0,10 × 15,0) / 20,0 = 0,075 mol/L.',
+          ar: 'عند التكافؤ Ca·Va = Cb·VbE ⇐ Ca = (0,10 × 15,0) / 20,0 = 0,075 mol/L.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quelles sont les trois caractéristiques exigées pour une réaction de dosage acido-basique ?',
+          ar: 'ما هي المميزات الثلاث اللازمة لتفاعل المعايرة الحمضية-القاعدية؟',
+        },
+        options: [
+          { fr: 'Lente, limitée et réversible', ar: 'بطيء، محدود وانعكاسي' },
+          { fr: 'Rapide, totale et unique (sélective)', ar: 'سريع، كلي ووحيد (انتقائي)' },
+          { fr: 'Endothermique, lente et totale', ar: 'ماص للحرارة، بطيء وكلي' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Pour permettre un repérage précis de l’équivalence, une réaction de dosage doit être rapide, totale et unique.',
+          ar: 'لرصد نقطة التكافؤ بدقة، يجب أن يكون تفاعل المعايرة سريعاً وكلياً ووحيداً.',
+        },
+      },
+    ],
   },
 
   'daniell-cell': {
@@ -1195,6 +1705,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'اختبار التشغيل القوي (I = 400 mA لمدة 120 min) وملاحظة كمية المادة المتبادلة (Q = 2880 C).',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Dans la pile Daniell (Zn / Zn²⁺ // Cu²⁺ / Cu), quelle réaction se produit à l’anode (pôle négatif) ?',
+          ar: 'في عمود دانيال (Zn / Zn²⁺ // Cu²⁺ / Cu)، ما التفاعل الذي يحدث عند الأنود (القطب السالب)؟',
+        },
+        options: [
+          { fr: 'Oxydation du zinc : Zn(s) → Zn²⁺(aq) + 2e⁻', ar: 'أكسدة الزنك : Zn(s) → Zn²⁺(aq) + 2e⁻' },
+          { fr: 'Réduction du cuivre : Cu²⁺(aq) + 2e⁻ → Cu(s)', ar: 'اختزال النحاس : Cu²⁺(aq) + 2e⁻ → Cu(s)' },
+          { fr: 'Oxydation du cuivre : Cu(s) → Cu²⁺(aq) + 2e⁻', ar: 'أكسدة النحاس : Cu(s) → Cu²⁺(aq) + 2e⁻' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'À l’anode (pôle −), il y a toujours oxydation : le métal zinc libère des électrons selon Zn → Zn²⁺ + 2e⁻.',
+          ar: 'تحدث الأكسدة دائماً عند الأنود (القطب السالب): يتأكسد فلز الزنك محرراً إلكترونين وفق Zn → Zn²⁺ + 2e⁻.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quel est le double rôle du pont salin dans une pile électrochimique ?',
+          ar: 'ما الدور المزدوج للقنطرة الملحية في العمود الكهروكيميائي؟',
+        },
+        options: [
+          { fr: 'Fournir les électrons au circuit extérieur et chauffer les solutions', ar: 'تزويد الدارة الخارجية بالإلكترونات وتسخين المحلولين' },
+          { fr: 'Fermer le circuit électrique et assurer l’électroneutralité des deux demi-piles', ar: 'غلق الدارة الكهربائية وضمان الحياد الكهربائي لمحلولي نصفي العمود' },
+          { fr: 'Empêcher la réaction d’oxydation du zinc', ar: 'منع تفاعل أكسدة صفيحة الزنك' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Le pont salin assure le passage du courant par migration d’ions (fermeture du circuit) et maintient l’électroneutralité des solutions.',
+          ar: 'تسمح القنطرة الملحية بمرور التيار عبر هجرة الأيونات (غلق الدارة) وتحافظ على الحياد الكهربائي للمحلولين.',
+        },
+      },
+    ],
   },
 
   'chemical-kinetics': {
@@ -1264,6 +1808,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Monter la température à 60 °C (scénario Chauffage) et constater la forte baisse de t₁/₂.',
         ar: 'رفع درجة الحرارة إلى 60°C وملاحظة الانخفاض الكبير في زمن نصف التفاعل t₁/₂.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Comment définit-on le temps de demi-réaction t₁/₂ d’une transformation chimique totale d’avancement maximal xmax ?',
+          ar: 'كيف يُعرّف زمن نصف التفاعل t₁/₂ لتحول كيميائي كلي تقدمه الأقصى xmax؟',
+        },
+        options: [
+          { fr: 'La durée au bout de laquelle x(t₁/₂) = xmax / 2', ar: 'المدة الزمنية التي يبلغ عندها التقدم x(t₁/₂) = xmax / 2' },
+          { fr: 'La moitié de la durée totale de la réaction', ar: 'نصف المدة الزمنية الإجمالية للتفاعل' },
+          { fr: 'L’instant où la vitesse volumique est maximale', ar: 'اللحظة التي تكون فيها السرعة الحجمية قصوى' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'Par définition, t₁/₂ est la durée nécessaire pour que l’avancement atteigne la moitié de sa valeur finale : x(t₁/₂) = xmax / 2.',
+          ar: 'حسب التعريف، t₁/₂ هو المدة اللازمة ليبلغ التقدم نصف قيمته النهائية: x(t₁/₂) = xmax / 2.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quel effet a une augmentation de la température T du milieu réactionnel sur t₁/₂ et sur xmax ?',
+          ar: 'ما تأثير رفع درجة حرارة الوسط التفاعلي T على كل من t₁/₂ و xmax؟',
+        },
+        options: [
+          { fr: 't₁/₂ augmente et xmax augmente', ar: 'يرتفع t₁/₂ ويرتفع xmax' },
+          { fr: 't₁/₂ diminue et xmax reste inchangé', ar: 'ينخفض t₁/₂ ويبقى xmax ثابتاً' },
+          { fr: 't₁/₂ reste inchangé et xmax diminue', ar: 'يبقى t₁/₂ ثابتاً وينخفض xmax' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'La température est un facteur cinétique : elle accélère la réaction (t₁/₂ diminue) sans modifier l’état final xmax.',
+          ar: 'درجة الحرارة عامل حركي يسرّع التفاعل (ينخفض t₁/₂) دون أن يغير التقدم الأقصى xmax.',
+        },
       },
     ],
   },
@@ -1341,6 +1919,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'تغيير الوسع A من 10 cm إلى 35 cm والتحقق من ثبات λ و T.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Une onde progressive sinusoïdale de fréquence N = 4,0 Hz se propage le long d’une corde à la célérité v = 6,0 m/s. Quelle est sa longueur d’onde λ ?',
+          ar: 'تنتشر موجة ميكانيكية جيبية ترددها N = 4,0 Hz طول حبل بسرعة v = 6,0 m/s. ما طول موجتها λ؟',
+        },
+        options: [
+          { fr: 'λ = 1,5 m', ar: 'λ = 1,5 m' },
+          { fr: 'λ = 24 m', ar: 'λ = 24 m' },
+          { fr: 'λ = 0,67 m', ar: 'λ = 0,67 m' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'D’après la relation fondamentale λ = v / N = 6,0 / 4,0 = 1,5 m.',
+          ar: 'حسب العلاقة الأساسية λ = v / N = 6,0 / 4,0 = 1,5 m.',
+        },
+      },
+      {
+        question: {
+          fr: 'Deux points A et B d’une corde séparés par une distance d = 2,5·λ vibrent-ils en phase ou en opposition de phase ?',
+          ar: 'تفصل بين نقطتين A و B من حبل مسافة d = 2,5·λ. كيف تهتز النقطتان؟',
+        },
+        options: [
+          { fr: 'En phase', ar: 'على توافق في الطور' },
+          { fr: 'En opposition de phase', ar: 'على تعاكس في الطور' },
+          { fr: 'L’un des deux points reste immobile', ar: 'تبقى إحدى النقطتين ساكنة' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'd = 2,5·λ = (2 + ½)·λ est un demi-entier impair de λ : les deux points vibrent en opposition de phase.',
+          ar: 'بما أن d = 2,5·λ = (2 + ½)·λ، فإن النقطتين تهتزان على تعاكس في الطور.',
+        },
+      },
+    ],
   },
 
   'radioactive-decay': {
@@ -1412,6 +2024,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'تغيير N₀ من 40 إلى 120 نواة بثبات t₁/₂ والتحقق من بقاء λ ثابتة.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Un échantillon contient initialement N₀ = 80 noyaux radioactifs de demi-vie t₁/₂ = 5 s. Combien reste-t-il de noyaux non désintégrés à t = 15 s ?',
+          ar: 'تحتوي عينة بدئياً على N₀ = 80 نواة مشعة عمر نصفها t₁/₂ = 5 s. كم يتبقى من النوى غير المتفتتة عند t = 15 s؟',
+        },
+        options: [
+          { fr: '40 noyaux', ar: '40 نواة' },
+          { fr: '20 noyaux', ar: '20 نواة' },
+          { fr: '10 noyaux', ar: '10 نوى' },
+        ],
+        correctIndex: 2,
+        explanation: {
+          fr: 't = 15 s = 3·t₁/₂, donc N(3·t₁/₂) = N₀ / 2³ = 80 / 8 = 10 noyaux.',
+          ar: 't = 15 s = 3·t₁/₂، ومنه N = N₀ / 2³ = 80 / 8 = 10 نوى.',
+        },
+      },
+      {
+        question: {
+          fr: 'Quelle relation relie la constante radioactive λ à la demi-vie t₁/₂ ?',
+          ar: 'ما العلاقة التي تربط ثابتة النشاط الإشعاعي λ بعمر النصف t₁/₂؟',
+        },
+        options: [
+          { fr: 'λ = ln(2) / t₁/₂', ar: 'λ = ln(2) / t₁/₂' },
+          { fr: 'λ = t₁/₂ / ln(2)', ar: 'λ = t₁/₂ / ln(2)' },
+          { fr: 'λ = 2 · t₁/₂', ar: 'λ = 2 · t₁/₂' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'De N(t₁/₂) = N₀·e^(−λ·t₁/₂) = N₀/2 on tire λ·t₁/₂ = ln(2), d’où λ = ln(2) / t₁/₂.',
+          ar: 'من العلاقة N(t₁/₂) = N₀·e^(−λ·t₁/₂) = N₀/2 نستنتج λ = ln(2) / t₁/₂.',
+        },
+      },
+    ],
   },
 
   'primary-circuit': {
@@ -1479,6 +2125,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
         ar: 'مقارنة سلوك الحديد والبلاستيك في نفس الدارة المغلقة.',
       },
     ],
+    quiz: [
+      {
+        question: {
+          fr: 'Dans un circuit électrique simple fermé comportant une pile et une lampe, quel matériau inséré dans la boucle permet d’allumer la lampe ?',
+          ar: 'في دارة كهربائية بسيطة مغلقة تتكون من عمود ومصباح، أي مادة ندرجها في الدارة تسمح بإضاءة المصباح؟',
+        },
+        options: [
+          { fr: 'Une règle en plastique', ar: 'مسطرة من البلاستيك' },
+          { fr: 'Une tige en cuivre', ar: 'ساق من النحاس' },
+          { fr: 'Une baguette en verre', ar: 'قضيب من الزجاج' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Le cuivre est un métal conducteur qui laisse passer le courant électrique, contrairement au plastique et au verre qui sont des isolants.',
+          ar: 'النحاس فلز موصل يسمح بمرور التيار الكهربائي، بينما البلاستيك والزجاج مادتان عازلتان.',
+        },
+      },
+      {
+        question: {
+          fr: 'Que se passe-t-il si l’on ouvre l’interrupteur K d’un circuit contenant uniquement des conducteurs ?',
+          ar: 'ماذا يحدث عند فتح قاطع التيار K في دارة كهربائية مكونة من موصلات فقط؟',
+        },
+        options: [
+          { fr: 'La lampe brille plus fort', ar: 'تزداد إضاءة المصباح' },
+          { fr: 'Le courant s’interrompt et la lampe s’éteint', ar: 'ينقطع التيار الكهربائي وينطفئ المصباح' },
+          { fr: 'La pile se recharge instantanément', ar: 'يُشحن العمود فوراً' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Un interrupteur ouvert introduit de l’air (isolant) dans la boucle : le circuit est ouvert, le courant est nul et la lampe s’éteint.',
+          ar: 'فتح قاطع التيار يفتح الدارة (يصبح الهواء العازل فاصلاً) فينعدم التيار وينطفئ المصباح.',
+        },
+      },
+    ],
   },
 
   'states-of-matter': {
@@ -1544,6 +2224,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Vérifier sur le graphe T(t) que le palier d’ébullition est plus long que le palier de fusion.',
         ar: 'التحقق من المنحنى T(t) أن مدة عتبة الغليان أطول من مدة عتبة الانصهار.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Comment évolue la température de l’eau pure pendant son ébullition à pression atmosphérique normale (1 013 hPa) ?',
+          ar: 'كيف تتغير درجة حرارة الماء الخالص أثناء غليانه تحت الضغط الجوي العادي (1013 hPa)؟',
+        },
+        options: [
+          { fr: 'Elle reste constante à 100 °C (palier de changement d’état)', ar: 'تبقى ثابتة عند 100°C (عتبة تغير الحالة)' },
+          { fr: 'Elle augmente continuellement au-dessus de 100 °C', ar: 'ترتفع باستمرار فوق 100°C' },
+          { fr: 'Elle diminue progressivement vers 0 °C', ar: 'تنخفض تدريجياً نحو 0°C' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'Pour un corps pur, tout changement d’état se fait à température constante : l’eau pure bout à 100 °C sous 1 013 hPa.',
+          ar: 'يتم تغير حالة الجسم الخالص عند درجة حرارة ثابتة، لذا يغلي الماء الخالص عند 100°C ثابتة.',
+        },
+      },
+      {
+        question: {
+          fr: 'Comment appelle-t-on le changement d’état physique de l’état solide (glace) à l’état liquide (eau) ?',
+          ar: 'ماذا يُسمى التحول الفيزيائي من الحالة الصلبة (جليد) إلى الحالة السائلة (ماء)؟',
+        },
+        options: [
+          { fr: 'La solidification', ar: 'التجمد' },
+          { fr: 'La fusion', ar: 'الانصهار' },
+          { fr: 'La liquéfaction', ar: 'الإسالة (التكاثف)' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'Le passage de l’état solide à l’état liquide est la fusion (qui a lieu à 0 °C pour la glace pure).',
+          ar: 'الانتقال من الحالة الصلبة إلى السائلة يُسمى الانصهار ويحدث عند 0°C بالنسبة للجليد الخالص.',
+        },
       },
     ],
   },
@@ -1619,6 +2333,40 @@ export const COURSE_SHEETS_DATA: Record<string, CourseSheet> = {
       {
         fr: 'Doubler B à 200 mT et vérifier que la force de Laplace double exactement (150,0 mN).',
         ar: 'مضاعفة شدة المجال B إلى 200 mT والتحقق من تضاعف قوة لابلاص إلى 150,0 mN.',
+      },
+    ],
+    quiz: [
+      {
+        question: {
+          fr: 'Une tige conductrice de longueur L = 20 cm parcourue par I = 5,0 A est placée perpendiculairement à un champ magnétique uniforme B = 100 mT. Quelle est l’intensité F de la force de Laplace ?',
+          ar: 'توضع ساق موصلة طولها L = 20 cm يمر فيها تيار I = 5,0 A عمودياً على مجال مغناطيسي منتظم B = 100 mT. ما شدة قوة لابلاص F؟',
+        },
+        options: [
+          { fr: 'F = 0,10 N (100 mN)', ar: 'F = 0,10 N (100 mN)' },
+          { fr: 'F = 10 N', ar: 'F = 10 N' },
+          { fr: 'F = 1,0 N', ar: 'F = 1,0 N' },
+        ],
+        correctIndex: 0,
+        explanation: {
+          fr: 'F = |I| · L · B · sin(90°) = 5,0 × 0,20 × 0,100 × 1 = 0,10 N = 100 mN.',
+          ar: 'F = |I| · L · B · sin(90°) = 5,0 × 0,20 × 0,100 = 0,10 N = 100 mN.',
+        },
+      },
+      {
+        question: {
+          fr: 'Si l’on inverse le sens du courant I sans modifier le champ magnétique B, comment évolue la force de Laplace F ?',
+          ar: 'إذا عكسنا منحى التيار الكهربائي I دون تغيير المجال المغناطيسي B، كيف تتغير قوة لابلاص F؟',
+        },
+        options: [
+          { fr: 'Elle s’annule', ar: 'تنعدم' },
+          { fr: 'Elle garde la même intensité mais change de sens', ar: 'تحتفظ بنفس الشدة وينعكس منحاها' },
+          { fr: 'Son intensité double', ar: 'تتضاعف شدتها' },
+        ],
+        correctIndex: 1,
+        explanation: {
+          fr: 'D’après F = I · L ∧ B, inverser I inverse le sens du vecteur F tout en conservant sa norme F = |I|·L·B.',
+          ar: 'حسب F = I · L ∧ B، عكس منحى التيار I يعكس منحى القوة F مع الحفاظ على نفس الشدة.',
+        },
       },
     ],
   },

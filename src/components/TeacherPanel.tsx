@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   GraduationCap,
+  Link2,
   Maximize2,
   Minimize2,
   Printer,
@@ -22,6 +23,8 @@ interface TeacherPanelProps {
   onToggleHideResults: () => void;
   projectorMode: boolean;
   onToggleProjectorMode: () => void;
+  params?: Record<string, number>;
+  labMode?: 'lab' | 'real';
 }
 
 export function TeacherPanel({
@@ -32,9 +35,12 @@ export function TeacherPanel({
   onToggleHideResults,
   projectorMode,
   onToggleProjectorMode,
+  params,
+  labMode,
 }: TeacherPanelProps) {
   const isAr = lang === 'ar';
   const [copiedSheet, setCopiedSheet] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const buildWorksheetMarkdown = () => {
     const lines = [
@@ -74,6 +80,17 @@ export function TeacherPanel({
       setTimeout(() => setCopiedSheet(false), 2000);
     } catch {
       setCopiedSheet(false);
+    }
+  };
+
+  const handleCopyClassLink = async () => {
+    const shareUrl = `${window.location.origin}/lab/${lab.id}?mode=${labMode ?? 'lab'}${hideResults ? '&hide=1' : ''}&p=${encodeURIComponent(JSON.stringify(params ?? {}))}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setCopiedLink(false);
     }
   };
 
@@ -179,6 +196,30 @@ export function TeacherPanel({
           {copiedSheet ? (isAr ? 'تم النسخ!' : 'Copié !') : isAr ? 'نسخ جذاذة TP' : 'Copier Fiche (.md)'}
         </button>
       </div>
+
+      {/* Shareable Class TP Link */}
+      <button
+        type="button"
+        onClick={handleCopyClassLink}
+        className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-semibold transition ${
+          copiedLink
+            ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+            : 'border-indigo-400/50 bg-indigo-500/15 text-indigo-800 hover:border-indigo-400 hover:bg-indigo-500/25 dark:border-indigo-500/40 dark:bg-[#0d1426] dark:text-indigo-200 dark:hover:border-indigo-400/70'
+        }`}
+      >
+        {copiedLink ? (
+          <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+        ) : (
+          <Link2 className="h-3.5 w-3.5" />
+        )}
+        {copiedLink
+          ? isAr
+            ? 'تم نسخ الرابط !'
+            : 'Lien copié !'
+          : isAr
+            ? 'نسخ رابط التجربة للتلاميذ'
+            : 'Copier lien TP (Classe)'}
+      </button>
 
       {/* Key Scientific Formulas (KaTeX) */}
       {lab.equations.length > 0 && (

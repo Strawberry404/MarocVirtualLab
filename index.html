@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Maroc VirtualLab 3D — Laboratoire Virtuel Physique-Chimie (1AP–2BAC)</title>
+    <meta
+      name="description"
+      content="Laboratoire virtuel 3D open source aligné sur le programme officiel marocain de Physique-Chimie et Éveil Scientifique (1AP à 2BAC, BIOF FR/AR)."
+    />
+    <meta name="theme-color" content="#0ea5e9" />
+    <meta property="og:title" content="Maroc VirtualLab 3D — Laboratoire Virtuel Physique-Chimie" />
+    <meta
+      property="og:description"
+      content="Laboratoire virtuel 3D open source aligné sur le programme officiel marocain de Physique-Chimie et Éveil Scientifique (1AP à 2BAC, BIOF FR/AR)."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="fr_MA" />
+    <meta property="og:locale:alternate" content="ar_MA" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,5 +29,16 @@
   <body class="bg-[#0b1020] text-slate-100 antialiased selection:bg-sky-500/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if (
+        location.hostname !== 'localhost' &&
+        location.hostname !== '127.0.0.1' &&
+        'serviceWorker' in navigator
+      ) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+        });
+      }
+    </script>
   </body>
 </html>

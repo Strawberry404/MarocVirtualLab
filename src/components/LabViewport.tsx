@@ -29,6 +29,7 @@ export interface LabViewportProps {
   cameraResetSignal: number;
   createScene: () => CreatedScene | Promise<CreatedScene>;
   onSimTime?: (t: number) => void;
+  onScreenshotReady?: (captureFn: (() => string | null) | null) => void;
 }
 
 function computeFramedCameraPos(
@@ -56,11 +57,13 @@ export function LabViewport({
   cameraResetSignal,
   createScene,
   onSimTime,
+  onScreenshotReady,
 }: LabViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const paramsRef = useRef(params);
   const playingRef = useRef(playing);
   const hideLabelsRef = useRef(hideLabels);
+  const onScreenshotReadyRef = useRef(onScreenshotReady);
   const elapsedRef = useRef(0);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -73,6 +76,7 @@ export function LabViewport({
   paramsRef.current = params;
   playingRef.current = playing;
   hideLabelsRef.current = hideLabels;
+  onScreenshotReadyRef.current = onScreenshotReady;
 
   useEffect(() => {
     elapsedRef.current = 0;
@@ -104,6 +108,7 @@ export function LabViewport({
     let disposeFn: (() => void) | undefined;
 
     setLoading(true);
+    onScreenshotReadyRef.current?.(null);
     container.innerHTML = '';
 
     (async () => {
@@ -207,6 +212,16 @@ export function LabViewport({
       };
 
       setLoading(false);
+      onScreenshotReadyRef.current?.(() => {
+        if (cancelled) return null;
+        try {
+          activeControls.update();
+          activeRenderer.render(scene, camera);
+          return activeRenderer.domElement.toDataURL('image/png');
+        } catch {
+          return null;
+        }
+      });
       rafId = requestAnimationFrame(animate);
 
       const handleResize = () => {
@@ -223,6 +238,7 @@ export function LabViewport({
 
     return () => {
       cancelled = true;
+      onScreenshotReadyRef.current?.(null);
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
       controls?.dispose();
@@ -238,7 +254,7 @@ export function LabViewport({
     <div className="relative h-full w-full overflow-hidden bg-[#0a0f1f]">
       <div
         ref={containerRef}
-        className="relative h-full w-full cursor-grab active:cursor-grabbing"
+        className="relative h-full w-full touch-none cursor-grab active:cursor-grabbing"
       />
       {loading && (
         <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0a0f1f]/90 text-slate-200 backdrop-blur-sm">

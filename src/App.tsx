@@ -1,43 +1,52 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Atom,
   BookOpen,
   BookOpenCheck,
   Calculator,
   Camera,
   CheckCircle2,
   ClipboardList,
+  Download,
   FlaskConical,
   Globe2,
   GraduationCap,
   Languages,
+  Maximize2,
+  Minimize2,
   Moon,
   Pause,
   Play,
   RotateCcw,
+  Search,
   Sliders,
   Sun,
+  Timer,
+  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
 import { getLabPedagogy } from './labs/pedagogyData';
 import { LabDefinition, LabMode, Lang } from './types/lab';
-import { ChartPanel } from './components/ChartPanel';
 import type { StudentProfile, UserRole } from './components/WelcomeScreen';
+import { BrandLogo } from './components/BrandLogo';
 import { isSoundEnabled, playClick, playVictory, setSoundEnabled } from './utils/soundFx';
 
+const ChartPanel = lazy(() => import('./components/ChartPanel').then((m) => ({ default: m.ChartPanel })));
 const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 const ClassCoursesView = lazy(() => import('./components/ClassCoursesView').then((m) => ({ default: m.ClassCoursesView })));
 const CurriculumOverview = lazy(() => import('./components/CurriculumOverview').then((m) => ({ default: m.CurriculumOverview })));
 const LabViewport = lazy(() => import('./components/LabViewport').then((m) => ({ default: m.LabViewport })));
 const CourseModal = lazy(() => import('./components/CourseModal').then((m) => ({ default: m.CourseModal })));
 const ExamModeModal = lazy(() => import('./components/ExamModeModal').then((m) => ({ default: m.ExamModeModal })));
+const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
+const ProgressModal = lazy(() => import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal })));
 const SciCalculator = lazy(() => import('./components/SciCalculator').then((m) => ({ default: m.SciCalculator })));
 const TeacherPanel = lazy(() => import('./components/TeacherPanel').then((m) => ({ default: m.TeacherPanel })));
 const LabNotebook = lazy(() => import('./components/LabNotebook').then((m) => ({ default: m.LabNotebook })));
 const MathFormula = lazy(() => import('./components/MathFormula').then((m) => ({ default: m.MathFormula })));
+const MathText = lazy(() => import('./components/MathFormula').then((m) => ({ default: m.MathText })));
 
 const PROFILE_KEY = 'maroc-virtuallab-profile';
 const PROGRESS_KEY = 'maroc-virtuallab-completed';
@@ -56,7 +65,7 @@ type AppTheme = 'light' | 'dark';
 type ParsedRoute =
   | { screen: 'welcome' }
   | { screen: 'courses'; level: string }
-  | { screen: 'lab'; lab: LabDefinition; mode: LabMode }
+  | { screen: 'lab'; lab: LabDefinition; mode: LabMode; hide?: boolean; sharedParams?: Record<string, number> }
   | { screen: 'overview' };
 
 function normalizeLevel(raw: string): string | null {
@@ -90,9 +99,24 @@ function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
     const rawId = decodeURIComponent(trimmed.slice('/lab/'.length).split('/')[0] || '');
     const lab = ALL_LABS.find((l) => l.id === rawId || l.id.toLowerCase() === rawId.toLowerCase());
     if (lab) {
-      const modeParam = new URLSearchParams(search).get('mode');
-      const mode: LabMode = modeParam === 'real' ? 'real' : 'lab';
-      return { screen: 'lab', lab, mode };
+      const qs = new URLSearchParams(search);
+      const mode: LabMode = qs.get('mode') === 'real' ? 'real' : 'lab';
+      const hide = qs.get('hide') === '1';
+      let sharedParams: Record<string, number> | undefined;
+      const rawP = qs.get('p');
+      if (rawP) {
+        try {
+          const parsed = JSON.parse(rawP) as Record<string, unknown>;
+          const clean: Record<string, number> = {};
+          for (const [k, v] of Object.entries(parsed)) {
+            if (typeof v === 'number' && Number.isFinite(v)) clean[k] = v;
+          }
+          if (Object.keys(clean).length > 0) sharedParams = clean;
+        } catch {
+          // ignore invalid shared params
+        }
+      }
+      return { screen: 'lab', lab, mode, hide, sharedParams };
     }
   }
   return { screen: 'welcome' };
@@ -221,10 +245,59 @@ export default function App() {
   );
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showExamModal, setShowExamModal] = useState(false);
+  const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showProgressModal, setShowProgressModal] = useState(false);
+  const [showChrono, setShowChrono] = useState(false);
+  const [chronoZero, setChronoZero] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
-  const [hideResults, setHideResults] = useState(false);
+  const [hideResults, setHideResults] = useState<boolean>(() =>
+    initialRoute.screen === 'lab' ? Boolean(initialRoute.hide) : false
+  );
   const [projectorMode, setProjectorMode] = useState(false);
+
+  const viewportBoxRef = useRef<HTMLDivElement>(null);
+  const screenshotFnRef = useRef<(() => string | null) | null>(null);
+
+  // Global Ctrl+K / Cmd+K quick search shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowSearchModal((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleCapturePng = () => {
+    const dataUrl = screenshotFnRef.current?.();
+    if (!dataUrl) return;
+    playClick();
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `MarocVirtualLab-${activeLab.id}.png`;
+    a.click();
+  };
+
+  const handleToggleFullscreen = () => {
+    playClick();
+    const el = viewportBoxRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      el.requestFullscreen?.().catch(() => {});
+    }
+  };
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -239,22 +312,27 @@ export default function App() {
       : ALL_LABS.find((l) => l.id === 'dipole-rc') || ALL_LABS[0];
   const [activeLab, setActiveLab] = useState<LabDefinition>(initialLab);
   const [params, setParams] = useState<Record<string, number>>(() => {
-    if (initialRoute.screen === 'lab' && initialRoute.mode === 'real') {
-      const ped = getLabPedagogy(
-        initialLab.id,
-        initialLab.curriculumId,
-        initialLab.title.fr,
-        initialLab.title.ar,
-        initialLab.hypothesis.fr,
-        initialLab.hypothesis.ar,
-        getOfficialFileFallback(initialLab),
-        initialLab.levels,
-        initialLab.equations,
-        getDefaultParams(initialLab)
-      );
-      return { ...ped.realWorld.presetParams };
+    const base =
+      initialRoute.screen === 'lab' && initialRoute.mode === 'real'
+        ? {
+            ...getLabPedagogy(
+              initialLab.id,
+              initialLab.curriculumId,
+              initialLab.title.fr,
+              initialLab.title.ar,
+              initialLab.hypothesis.fr,
+              initialLab.hypothesis.ar,
+              getOfficialFileFallback(initialLab),
+              initialLab.levels,
+              initialLab.equations,
+              getDefaultParams(initialLab)
+            ).realWorld.presetParams,
+          }
+        : getDefaultParams(initialLab);
+    if (initialRoute.screen === 'lab' && initialRoute.sharedParams) {
+      return { ...base, ...initialRoute.sharedParams };
     }
-    return getDefaultParams(initialLab);
+    return base;
   });
   const [playing, setPlaying] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
@@ -472,9 +550,7 @@ export default function App() {
             className="flex items-center gap-2 text-start transition hover:opacity-90"
             title={isAr ? 'العودة إلى الصفحة الرئيسية' : 'Retour à l’accueil'}
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
-              <Atom className="h-5 w-5" />
-            </div>
+            <BrandLogo size={32} className="shrink-0" />
             <div className="hidden sm:block">
               <div className="text-sm font-bold leading-tight text-slate-900 dark:text-white">
                 {isAr ? 'المختبر الافتراضي 3D' : 'Maroc VirtualLab 3D'}
@@ -486,8 +562,50 @@ export default function App() {
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Clean Role Switch */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Global Quick Search (Ctrl+K) */}
+          <button
+            onClick={() => {
+              playClick();
+              setShowSearchModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100/80 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-300 dark:hover:border-sky-500/60 dark:hover:bg-slate-800"
+            title={isAr ? 'بحث سريع في جميع الدروس (Ctrl+K)' : 'Recherche rapide (Ctrl+K)'}
+          >
+            <Search className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+            <span className="hidden lg:inline">{isAr ? 'بحث' : 'Rechercher'}</span>
+            <kbd className="hidden rounded border border-slate-300 bg-white px-1 py-0.5 font-mono text-[9px] text-slate-500 xl:inline dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {/* Student Progress & Certificate ("Mon Parcours") */}
+          <button
+            onClick={() => {
+              playClick();
+              setShowProgressModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100/80 px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-amber-500/50 dark:hover:bg-slate-800"
+            title={isAr ? 'مساري العلمي والشهادة' : 'Mon Parcours & Attestation'}
+          >
+            <Trophy className="h-3.5 w-3.5 text-amber-500" />
+            <span className="hidden font-mono text-[11px] xl:inline">{completedIds.length}/{ALL_LABS.length}</span>
+          </button>
+
+          {/* Mobile compact Role Toggle (< md) */}
+          <button
+            onClick={() => toggleRole(role === 'teacher' ? 'student' : 'teacher')}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition md:hidden ${
+              role === 'teacher'
+                ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/50 dark:bg-indigo-500/20 dark:text-indigo-200'
+                : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/20 dark:text-emerald-200'
+            }`}
+            title={role === 'teacher' ? (isAr ? 'تبديل إلى وضع التلميذ' : 'Passer en mode Élève') : isAr ? 'تبديل إلى وضع الأستاذ' : 'Passer en mode Professeur'}
+          >
+            {role === 'teacher' ? <GraduationCap className="h-3.5 w-3.5" /> : <BookOpenCheck className="h-3.5 w-3.5" />}
+          </button>
+
+          {/* Clean Role Switch (Desktop) */}
           <div className="hidden rounded-lg border border-slate-200 bg-slate-100 p-0.5 md:inline-flex dark:border-slate-700/80 dark:bg-[#0b1020]">
             <button
               onClick={() => toggleRole('student')}
@@ -612,9 +730,17 @@ export default function App() {
         )}
 
         {screen === 'overview' && (
-          <div className="light-adaptive-panel h-full">
+          <div className="h-full">
             <Suspense fallback={<PageLoader lang={lang} />}>
-              <CurriculumOverview lang={lang} onSelectLab={(lab) => launchLab(lab, 'lab')} />
+              <CurriculumOverview
+                lang={lang}
+                onSelectLab={(lab) => launchLab(lab, 'lab')}
+                onSelectLevel={(lvl) => {
+                  handleChangeLevel(lvl, defaultStreamForLevel(lvl));
+                  setScreen('courses');
+                  pushBrowserUrl(`/cours/${lvl.toLowerCase()}`);
+                }}
+              />
             </Suspense>
           </div>
         )}
@@ -694,12 +820,41 @@ export default function App() {
                     >
                       <Camera className="h-3.5 w-3.5" />
                     </button>
+                    <button
+                      onClick={() => {
+                        playClick();
+                        setShowChrono((v) => !v);
+                        setChronoZero(simTime);
+                      }}
+                      className={`rounded-lg border p-1.5 transition ${
+                        showChrono
+                          ? 'border-sky-400 bg-sky-100 text-sky-700 dark:border-sky-500/60 dark:bg-sky-500/20 dark:text-sky-300'
+                          : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                      title={isAr ? 'كرونومتر افتراضي' : 'Chronomètre virtuel'}
+                    >
+                      <Timer className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={handleCapturePng}
+                      className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
+                      title={isAr ? 'التقاط صورة PNG للمختبر 3D' : 'Capturer en PNG 3D'}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={handleToggleFullscreen}
+                      className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
+                      title={isFullscreen ? (isAr ? 'خروج من ملء الشاشة' : 'Quitter plein écran') : isAr ? 'ملء الشاشة 3D' : 'Plein écran 3D'}
+                    >
+                      {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+                    </button>
                   </div>
                 </div>
               </div>
 
               {/* 3D Canvas */}
-              <div className="relative min-w-0 flex-1">
+              <div ref={viewportBoxRef} className="relative min-w-0 flex-1">
                 <Suspense
                   fallback={
                     <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0a0f1f] text-slate-200">
@@ -721,8 +876,24 @@ export default function App() {
                     cameraResetSignal={cameraResetSignal}
                     createScene={() => createSceneForLab(activeLab, labMode)}
                     onSimTime={setSimTime}
+                    onScreenshotReady={(fn) => {
+                      screenshotFnRef.current = fn;
+                    }}
                   />
                 </Suspense>
+
+                {showChrono && (
+                  <div className="absolute end-3 top-3 flex items-center gap-2 rounded-lg border border-sky-300/80 bg-white/92 px-3 py-1.5 font-mono text-xs font-bold text-slate-800 shadow-md backdrop-blur dark:border-sky-500/40 dark:bg-[#0b1020]/90 dark:text-sky-200">
+                    <Timer className="h-3.5 w-3.5 text-sky-500" />
+                    <span dir="ltr">{Math.max(0, simTime - chronoZero).toFixed(2)} s</span>
+                    <button
+                      onClick={() => setChronoZero(simTime)}
+                      className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-700 hover:bg-sky-200 dark:bg-sky-500/20 dark:text-sky-300"
+                    >
+                      0.00
+                    </button>
+                  </div>
+                )}
 
                 {computed.statusNote && !hideResults && (
                   <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
@@ -738,7 +909,7 @@ export default function App() {
 
             {/* Clean, Decluttered 3-Tab Right Inspector Panel */}
             <aside
-              className={`flex w-full min-w-0 shrink-0 flex-col border-s border-slate-200 bg-slate-50 dark:border-slate-800/80 dark:bg-[#11182c] ${
+              className={`flex max-h-[48vh] w-full min-w-0 shrink-0 flex-col border-t border-slate-200 bg-slate-50 md:max-h-none md:border-s md:border-t-0 dark:border-slate-800/80 dark:bg-[#11182c] ${
                 projectorMode ? 'md:w-[360px] lg:w-[400px]' : 'md:w-[335px] lg:w-[375px] xl:w-[400px]'
               }`}
             >
@@ -892,7 +1063,9 @@ export default function App() {
                     {/* Live Graph */}
                     {computed.graph && !hideResults && (
                       <div className="light-adaptive-panel rounded-xl">
-                        <ChartPanel graph={computed.graph} lang={lang} />
+                        <Suspense fallback={null}>
+                          <ChartPanel graph={computed.graph} lang={lang} />
+                        </Suspense>
                       </div>
                     )}
                   </>
@@ -904,7 +1077,11 @@ export default function App() {
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         {isAr ? 'ملخص الدرس الرسمي' : 'Synthèse officielle'}
                       </div>
-                      <p className="leading-relaxed text-slate-700 dark:text-slate-200">{pedagogy.courseSheet.summary[lang]}</p>
+                      <p className="leading-relaxed text-slate-700 dark:text-slate-200">
+                        <Suspense fallback={pedagogy.courseSheet.summary[lang]}>
+                          <MathText text={pedagogy.courseSheet.summary[lang]} />
+                        </Suspense>
+                      </p>
                     </div>
 
                     <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/40 dark:border-slate-800 dark:bg-[#0d1426] dark:shadow-none">
@@ -928,9 +1105,11 @@ export default function App() {
                         {isAr ? 'الملاحظات والتفسيرات' : 'Constats & Interprétations'}
                       </div>
                       <ul className="space-y-1.5 text-slate-700 dark:text-slate-300">
-                        {pedagogy.courseSheet.observations.map((o, i) => (
-                          <li key={i}>• {o[lang]}</li>
-                        ))}
+                        <Suspense fallback={null}>
+                          {pedagogy.courseSheet.observations.map((o, i) => (
+                            <li key={i}>• <MathText text={o[lang]} /></li>
+                          ))}
+                        </Suspense>
                       </ul>
                     </div>
 
@@ -957,6 +1136,8 @@ export default function App() {
                             onToggleHideResults={() => setHideResults((h) => !h)}
                             projectorMode={projectorMode}
                             onToggleProjectorMode={() => setProjectorMode((p) => !p)}
+                            params={safeParams}
+                            labMode={labMode}
                           />
                         </div>
                       )}
@@ -1007,6 +1188,41 @@ export default function App() {
             stream={currentStream}
             studentName={profile?.name}
             onClose={() => setShowExamModal(false)}
+          />
+        </Suspense>
+      )}
+
+      {showSearchModal && (
+        <Suspense fallback={null}>
+          <GlobalSearchModal
+            lang={lang}
+            onClose={() => setShowSearchModal(false)}
+            onSelectLab={(lab) => {
+              setShowSearchModal(false);
+              launchLab(lab, 'lab');
+            }}
+            onSelectLevel={(lvl) => {
+              setShowSearchModal(false);
+              handleChangeLevel(lvl, defaultStreamForLevel(lvl));
+              setScreen('courses');
+              pushBrowserUrl(`/cours/${lvl.toLowerCase()}`);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {showProgressModal && (
+        <Suspense fallback={null}>
+          <ProgressModal
+            lang={lang}
+            studentName={profile?.name}
+            level={currentLevel}
+            completedIds={completedIds}
+            onClose={() => setShowProgressModal(false)}
+            onSelectLab={(lab) => {
+              setShowProgressModal(false);
+              launchLab(lab, 'lab');
+            }}
           />
         </Suspense>
       )}

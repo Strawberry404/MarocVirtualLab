@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import katex from 'katex';
 import { ALL_LABS } from '../labs';
-import { isLikelyFormula, toScientificLatex } from '../components/MathFormula';
+import { isLikelyFormula, tokenizeMathText, toScientificLatex } from '../components/MathFormula';
 
 describe('toScientificLatex', () => {
   it('passes through already-LaTeX strings gracefully', () => {
@@ -50,6 +50,43 @@ describe('toScientificLatex', () => {
   it('splits multiple equations separated by ; or | or •', () => {
     expect(toScientificLatex('U = R*I ; P = U*I')).toContain('\\quad ; \\quad');
     expect(toScientificLatex('pH < 7 | pH = 7 | pH > 7')).toContain('\\quad \\mid \\quad');
+  });
+
+  it('does NOT split absolute-value bars like |q|, |Δm|, |I|, |ΔpH| as clause separators', () => {
+    const cases = [
+      'F_L = |q| · v · B',
+      'E = |Δm| · c²',
+      'B = μ₀ · n · |I|',
+      '|ΔpH| = 2.5',
+    ];
+    for (const raw of cases) {
+      const latex = toScientificLatex(raw);
+      expect(latex).not.toContain('\\quad \\mid \\quad');
+      expect(() => katex.renderToString(latex, { throwOnError: true, strict: false })).not.toThrow();
+    }
+    expect(toScientificLatex('F_L = |q| · v · B')).toContain('|q|');
+    expect(toScientificLatex('E = |Δm| · c²')).toContain('|\\Delta m|');
+    expect(toScientificLatex('B = μ₀ · n · |I|')).toContain('|I|');
+  });
+
+  it('tokenizes inline math inside French and Arabic prose without breaking RTL text', () => {
+    const ar = 'الموصل الأومي مميزته U = R · I ويحقق P = R · I² عند مرور التيار.';
+    const arTokens = tokenizeMathText(ar);
+    const arMath = arTokens.filter((t) => t.type === 'math').map((t) => t.value);
+    expect(arMath.length).toBeGreaterThanOrEqual(2);
+    for (const m of arMath) {
+      expect(m).not.toMatch(/[\u0600-\u06FF]/);
+      expect(() =>
+        katex.renderToString(toScientificLatex(m), { throwOnError: true, strict: false })
+      ).not.toThrow();
+    }
+
+    const fr = 'En présence de Cu²⁺ et H₂O, on observe τ = R·C et |OA| = 40 cm.';
+    const frTokens = tokenizeMathText(fr);
+    const frMath = frTokens.filter((t) => t.type === 'math').map((t) => t.value);
+    expect(frMath).toContain('Cu²⁺');
+    expect(frMath).toContain('H₂O');
+    expect(frMath.some((m) => m.includes('τ = R·C'))).toBe(true);
   });
 
   it('detects formulas vs prose with isLikelyFormula', () => {

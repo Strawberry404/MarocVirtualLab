@@ -146,6 +146,72 @@ input[type='range'].lab-slider::-moz-range-thumb {
   }
 }
 
+@keyframes orbit3dA {
+  from {
+    transform: rotateX(68deg) rotateY(16deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(68deg) rotateY(16deg) rotateZ(360deg);
+  }
+}
+
+@keyframes orbit3dB {
+  from {
+    transform: rotateX(66deg) rotateY(-46deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(66deg) rotateY(-46deg) rotateZ(360deg);
+  }
+}
+
+@keyframes orbit3dC {
+  from {
+    transform: rotateX(70deg) rotateY(58deg) rotateZ(360deg);
+  }
+  to {
+    transform: rotateX(70deg) rotateY(58deg) rotateZ(0deg);
+  }
+}
+
+@keyframes pendulumSwing {
+  0%, 100% {
+    transform: rotate(-22deg);
+  }
+  50% {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes nucleusPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes fieldDash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.atom-3d-stage {
+  perspective: 900px;
+  transform-style: preserve-3d;
+}
+
+.atom-3d-ring {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
 .animate-float-slow {
   animation: floatSlow 7s ease-in-out infinite;
 }
@@ -163,6 +229,25 @@ input[type='range'].lab-slider::-moz-range-thumb {
 }
 .animate-wave-shift {
   animation: waveShift 14s linear infinite;
+}
+.animate-orbit-3d-a {
+  animation: orbit3dA 9s linear infinite;
+}
+.animate-orbit-3d-b {
+  animation: orbit3dB 11.5s linear infinite;
+}
+.animate-orbit-3d-c {
+  animation: orbit3dC 14s linear infinite;
+}
+.animate-pendulum-swing {
+  animation: pendulumSwing 2.8s ease-in-out infinite;
+  transform-origin: 50% 0%;
+}
+.animate-nucleus-pulse {
+  animation: nucleusPulse 3.2s ease-in-out infinite;
+}
+.animate-field-dash {
+  animation: fieldDash 2.6s linear infinite;
 }
 
 /* Animated tactile CTA button with subtle shine sweep */
@@ -204,7 +289,13 @@ input[type='range'].lab-slider::-moz-range-thumb {
   .animate-fade-up,
   .animate-orbit-slow,
   .animate-orbit-med,
-  .animate-wave-shift {
+  .animate-wave-shift,
+  .animate-orbit-3d-a,
+  .animate-orbit-3d-b,
+  .animate-orbit-3d-c,
+  .animate-pendulum-swing,
+  .animate-nucleus-pulse,
+  .animate-field-dash {
     animation: none !important;
   }
 }

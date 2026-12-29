@@ -769,8 +769,8 @@ export function toScientificLatex(raw: string): string {
     return trimmed;
   }
 
-  // Split multiple top-level equations separated by `;`, `|`, or `•`
-  const { parts, seps } = splitTopLevel(trimmed, /\s*(?:;|\||•)\s*/);
+  // Split multiple top-level equations separated by `;`, ` | ` (whitespace-padded), or `•`
+  const { parts, seps } = splitTopLevel(trimmed, /(?:\s*(?:;|•)\s*|\s+\|\s+)/);
 
   if (parts.length === 1) {
     return convertClause(parts[0]);
@@ -848,14 +848,89 @@ export interface MathTextProps {
   className?: string;
 }
 
+const SUB_SUP_CHARS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿⁱᵉ₀₁₂₃₄₅₆₇₈₉₊₋ₙₐₑₒₓᵢₘ½¼¾';
+const GREEK_SYM = 'αβγδεζηθικλμνξπρστυφχψωΔΣΩℓ';
+
+// Matches unambiguous inline math/scientific tokens inside French or Arabic prose:
+// 1) Compact equations/relations (e.g. "U = R · I", "τ = R·C", "uC(t) = E·(1 − e^(−t/τ))", "t ≈ 5τ", "I = 0 mA")
+// 2) Absolute-value expressions (e.g. "|OA|", "|q|", "|Δm|", "|ΔpH|")
+// 3) Chemical formulas / subscripted / superscripted scientific tokens (e.g. "H₂O", "Cu²⁺", "Fe(OH)₃", "t₁/₂", "10⁻⁷", "T₀")
+const INLINE_MATH_TOKEN_RE = new RegExp(
+  [
+    // (1) Compact equation or relation (no Arabic, stops before prose words)
+    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′]+\\||[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]*(?:\\([A-Za-z0-9, +\\-−/·*${GREEK_SYM}${SUB_SUP_CHARS}'′]{1,12}\\))?)\\s*(?:=|≈|≤|≥|→|⇌)\\s*(?:[−\\-+]?\\s*(?:\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′]+\\||[0-9]+(?:[.,][0-9]+)?(?:\\s*[×x]\\s*10(?:\\^[−\\-]?[0-9]+|[${SUB_SUP_CHARS}]+))?|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]*|\\([A-Za-z0-9., +\\-−/·*×^${GREEK_SYM}${SUB_SUP_CHARS}'′]{1,24}\\)))(?:\\s*(?:[·×*/+−\\-]|=|≈)\\s*(?:\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′]+\\||[0-9]+(?:[.,][0-9]+)?|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]*|\\([A-Za-z0-9., +\\-−/·*×^${GREEK_SYM}${SUB_SUP_CHARS}'′]{1,24}\\)))*(?:\\s*(?:mA|kA|µA|mV|kV|mW|kW|MHz|kHz|Hz|nm|µm|mm|cm|km|mL|L|mg|kg|mol/L|g/mol|m/s|N/kg|°C|hPa|Pa|bar|mT|rad|mrad|Ω|kΩ|MΩ|µF|nF|mH|eV|MeV|Bq|V|A|W|J|N|s|g|m|T|C|F|H|δ)(?![A-Za-zÀ-ÿ]))?`,
+    // (2) Absolute-value scientific tokens like |OA|, |q|, |Δm|, |I|, |ΔpH|
+    `\\|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]{0,6}\\|`,
+    // (3) Chemical or scientific tokens containing Unicode subscripts/superscripts (e.g. H₂O, Cu²⁺, Fe(OH)₃, t₁/₂, 10⁻⁷)
+    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:[A-Z][a-z]?(?:\\([A-Z][a-z]?[0-9${SUB_SUP_CHARS}]*\\))?[${SUB_SUP_CHARS}]+(?:[A-Z][a-z]?[${SUB_SUP_CHARS}]*)*|10[${SUB_SUP_CHARS}]+|[A-Za-z${GREEK_SYM}](?:[A-Za-z0-9]{0,2})[${SUB_SUP_CHARS}]+(?:/[${SUB_SUP_CHARS}0-9]+)?)(?![A-Za-zÀ-ÿ])`,
+  ].join('|'),
+  'g'
+);
+
+export interface MathTextSegment {
+  type: 'text' | 'math';
+  value: string;
+}
+
 /**
- * Lightweight helper: renders pure formulas with KaTeX and leaves regular prose untouched.
+ * Splits bilingual (FR/AR) prose into plain text and inline math/scientific segments
+ * so KaTeX renders formulas cleanly in LTR spans without breaking Arabic RTL flow.
+ */
+export function tokenizeMathText(text: string): MathTextSegment[] {
+  if (!text) return [];
+  const segments: MathTextSegment[] = [];
+  let lastIdx = 0;
+  INLINE_MATH_TOKEN_RE.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = INLINE_MATH_TOKEN_RE.exec(text)) !== null) {
+    const start = match.index;
+    const raw = match[0];
+    // Trim any trailing sentence punctuation accidentally attached
+    const cleaned = raw.replace(/[.,;:!?،؛]+$/, '');
+    if (!cleaned) continue;
+
+    if (start > lastIdx) {
+      segments.push({ type: 'text', value: text.slice(lastIdx, start) });
+    }
+    segments.push({ type: 'math', value: cleaned });
+    lastIdx = start + cleaned.length;
+    INLINE_MATH_TOKEN_RE.lastIndex = lastIdx;
+  }
+
+  if (lastIdx < text.length) {
+    segments.push({ type: 'text', value: text.slice(lastIdx) });
+  }
+  return segments;
+}
+
+/**
+ * Renders pure formulas with KaTeX, and renders inline math/scientific tokens
+ * inside French or Arabic prose inside isolated dir="ltr" KaTeX spans without breaking RTL text.
  */
 export function MathText({ text, className = '' }: MathTextProps) {
-  if (isLikelyFormula(text)) {
+  const isPure = useMemo(() => isLikelyFormula(text), [text]);
+  const segments = useMemo(() => (isPure ? [] : tokenizeMathText(text)), [isPure, text]);
+
+  if (isPure) {
     return <MathFormula expression={text} className={className} />;
   }
-  return <span className={className}>{text}</span>;
+
+  if (segments.length === 0 || (segments.length === 1 && segments[0].type === 'text')) {
+    return <span className={className}>{text}</span>;
+  }
+
+  return (
+    <span className={className}>
+      {segments.map((seg, idx) =>
+        seg.type === 'math' ? (
+          <MathFormula key={idx} expression={seg.value} className="mx-0.5 align-baseline" />
+        ) : (
+          <span key={idx}>{seg.value}</span>
+        )
+      )}
+    </span>
+  );
 }
 
 export default MathFormula;
