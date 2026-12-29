@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Atom,
@@ -24,25 +24,101 @@ import {
 import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
 import { getLabPedagogy } from './labs/pedagogyData';
 import { LabDefinition, LabMode, Lang } from './types/lab';
-import { LabViewport } from './components/LabViewport';
 import { ChartPanel } from './components/ChartPanel';
-import { CurriculumOverview } from './components/CurriculumOverview';
-import { CourseModal } from './components/CourseModal';
-import { StudentProfile, UserRole, WelcomeScreen } from './components/WelcomeScreen';
-import { ClassCoursesView } from './components/ClassCoursesView';
-import { LabNotebook } from './components/LabNotebook';
-import { TeacherPanel } from './components/TeacherPanel';
-import { SciCalculator } from './components/SciCalculator';
-import { ExamModeModal } from './components/ExamModeModal';
+import type { StudentProfile, UserRole } from './components/WelcomeScreen';
 import { isSoundEnabled, playClick, playVictory, setSoundEnabled } from './utils/soundFx';
+
+const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
+const ClassCoursesView = lazy(() => import('./components/ClassCoursesView').then((m) => ({ default: m.ClassCoursesView })));
+const CurriculumOverview = lazy(() => import('./components/CurriculumOverview').then((m) => ({ default: m.CurriculumOverview })));
+const LabViewport = lazy(() => import('./components/LabViewport').then((m) => ({ default: m.LabViewport })));
+const CourseModal = lazy(() => import('./components/CourseModal').then((m) => ({ default: m.CourseModal })));
+const ExamModeModal = lazy(() => import('./components/ExamModeModal').then((m) => ({ default: m.ExamModeModal })));
+const SciCalculator = lazy(() => import('./components/SciCalculator').then((m) => ({ default: m.SciCalculator })));
+const TeacherPanel = lazy(() => import('./components/TeacherPanel').then((m) => ({ default: m.TeacherPanel })));
+const LabNotebook = lazy(() => import('./components/LabNotebook').then((m) => ({ default: m.LabNotebook })));
+const MathFormula = lazy(() => import('./components/MathFormula').then((m) => ({ default: m.MathFormula })));
 
 const PROFILE_KEY = 'maroc-virtuallab-profile';
 const PROGRESS_KEY = 'maroc-virtuallab-completed';
 const THEME_KEY = 'maroc-virtuallab-theme';
 
+const VALID_LEVELS = new Set([
+  '1AP', '2AP', '3AP', '4AP', '5AP', '6AP',
+  '1AC', '2AC', '3AC',
+  'TC', '1BAC', '2BAC',
+]);
+
 type AppScreen = 'welcome' | 'courses' | 'lab' | 'overview';
 type InspectorTab = 'manipulate' | 'course' | 'notebook';
 type AppTheme = 'light' | 'dark';
+
+type ParsedRoute =
+  | { screen: 'welcome' }
+  | { screen: 'courses'; level: string }
+  | { screen: 'lab'; lab: LabDefinition; mode: LabMode }
+  | { screen: 'overview' };
+
+function normalizeLevel(raw: string): string | null {
+  const upper = raw.trim().toUpperCase();
+  return VALID_LEVELS.has(upper) ? upper : null;
+}
+
+function defaultStreamForLevel(level: string): string {
+  if (level.endsWith('AP') || level.endsWith('AC')) return 'Commun';
+  if (level === 'TC') return 'TCS';
+  if (level === '1BAC') return 'Sc. Ex';
+  return 'PC';
+}
+
+function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
+  const trimmed = pathname.replace(/\/+$/, '') || '/';
+  const lower = trimmed.toLowerCase();
+
+  if (lower === '/' || lower === '/home') {
+    return { screen: 'welcome' };
+  }
+  if (lower === '/programme' || lower === '/officiel') {
+    return { screen: 'overview' };
+  }
+  if (lower.startsWith('/cours/')) {
+    const rawLevel = decodeURIComponent(trimmed.slice('/cours/'.length).split('/')[0] || '');
+    const level = normalizeLevel(rawLevel);
+    if (level) return { screen: 'courses', level };
+  }
+  if (lower.startsWith('/lab/')) {
+    const rawId = decodeURIComponent(trimmed.slice('/lab/'.length).split('/')[0] || '');
+    const lab = ALL_LABS.find((l) => l.id === rawId || l.id.toLowerCase() === rawId.toLowerCase());
+    if (lab) {
+      const modeParam = new URLSearchParams(search).get('mode');
+      const mode: LabMode = modeParam === 'real' ? 'real' : 'lab';
+      return { screen: 'lab', lab, mode };
+    }
+  }
+  return { screen: 'welcome' };
+}
+
+function pushBrowserUrl(url: string, replace = false) {
+  if (typeof window === 'undefined') return;
+  const current = `${window.location.pathname}${window.location.search}`;
+  if (current === url) return;
+  if (replace) {
+    window.history.replaceState(null, '', url);
+  } else {
+    window.history.pushState(null, '', url);
+  }
+}
+
+function PageLoader({ lang }: { lang: Lang }) {
+  return (
+    <div className="flex h-full min-h-[200px] w-full flex-col items-center justify-center gap-3 bg-slate-50 text-slate-600 dark:bg-[#0b1020] dark:text-slate-300">
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-sky-500/30 border-t-sky-500" />
+      <span className="text-xs font-medium">
+        {lang === 'ar' ? 'جاري التحميل...' : 'Chargement...'}
+      </span>
+    </div>
+  );
+}
 
 function loadTheme(): AppTheme {
   try {
@@ -95,9 +171,34 @@ function inferCycle(level: string): 'Primaire' | 'Collège' | 'Lycée' {
 }
 
 export default function App() {
+  const initialRoute = useMemo<ParsedRoute>(
+    () =>
+      typeof window !== 'undefined'
+        ? parseBrowserRoute(window.location.pathname, window.location.search)
+        : { screen: 'welcome' },
+    []
+  );
+
   const [lang, setLang] = useState<Lang>('fr');
   const [theme, setTheme] = useState<AppTheme>(() => loadTheme());
-  const [profile, setProfile] = useState<StudentProfile | null>(() => loadProfile());
+  const [profile, setProfile] = useState<StudentProfile | null>(() => {
+    const saved = loadProfile();
+    if (initialRoute.screen === 'courses') {
+      if (!saved || saved.level !== initialRoute.level) {
+        return {
+          name: saved?.name || 'Élève',
+          role: saved?.role ?? 'student',
+          cycle: inferCycle(initialRoute.level),
+          level: initialRoute.level,
+          stream:
+            saved?.level === initialRoute.level
+              ? saved.stream
+              : defaultStreamForLevel(initialRoute.level),
+        };
+      }
+    }
+    return saved;
+  });
   const [role, setRole] = useState<UserRole>(() => loadProfile()?.role ?? 'student');
   const [completedIds, setCompletedIds] = useState<string[]>(() => loadCompleted());
 
@@ -112,12 +213,12 @@ export default function App() {
 
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
-  // Always start on the clean educational landing page when no profile is saved,
-  // or directly on the student's class course list when returning!
-  const [screen, setScreen] = useState<AppScreen>(() => (loadProfile() ? 'courses' : 'welcome'));
+  const [screen, setScreen] = useState<AppScreen>(initialRoute.screen);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('manipulate');
 
-  const [labMode, setLabMode] = useState<LabMode>('lab');
+  const [labMode, setLabMode] = useState<LabMode>(
+    initialRoute.screen === 'lab' ? initialRoute.mode : 'lab'
+  );
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showExamModal, setShowExamModal] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
@@ -132,9 +233,29 @@ export default function App() {
     if (next) playClick();
   };
 
-  const initialLab = ALL_LABS.find((l) => l.id === 'dipole-rc') || ALL_LABS[0];
+  const initialLab =
+    initialRoute.screen === 'lab'
+      ? initialRoute.lab
+      : ALL_LABS.find((l) => l.id === 'dipole-rc') || ALL_LABS[0];
   const [activeLab, setActiveLab] = useState<LabDefinition>(initialLab);
-  const [params, setParams] = useState<Record<string, number>>(() => getDefaultParams(initialLab));
+  const [params, setParams] = useState<Record<string, number>>(() => {
+    if (initialRoute.screen === 'lab' && initialRoute.mode === 'real') {
+      const ped = getLabPedagogy(
+        initialLab.id,
+        initialLab.curriculumId,
+        initialLab.title.fr,
+        initialLab.title.ar,
+        initialLab.hypothesis.fr,
+        initialLab.hypothesis.ar,
+        getOfficialFileFallback(initialLab),
+        initialLab.levels,
+        initialLab.equations,
+        getDefaultParams(initialLab)
+      );
+      return { ...ped.realWorld.presetParams };
+    }
+    return getDefaultParams(initialLab);
+  });
   const [playing, setPlaying] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
   const [cameraResetSignal, setCameraResetSignal] = useState(0);
@@ -144,7 +265,7 @@ export default function App() {
   const currentLevel = profile?.level ?? '2BAC';
   const currentStream = profile?.stream ?? 'PC';
 
-  const saveProfile = (next: StudentProfile) => {
+  const saveProfile = useCallback((next: StudentProfile) => {
     setProfile(next);
     setRole(next.role);
     try {
@@ -152,13 +273,76 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-  };
+  }, []);
+
+  const openLabInternal = useCallback((lab: LabDefinition, mode: LabMode, syncUrl: boolean) => {
+    setActiveLab(lab);
+    setLabMode(mode);
+    const ped = getLabPedagogy(
+      lab.id,
+      lab.curriculumId,
+      lab.title.fr,
+      lab.title.ar,
+      lab.hypothesis.fr,
+      lab.hypothesis.ar,
+      getOfficialFileFallback(lab),
+      lab.levels,
+      lab.equations,
+      getDefaultParams(lab)
+    );
+    setParams(mode === 'real' ? { ...ped.realWorld.presetParams } : getDefaultParams(lab));
+    setInspectorTab('manipulate');
+    setPlaying(true);
+    setSimTime(0);
+    setResetSignal((n) => n + 1);
+    setScreen('lab');
+    if (syncUrl) {
+      pushBrowserUrl(`/lab/${lab.id}${mode === 'real' ? '?mode=real' : ''}`);
+    }
+  }, []);
+
+  // Sync with Browser Back / Forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = parseBrowserRoute(window.location.pathname, window.location.search);
+      setProjectorMode(false);
+      if (route.screen === 'welcome') {
+        setScreen('welcome');
+      } else if (route.screen === 'overview') {
+        setScreen('overview');
+      } else if (route.screen === 'courses') {
+        setProfile((prev) => {
+          if (prev && prev.level === route.level) return prev;
+          const updated: StudentProfile = {
+            name: prev?.name || 'Élève',
+            role: prev?.role ?? 'student',
+            cycle: inferCycle(route.level),
+            level: route.level,
+            stream: defaultStreamForLevel(route.level),
+          };
+          try {
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(updated));
+          } catch {
+            // ignore
+          }
+          return updated;
+        });
+        setScreen('courses');
+      } else if (route.screen === 'lab') {
+        openLabInternal(route.lab, route.mode, false);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [openLabInternal]);
 
   const handleStartFromWelcome = (nextProfile: StudentProfile) => {
     saveProfile(nextProfile);
     setHideResults(false);
     setProjectorMode(false);
     setScreen('courses');
+    pushBrowserUrl(`/cours/${nextProfile.level.toLowerCase()}`);
   };
 
   const handleChangeLevel = (nextLevel: string, nextStream: string) => {
@@ -170,6 +354,9 @@ export default function App() {
       stream: nextStream,
     };
     saveProfile(updated);
+    if (screen === 'courses') {
+      pushBrowserUrl(`/cours/${nextLevel.toLowerCase()}`);
+    }
   };
 
   const toggleRole = (nextRole: UserRole) => {
@@ -201,26 +388,7 @@ export default function App() {
   );
 
   const launchLab = (lab: LabDefinition, mode: LabMode = 'lab') => {
-    setActiveLab(lab);
-    setLabMode(mode);
-    const ped = getLabPedagogy(
-      lab.id,
-      lab.curriculumId,
-      lab.title.fr,
-      lab.title.ar,
-      lab.hypothesis.fr,
-      lab.hypothesis.ar,
-      getOfficialFileFallback(lab),
-      lab.levels,
-      lab.equations,
-      getDefaultParams(lab)
-    );
-    setParams(mode === 'real' ? { ...ped.realWorld.presetParams } : getDefaultParams(lab));
-    setInspectorTab('manipulate');
-    setPlaying(true);
-    setSimTime(0);
-    setResetSignal((n) => n + 1);
-    setScreen('lab');
+    openLabInternal(lab, mode, true);
   };
 
   const switchLabMode = (mode: LabMode) => {
@@ -228,6 +396,7 @@ export default function App() {
     setResetSignal((n) => n + 1);
     setSimTime(0);
     setParams(mode === 'real' ? { ...pedagogy.realWorld.presetParams } : getDefaultParams(activeLab));
+    pushBrowserUrl(`/lab/${activeLab.id}${mode === 'real' ? '?mode=real' : ''}`);
   };
 
   const safeParams = useMemo(
@@ -253,14 +422,16 @@ export default function App() {
 
   if (screen === 'welcome') {
     return (
-      <WelcomeScreen
-        lang={lang}
-        onToggleLang={() => setLang((l) => (l === 'fr' ? 'ar' : 'fr'))}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        initialProfile={profile}
-        onStart={handleStartFromWelcome}
-      />
+      <Suspense fallback={<div className="h-screen w-screen"><PageLoader lang={lang} /></div>}>
+        <WelcomeScreen
+          lang={lang}
+          onToggleLang={() => setLang((l) => (l === 'fr' ? 'ar' : 'fr'))}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          initialProfile={profile}
+          onStart={handleStartFromWelcome}
+        />
+      </Suspense>
     );
   }
 
@@ -284,6 +455,7 @@ export default function App() {
               onClick={() => {
                 setProjectorMode(false);
                 setScreen('courses');
+                pushBrowserUrl(`/cours/${currentLevel.toLowerCase()}`);
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-100 dark:hover:border-sky-500/60 dark:hover:bg-slate-800 dark:hover:text-sky-300"
             >
@@ -293,7 +465,10 @@ export default function App() {
           ) : null}
 
           <button
-            onClick={() => setScreen('welcome')}
+            onClick={() => {
+              setScreen('welcome');
+              pushBrowserUrl('/');
+            }}
             className="flex items-center gap-2 text-start transition hover:opacity-90"
             title={isAr ? 'العودة إلى الصفحة الرئيسية' : 'Retour à l’accueil'}
           >
@@ -413,27 +588,34 @@ export default function App() {
       {/* Main Content */}
       <main className="min-h-0 flex-1 overflow-hidden">
         {screen === 'courses' && (
-          <ClassCoursesView
-            lang={lang}
-            theme={theme}
-            level={currentLevel}
-            stream={currentStream}
-            role={role}
-            studentName={profile?.name}
-            completedIds={completedIds}
-            onChangeLevel={handleChangeLevel}
-            onLaunchLab={(lab, mode) => launchLab(lab, mode ?? 'lab')}
-            onOpenFullIndex={() => setScreen('overview')}
-            onStartExam={() => {
-              playClick();
-              setShowExamModal(true);
-            }}
-          />
+          <Suspense fallback={<PageLoader lang={lang} />}>
+            <ClassCoursesView
+              lang={lang}
+              theme={theme}
+              level={currentLevel}
+              stream={currentStream}
+              role={role}
+              studentName={profile?.name}
+              completedIds={completedIds}
+              onChangeLevel={handleChangeLevel}
+              onLaunchLab={(lab, mode) => launchLab(lab, mode ?? 'lab')}
+              onOpenFullIndex={() => {
+                setScreen('overview');
+                pushBrowserUrl('/programme');
+              }}
+              onStartExam={() => {
+                playClick();
+                setShowExamModal(true);
+              }}
+            />
+          </Suspense>
         )}
 
         {screen === 'overview' && (
           <div className="light-adaptive-panel h-full">
-            <CurriculumOverview lang={lang} onSelectLab={(lab) => launchLab(lab, 'lab')} />
+            <Suspense fallback={<PageLoader lang={lang} />}>
+              <CurriculumOverview lang={lang} onSelectLab={(lab) => launchLab(lab, 'lab')} />
+            </Suspense>
           </div>
         )}
 
@@ -518,17 +700,29 @@ export default function App() {
 
               {/* 3D Canvas */}
               <div className="relative min-w-0 flex-1">
-                <LabViewport
-                  key={`${activeLab.id}-${labMode}`}
-                  labId={`${activeLab.id}-${labMode}`}
-                  params={safeParams}
-                  playing={playing}
-                  hideLabels={hideResults}
-                  resetSignal={resetSignal}
-                  cameraResetSignal={cameraResetSignal}
-                  createScene={() => createSceneForLab(activeLab, labMode)}
-                  onSimTime={setSimTime}
-                />
+                <Suspense
+                  fallback={
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0a0f1f] text-slate-200">
+                      <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-400" />
+                      <div className="text-xs font-medium tracking-wide text-sky-200">
+                        {isAr ? 'جاري تحميل المختبر 3D...' : 'Chargement de la scène 3D...'}
+                      </div>
+                    </div>
+                  }
+                >
+                  <LabViewport
+                    key={`${activeLab.id}-${labMode}`}
+                    labId={`${activeLab.id}-${labMode}`}
+                    lang={lang}
+                    params={safeParams}
+                    playing={playing}
+                    hideLabels={hideResults}
+                    resetSignal={resetSignal}
+                    cameraResetSignal={cameraResetSignal}
+                    createScene={() => createSceneForLab(activeLab, labMode)}
+                    onSimTime={setSimTime}
+                  />
+                </Suspense>
 
                 {computed.statusNote && !hideResults && (
                   <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
@@ -717,10 +911,15 @@ export default function App() {
                       <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                         {isAr ? 'القوانين الأساسية (SI)' : 'Relations clés (SI)'}
                       </div>
-                      <div dir="ltr" className="space-y-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
-                        {activeLab.equations.map((eq) => (
-                          <div key={eq}>• {eq}</div>
-                        ))}
+                      <div dir="ltr" className="space-y-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                        <Suspense fallback={<div className="font-mono text-[11px] text-slate-400">...</div>}>
+                          {activeLab.equations.map((eq) => (
+                            <div key={eq} className="flex items-baseline gap-1.5">
+                              <span className="text-emerald-500">•</span>
+                              <MathFormula expression={eq} />
+                            </div>
+                          ))}
+                        </Suspense>
                       </div>
                     </div>
 
@@ -747,28 +946,30 @@ export default function App() {
 
                 {inspectorTab === 'notebook' && (
                   <div className="space-y-3">
-                    {role === 'teacher' && (
+                    <Suspense fallback={<PageLoader lang={lang} />}>
+                      {role === 'teacher' && (
+                        <div className="light-adaptive-panel rounded-xl">
+                          <TeacherPanel
+                            lab={activeLab}
+                            sheet={pedagogy.courseSheet}
+                            lang={lang}
+                            hideResults={hideResults}
+                            onToggleHideResults={() => setHideResults((h) => !h)}
+                            projectorMode={projectorMode}
+                            onToggleProjectorMode={() => setProjectorMode((p) => !p)}
+                          />
+                        </div>
+                      )}
                       <div className="light-adaptive-panel rounded-xl">
-                        <TeacherPanel
+                        <LabNotebook
                           lab={activeLab}
-                          sheet={pedagogy.courseSheet}
+                          params={safeParams}
+                          outputs={computed.outputs}
                           lang={lang}
-                          hideResults={hideResults}
-                          onToggleHideResults={() => setHideResults((h) => !h)}
-                          projectorMode={projectorMode}
-                          onToggleProjectorMode={() => setProjectorMode((p) => !p)}
+                          studentName={profile?.name}
                         />
                       </div>
-                    )}
-                    <div className="light-adaptive-panel rounded-xl">
-                      <LabNotebook
-                        lab={activeLab}
-                        params={safeParams}
-                        outputs={computed.outputs}
-                        lang={lang}
-                        studentName={profile?.name}
-                      />
-                    </div>
+                    </Suspense>
                   </div>
                 )}
               </div>
@@ -779,29 +980,35 @@ export default function App() {
 
       {showCourseModal && (
         <div className="light-adaptive-panel contents">
-          <CourseModal
-            lab={activeLab}
-            sheet={pedagogy.courseSheet}
-            lang={lang}
-            onClose={() => setShowCourseModal(false)}
-          />
+          <Suspense fallback={null}>
+            <CourseModal
+              lab={activeLab}
+              sheet={pedagogy.courseSheet}
+              lang={lang}
+              onClose={() => setShowCourseModal(false)}
+            />
+          </Suspense>
         </div>
       )}
 
       {showCalc && (
         <div className="light-adaptive-panel contents">
-          <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />
+          <Suspense fallback={null}>
+            <SciCalculator lang={lang} onClose={() => setShowCalc(false)} />
+          </Suspense>
         </div>
       )}
 
       {showExamModal && (
-        <ExamModeModal
-          lang={lang}
-          level={currentLevel}
-          stream={currentStream}
-          studentName={profile?.name}
-          onClose={() => setShowExamModal(false)}
-        />
+        <Suspense fallback={null}>
+          <ExamModeModal
+            lang={lang}
+            level={currentLevel}
+            stream={currentStream}
+            studentName={profile?.name}
+            onClose={() => setShowExamModal(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

@@ -20,6 +20,7 @@ import { ALL_LABS } from '../labs';
 import { ALL_COURSE_SHEETS } from '../labs/pedagogyData';
 import { BilingualText, Domain, LabDefinition, LabQuizQuestion, Lang } from '../types/lab';
 import { playClick, playError, playSuccess, playVictory } from '../utils/soundFx';
+import { isLikelyFormula, MathFormula } from './MathFormula';
 
 export interface ExamModeModalProps {
   lang: Lang;
@@ -733,7 +734,11 @@ export function ExamModeModal({
                           {letter}
                         </span>
                         <span className="flex-1 text-sm leading-relaxed sm:text-base">
-                          {opt[lang]}
+                          {currentQuestion.id.startsWith('gen-formula-') || isLikelyFormula(opt[lang]) ? (
+                            <MathFormula expression={opt[lang]} />
+                          ) : (
+                            opt[lang]
+                          )}
                         </span>
                       </button>
                     );
@@ -930,11 +935,17 @@ export function ExamModeModal({
                               {isAr ? 'إجابتك : ' : 'Votre réponse : '}
                             </span>
                             <span>
-                              {chosenOpt
-                                ? chosenOpt[lang]
-                                : isAr
-                                ? 'لم يتم اختيار أي إجابة'
-                                : 'Aucune réponse sélectionnée'}
+                              {chosenOpt ? (
+                                q.id.startsWith('gen-formula-') || isLikelyFormula(chosenOpt[lang]) ? (
+                                  <MathFormula expression={chosenOpt[lang]} />
+                                ) : (
+                                  chosenOpt[lang]
+                                )
+                              ) : isAr ? (
+                                'لم يتم اختيار أي إجابة'
+                              ) : (
+                                'Aucune réponse sélectionnée'
+                              )}
                             </span>
                           </div>
                         )}
@@ -942,7 +953,17 @@ export function ExamModeModal({
                           <span className="font-semibold">
                             {isAr ? 'الجواب الصحيح : ' : 'Bonne réponse : '}
                           </span>
-                          <span>{correctOpt ? correctOpt[lang] : ''}</span>
+                          <span>
+                            {correctOpt ? (
+                              q.id.startsWith('gen-formula-') || isLikelyFormula(correctOpt[lang]) ? (
+                                <MathFormula expression={correctOpt[lang]} />
+                              ) : (
+                                correctOpt[lang]
+                              )
+                            ) : (
+                              ''
+                            )}
+                          </span>
                         </div>
                         <div className="rounded-lg border border-slate-200/80 bg-white/90 px-3 py-2 text-slate-700 dark:border-slate-700/70 dark:bg-slate-900/80 dark:text-slate-300">
                           <span className="font-semibold text-indigo-700 dark:text-indigo-300">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ClipboardList, Copy, PlusCircle, Printer, Trash2 } from 'lucide-react';
 import { LabDefinition, LabOutput, LabParamDef, Lang } from '../types/lab';
 import { playClick, playMeasure } from '../utils/soundFx';
+import { renderMathToHtml } from './MathFormula';
 
 export interface LabNotebookProps {
   lab: LabDefinition;
@@ -95,12 +96,27 @@ function buildPrintableReportHtml(
     })
     .join('');
 
+  const katexHeadStyles =
+    typeof document !== 'undefined'
+      ? Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+          .filter(
+            (el) =>
+              el.textContent?.includes('.katex') ||
+              (el as HTMLLinkElement).href?.includes('katex')
+          )
+          .map((el) => el.outerHTML)
+          .join('\n')
+      : '';
+  const katexCssTag =
+    katexHeadStyles ||
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />';
+
   const equationsHtml =
     lab.equations.length > 0
       ? `<section class="card">
           <h2>${isAr ? 'العلاقات الأساسية للنموذج الفيزيائي' : 'Relations du modèle physique'}</h2>
           <div class="equations" dir="ltr">
-            ${lab.equations.map((eq) => `<span class="eq-pill">${escapeHtml(eq)}</span>`).join('')}
+            ${lab.equations.map((eq) => `<span class="eq-pill" dir="ltr">${renderMathToHtml(eq)}</span>`).join('')}
           </div>
         </section>`
       : '';
@@ -123,6 +139,7 @@ function buildPrintableReportHtml(
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(pageTitle)}</title>
+  ${katexCssTag}
   <style>
     @page {
       size: A4;
@@ -243,12 +260,13 @@ function buildPrintableReportHtml(
       gap: 6px;
     }
     .eq-pill {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11.5px;
+      font-size: 12.5px;
       background: #f1f5f9;
       border: 1px solid #cbd5e1;
-      border-radius: 5px;
-      padding: 3px 8px;
+      border-radius: 6px;
+      padding: 5px 10px;
+      display: inline-flex;
+      align-items: center;
     }
     table {
       width: 100%;

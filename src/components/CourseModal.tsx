@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BilingualText, CourseSheet, Domain, LabDefinition, LabQuizQuestion, Lang } from '../types/lab';
+import { isLikelyFormula, MathFormula } from './MathFormula';
 
 interface CourseModalProps {
   lab: LabDefinition;
@@ -334,10 +335,23 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {isAr ? 'القوانين والمفاهيم الأساسية' : 'Notions clés & relations officielles'}
                 </h3>
+                {lab.equations.length > 0 && (
+                  <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/25 bg-[#0b1020] p-3 text-emerald-300">
+                    {lab.equations.map((eq, i) => (
+                      <div
+                        key={i}
+                        dir="ltr"
+                        className="overflow-x-auto rounded-lg border border-slate-800/80 bg-slate-900/60 px-3 py-2 text-left text-sm text-emerald-200"
+                      >
+                        <MathFormula expression={eq} />
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b1020] p-3 font-mono text-xs text-emerald-300">
                   {sheet.keyPoints.map((kp, i) => (
                     <div key={i} dir="auto" className="text-start leading-relaxed">
-                      • {kp[lang]}
+                      • {isLikelyFormula(kp[lang]) ? <MathFormula expression={kp[lang]} /> : kp[lang]}
                     </div>
                   ))}
                 </div>
@@ -565,7 +579,11 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                                   {letter}
                                 </span>
                                 <span dir="auto" className="text-start leading-relaxed">
-                                  {opt[lang]}
+                                  {isLikelyFormula(opt[lang]) ? (
+                                    <MathFormula expression={opt[lang]} className="text-sm" />
+                                  ) : (
+                                    opt[lang]
+                                  )}
                                 </span>
                               </div>
 
