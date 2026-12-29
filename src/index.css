@@ -87,6 +87,33 @@ input[type='range'].lab-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
+/* Champ de saisie mathématique de la calculatrice (MathLive) */
+.calc-field {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #0f172a;
+  font-size: 1.2rem;
+  --caret-color: #0284c7;
+  --placeholder-color: #64748b;
+  --selection-background-color: rgba(56, 189, 248, 0.3);
+  --selection-color: #0f172a;
+  --contains-highlight-background-color: transparent;
+}
+.calc-field::part(menu-toggle),
+.calc-field::part(virtual-keyboard-toggle) {
+  display: none;
+}
+.dark .calc-field {
+  color: #e2e8f0;
+  --caret-color: #38bdf8;
+  --placeholder-color: #94a3b8;
+  --selection-color: #f8fafc;
+}
+
 /* ==========================================================================
    Physics & EdTech Micro-Interaction Keyframes
    ========================================================================== */

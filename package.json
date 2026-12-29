@@ -14,6 +14,7 @@
     "@vercel/speed-insights": "^2.1.1",
     "katex": "^0.19.4",
     "lucide-react": "^0.468.0",
+    "mathlive": "^0.111.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.170.0"
