@@ -1,4 +1,3 @@
-
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -30,22 +29,11 @@ import {
 import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
 import { getLabPedagogy } from './labs/pedagogyData';
 import { LabDefinition, LabMode, Lang } from './types/lab';
-import { LabViewport } from './components/LabViewport';
-import { ChartPanel } from './components/ChartPanel';
-import { CurriculumOverview } from './components/CurriculumOverview';
-import { CourseModal } from './components/CourseModal';
-import { StudentProfile, UserRole, WelcomeScreen } from './components/WelcomeScreen';
-import { ClassCoursesView } from './components/ClassCoursesView';
-import { LabNotebook } from './components/LabNotebook';
-import { TeacherPanel } from './components/TeacherPanel';
-
-// Chargée à la première ouverture (éditeur mathématique MathLive)
-const SciCalculator = lazy(() => import('./components/SciCalculator').then((m) => ({ default: m.SciCalculator })));
-
 import type { StudentProfile, UserRole } from './components/WelcomeScreen';
 import { BrandLogo } from './components/BrandLogo';
 import { isSoundEnabled, playClick, playVictory, setSoundEnabled } from './utils/soundFx';
 
+// Lazy-loaded components
 const ChartPanel = lazy(() => import('./components/ChartPanel').then((m) => ({ default: m.ChartPanel })));
 const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 const ClassCoursesView = lazy(() => import('./components/ClassCoursesView').then((m) => ({ default: m.ClassCoursesView })));
@@ -55,6 +43,7 @@ const CourseModal = lazy(() => import('./components/CourseModal').then((m) => ({
 const ExamModeModal = lazy(() => import('./components/ExamModeModal').then((m) => ({ default: m.ExamModeModal })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
 const ProgressModal = lazy(() => import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal })));
+// Chargée à la première ouverture (éditeur mathématique MathLive)
 const SciCalculator = lazy(() => import('./components/SciCalculator').then((m) => ({ default: m.SciCalculator })));
 const TeacherPanel = lazy(() => import('./components/TeacherPanel').then((m) => ({ default: m.TeacherPanel })));
 const LabNotebook = lazy(() => import('./components/LabNotebook').then((m) => ({ default: m.LabNotebook })));
