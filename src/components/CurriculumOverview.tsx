@@ -1,13 +1,18 @@
+import { useMemo, useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, FlaskConical } from 'lucide-react';
 import { CURRICULUM_SUMMARY, CURRICULUM_TOTALS } from '../data/curriculumSummary';
+import { DOMAIN_META, countByDomain, filterByDomains } from '../data/domains';
 import { ALL_LABS, BATCH_INFO } from '../labs';
-import { Cycle, LabDefinition, Lang } from '../types/lab';
+import { Cycle, Domain, LabDefinition, Lang } from '../types/lab';
+import { DomainFilter } from './DomainFilter';
 
 interface Props {
   lang: Lang;
   onSelectLab: (lab: LabDefinition) => void;
   onSelectLevel?: (level: string) => void;
 }
+
+const LAB_COUNTS = countByDomain(ALL_LABS);
 
 const CYCLE_LABELS: Record<Cycle, { fr: string; ar: string }> = {
   Primaire: { fr: 'Primaire', ar: 'الابتدائي' },
@@ -17,6 +22,8 @@ const CYCLE_LABELS: Record<Cycle, { fr: string; ar: string }> = {
 
 export function CurriculumOverview({ lang, onSelectLab, onSelectLevel }: Props) {
   const isAr = lang === 'ar';
+  const [domains, setDomains] = useState<Domain[]>([]);
+  const visibleLabs = useMemo(() => filterByDomains(ALL_LABS, domains), [domains]);
 
   return (
     <div
@@ -80,12 +87,17 @@ export function CurriculumOverview({ lang, onSelectLab, onSelectLevel }: Props) 
         {/* 5 Implemented Batches */}
         <div className="space-y-3">
           <h3 className="text-start text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            {isAr
-              ? `التجارب ثلاثية الأبعاد الجاهزة (${ALL_LABS.length} تجربة / 5 دفعات)`
-              : `${ALL_LABS.length} Simulations 3D interactives prêtes (Lots 1 à 5)`}
+            {domains.length > 0
+              ? isAr
+                ? `التجارب ثلاثية الأبعاد (${visibleLabs.length} من ${ALL_LABS.length})`
+                : `${visibleLabs.length} simulations 3D sur ${ALL_LABS.length}`
+              : isAr
+                ? `التجارب ثلاثية الأبعاد الجاهزة (${ALL_LABS.length} تجربة / 5 دفعات)`
+                : `${ALL_LABS.length} Simulations 3D interactives prêtes (Lots 1 à 5)`}
           </h3>
+          <DomainFilter lang={lang} selected={domains} onChange={setDomains} counts={LAB_COUNTS} />
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {ALL_LABS.map((lab) => (
+            {visibleLabs.map((lab) => (
               <button
                 key={lab.id}
                 onClick={() => onSelectLab(lab)}
@@ -108,6 +120,11 @@ export function CurriculumOverview({ lang, onSelectLab, onSelectLevel }: Props) 
                 <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2.5 text-[11px] dark:border-slate-800/70">
                   <span dir="ltr" className="font-mono text-slate-500">
                     {lab.curriculumId}
+                  </span>
+                  <span
+                    className={`ms-auto me-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${DOMAIN_META[lab.domain].badgeClass}`}
+                  >
+                    {DOMAIN_META[lab.domain][lang]}
                   </span>
                   <span className="inline-flex items-center gap-1 font-medium text-sky-600 dark:text-sky-400">
                     {isAr ? 'فتح' : 'Ouvrir'}

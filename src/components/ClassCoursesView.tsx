@@ -13,8 +13,10 @@ import {
   X,
 } from 'lucide-react';
 import { OFFICIAL_COURSES, OfficialCourseEntry } from '../data/courseCatalog';
+import { ALL_DOMAINS, DOMAIN_META, countByDomain, filterByDomains } from '../data/domains';
 import { ALL_LABS } from '../labs';
 import { Domain, LabDefinition, Lang } from '../types/lab';
+import { DomainFilter } from './DomainFilter';
 import { PhysicsBackdrop } from './PhysicsBackdrop';
 
 export interface ClassCoursesViewProps {
@@ -76,51 +78,6 @@ const STREAM_LABELS: Record<string, { fr: string; ar: string }> = {
   SM: { fr: 'Sciences Mathématiques (SM)', ar: 'العلوم الرياضية (SM)' },
 };
 
-const DOMAIN_META: Record<Domain, { fr: string; ar: string; badgeClass: string }> = {
-  Électricité: {
-    fr: 'Électricité',
-    ar: 'الكهرباء',
-    badgeClass:
-      'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300',
-  },
-  Mécanique: {
-    fr: 'Mécanique',
-    ar: 'الميكانيك',
-    badgeClass:
-      'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
-  },
-  Optique: {
-    fr: 'Optique',
-    ar: 'البصريات',
-    badgeClass:
-      'border-cyan-300 bg-cyan-50 text-cyan-800 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-300',
-  },
-  Chimie: {
-    fr: 'Chimie',
-    ar: 'الكيمياء',
-    badgeClass:
-      'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300',
-  },
-  Ondes: {
-    fr: 'Ondes',
-    ar: 'الموجات',
-    badgeClass:
-      'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300',
-  },
-  Nucléaire: {
-    fr: 'Nucléaire',
-    ar: 'النووي',
-    badgeClass:
-      'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300',
-  },
-  Matière: {
-    fr: 'Matière',
-    ar: 'المادة',
-    badgeClass:
-      'border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300',
-  },
-};
-
 function resolveDefaultStreamForLevel(nextLevel: string, currentStream: string): string {
   const options = STREAMS_BY_LEVEL[nextLevel];
   if (!options) return 'Commun';
@@ -152,6 +109,7 @@ export function ClassCoursesView({
   const isAr = lang === 'ar';
   const [semester, setSemester] = useState<SemesterFilter>('all');
   const [query, setQuery] = useState('');
+  const [selectedDomains, setSelectedDomains] = useState<Domain[]>([]);
 
   const labsById = useMemo(() => {
     const map = new Map<string, LabDefinition>();
@@ -170,15 +128,27 @@ export function ClassCoursesView({
     });
   }, [level, stream]);
 
+  // Only offer the tags this class has. The choice is kept from one level to the next, and a tag
+  // missing from the current class is simply ignored.
+  const availableDomains = useMemo(
+    () => ALL_DOMAINS.filter((d) => classCourses.some((c) => c.domain === d)),
+    [classCourses]
+  );
+  const activeDomains = useMemo(
+    () => selectedDomains.filter((d) => availableDomains.includes(d)),
+    [selectedDomains, availableDomains]
+  );
+
   const semesterCounts = useMemo(() => {
+    const taggedCourses = filterByDomains(classCourses, activeDomains);
     let s1 = 0;
     let s2 = 0;
-    for (const c of classCourses) {
+    for (const c of taggedCourses) {
       if (c.semester === 'S1') s1 += 1;
       else s2 += 1;
     }
-    return { all: classCourses.length, S1: s1, S2: s2 };
-  }, [classCourses]);
+    return { all: taggedCourses.length, S1: s1, S2: s2 };
+  }, [classCourses, activeDomains]);
 
   const classLabStats = useMemo(() => {
     const uniqueLabIds = new Set<string>();
@@ -196,7 +166,8 @@ export function ClassCoursesView({
     return { totalLabs: uniqueLabIds.size, completedLabs: completedCount };
   }, [classCourses, labsById, completedSet]);
 
-  const visibleCourses = useMemo(() => {
+  // Semester + text search; the tags are applied on top, so each tag can show its own count
+  const searchedCourses = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return classCourses.filter((course) => {
       if (semester !== 'all' && course.semester !== semester) return false;
@@ -222,6 +193,13 @@ export function ClassCoursesView({
       });
     });
   }, [classCourses, semester, query, labsById]);
+
+  const domainCounts = useMemo(() => countByDomain(searchedCourses), [searchedCourses]);
+  const visibleCourses = useMemo(
+    () => filterByDomains(searchedCourses, activeDomains),
+    [searchedCourses, activeDomains]
+  );
+  const hasFilters = query.trim() !== '' || activeDomains.length > 0;
 
   const availableStreams = STREAMS_BY_LEVEL[level] ?? null;
   const levelLabel = LEVEL_LABELS[level]?.[lang] ?? level;
@@ -446,11 +424,22 @@ export function ClassCoursesView({
           </div>
         </div>
 
+        {/* Filtre par thème (Mécanique, Chimie...) */}
+        {availableDomains.length > 1 && (
+          <DomainFilter
+            lang={lang}
+            selected={activeDomains}
+            onChange={setSelectedDomains}
+            counts={domainCounts}
+            available={availableDomains}
+          />
+        )}
+
         {/* 3. Liste numérotée des cours */}
         {visibleCourses.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white/95 px-6 py-12 text-center shadow-sm dark:border-slate-800/80 dark:bg-[#11182c]/90">
             <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              {query.trim()
+              {hasFilters
                 ? isAr
                   ? 'لا توجد دروس مطابقة لبحثك في هذا القسم.'
                   : 'Aucun cours ne correspond à votre recherche dans cette classe.'
@@ -458,12 +447,13 @@ export function ClassCoursesView({
                   ? 'لا توجد دروس مفهرسة لهذا المستوى بعد. يمكنك اختيار مستوى من الأعلى أو تصفح البرنامج الكامل.'
                   : 'Aucun cours indexé pour ce niveau. Sélectionnez un niveau ci-dessus ou consultez tout le programme.'}
             </p>
-            {query.trim() && (
+            {hasFilters && (
               <button
                 type="button"
                 onClick={() => {
                   setQuery('');
                   setSemester('all');
+                  setSelectedDomains([]);
                 }}
                 className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-[#0b1020] dark:text-sky-300 dark:hover:border-sky-500/60"
               >
