@@ -15,6 +15,15 @@ import {
 import { CourseSheet, LabDefinition, Lang } from '../types/lab';
 import { MathFormula, renderMathToHtml } from './MathFormula';
 
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 interface TeacherPanelProps {
   lab: LabDefinition;
   sheet: CourseSheet;
@@ -105,7 +114,7 @@ export function TeacherPanel({
     const renderedEquations = lab.equations
       .map((eq) => `<div class="eq-line" dir="ltr">${renderMathToHtml(eq)}</div>`)
       .join('');
-    w.document.write(`<!doctype html><html lang="${lang}" dir="${isAr ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${lab.title[lang]}</title>
+    w.document.write(`<!doctype html><html lang="${lang}" dir="${isAr ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escapeHtml(lab.title[lang])}</title>
       ${katexCssFallback}
       <style>
         body { font-family: Inter, Cairo, Arial, sans-serif; padding: 28px; color: #0f172a; line-height: 1.5; }
@@ -117,18 +126,18 @@ export function TeacherPanel({
         .box { background: #f1f5f9; padding: 10px 14px; border-radius: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
         .eq-line { text-align: left; }
       </style></head><body>
-      <h1>${lab.title.fr} — ${lab.title.ar}</h1>
-      <div class="meta">ID officiel : <strong>${lab.curriculumId}</strong> • Niveau : ${lab.levels.join(' / ')} • Filière : ${sheet.stream}</div>
+      <h1>${escapeHtml(lab.title.fr)} — ${escapeHtml(lab.title.ar)}</h1>
+      <div class="meta">ID officiel : <strong>${escapeHtml(lab.curriculumId)}</strong> • Niveau : ${escapeHtml(lab.levels.join(' / '))} • Filière : ${escapeHtml(sheet.stream)}</div>
       <h2>${isAr ? 'الأهداف البيداغوجية' : 'Objectifs pédagogiques'}</h2>
-      <ul>${sheet.objectives.map((o) => `<li>${o[lang]}</li>`).join('')}</ul>
+      <ul>${sheet.objectives.map((o) => `<li>${escapeHtml(o[lang])}</li>`).join('')}</ul>
       <h2>${isAr ? 'الفرضية' : 'Hypothèse / Problématique'}</h2>
-      <p>${lab.hypothesis[lang]}</p>
+      <p>${escapeHtml(lab.hypothesis[lang])}</p>
       <h2>${isAr ? 'القوانين' : 'Relations SI'}</h2>
       <div class="box">${renderedEquations}</div>
       <h2>${isAr ? 'التجارب المطلوبة' : 'Protocole à réaliser'}</h2>
-      <ol>${sheet.toTest.map((t) => `<li>${t[lang]}</li>`).join('')}</ol>
+      <ol>${sheet.toTest.map((t) => `<li>${escapeHtml(t[lang])}</li>`).join('')}</ol>
       <h2>${isAr ? 'جدول القياسات' : 'Tableau de mesures'}</h2>
-      <table><thead><tr><th>#</th>${lab.params.map((p) => `<th>${p.symbol} (${p.unit || '-'})</th>`).join('')}<th>${isAr ? 'النتيجة / الملاحظة' : 'Résultat / Observation'}</th></tr></thead>
+      <table><thead><tr><th>#</th>${lab.params.map((p) => `<th>${escapeHtml(p.symbol)} (${escapeHtml(p.unit || '-')})</th>`).join('')}<th>${isAr ? 'النتيجة / الملاحظة' : 'Résultat / Observation'}</th></tr></thead>
       <tbody><tr><td>1</td>${lab.params.map(() => '<td></td>').join('')}<td></td></tr><tr><td>2</td>${lab.params.map(() => '<td></td>').join('')}<td></td></tr><tr><td>3</td>${lab.params.map(() => '<td></td>').join('')}<td></td></tr></tbody></table>
       <script>window.print();</script></body></html>`);
     w.document.close();

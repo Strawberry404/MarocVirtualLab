@@ -1644,7 +1644,7 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
   scene.add(tick0, tick100);
 
   const label0C = createTextSprite('0 °C', '#7dd3fc');
-  label0C.scale.set(1.05, 0.26, 1);
+  label0C.scale.set(1.15, 0.26, 1);
   label0C.position.set(thermX + 0.8, y0C, 0);
   const label100C = createTextSprite('100 °C', '#fda4af');
   label100C.scale.set(1.12, 0.26, 1);

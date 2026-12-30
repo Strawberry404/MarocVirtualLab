@@ -228,7 +228,7 @@ export function createGlowingBeamMaterial(colorHex = 0xef4444, opacity = 0.92): 
       varying vec3 vViewDir;
       varying vec2 vUv;
       void main() {
-        float core = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 1.6);
+        float core = pow(max(0.0001, abs(dot(normalize(vNormal), normalize(vViewDir)))), 1.6);
         float shimmer = 0.92 + 0.08 * sin(vUv.y * 28.0 - uTime * 9.0);
         vec3 col = mix(uColor, vec3(1.0, 0.98, 0.96), pow(core, 2.4) * 0.85) * shimmer;
         float alpha = clamp(core * uOpacity, 0.0, 1.0);

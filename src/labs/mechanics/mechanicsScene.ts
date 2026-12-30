@@ -964,6 +964,7 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
       clearcoatRoughness: 0.06,
     });
     let springMesh: THREE.Mesh | null = null;
+    let lastEndX = -999;
 
     // Smooth kinetic energy trail beads tracking recent positions colored by Ec
     const keTrailCount = 22;
@@ -1080,30 +1081,33 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
           forceLabel.visible = false;
         }
 
-        // Rebuild gleaming 3D chrome helical spring
-        const coils = 14;
-        const pts: THREE.Vector3[] = [];
+        // Rebuild gleaming 3D chrome helical spring only when endX changes noticeably
         const startX = -3.6;
         const endX = Math.max(-3.1, massX - 0.45);
-        const segs = 84;
-        for (let i = 0; i <= segs; i++) {
-          const u = i / segs;
-          const sx = startX + u * (endX - startX);
-          const ang = u * coils * Math.PI * 2;
-          const taper = i <= 2 || i >= segs - 2 ? 0 : 1;
-          const r = 0.21 * taper;
-          pts.push(new THREE.Vector3(sx, 0.64 + Math.sin(ang) * r, Math.cos(ang) * r));
-        }
-        const springCurve = new THREE.CatmullRomCurve3(pts);
-        const nextGeo = new THREE.TubeGeometry(springCurve, 96, 0.028, 6, false);
-        if (springMesh) {
-          springMesh.geometry.dispose();
-          springMesh.geometry = nextGeo;
-        } else {
-          springMesh = new THREE.Mesh(nextGeo, chromeSpringMat);
-          springMesh.castShadow = true;
-          springMesh.receiveShadow = true;
-          scene.add(springMesh);
+        if (Math.abs(endX - lastEndX) > 0.003) {
+          lastEndX = endX;
+          const coils = 14;
+          const pts: THREE.Vector3[] = [];
+          const segs = 84;
+          for (let i = 0; i <= segs; i++) {
+            const u = i / segs;
+            const sx = startX + u * (endX - startX);
+            const ang = u * coils * Math.PI * 2;
+            const taper = i <= 2 || i >= segs - 2 ? 0 : 1;
+            const r = 0.21 * taper;
+            pts.push(new THREE.Vector3(sx, 0.64 + Math.sin(ang) * r, Math.cos(ang) * r));
+          }
+          const springCurve = new THREE.CatmullRomCurve3(pts);
+          const nextGeo = new THREE.TubeGeometry(springCurve, 96, 0.028, 6, false);
+          if (springMesh) {
+            springMesh.geometry.dispose();
+            springMesh.geometry = nextGeo;
+          } else {
+            springMesh = new THREE.Mesh(nextGeo, chromeSpringMat);
+            springMesh.castShadow = true;
+            springMesh.receiveShadow = true;
+            scene.add(springMesh);
+          }
         }
       },
       dispose: () => disposeScene(scene),

@@ -24,7 +24,9 @@ export function ChartPanel({ graph, lang }: ChartPanelProps) {
   const fmt = (v: number) => {
     const abs = Math.abs(v);
     if (abs === 0) return '0';
-    if (abs >= 100 || abs < 0.01) return v.toExponential(1);
+    if (abs >= 10000 || abs < 0.01) return v.toExponential(1);
+    if (abs >= 1000) return Math.round(v).toString();
+    if (abs >= 100) return Number(v.toFixed(1)).toString();
     return Number(v.toFixed(2)).toString();
   };
 

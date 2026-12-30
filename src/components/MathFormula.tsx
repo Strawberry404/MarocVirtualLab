@@ -633,15 +633,20 @@ function convertMathSegment(rawExpr: string): string {
   s = replaceCaretParens(s);
   s = s.replace(/\^(-?\d+)/g, (_m, exp: string) => (exp.length > 1 ? `^{${exp}}` : `^${exp}`));
 
-  // 11. Named multi-letter subscripts with underscore: R_eq, Q_cédée, F_frott, E_pp, U_max, etc.
-  s = s.replace(/([A-Za-z])_([A-Za-zÀ-ÿ0-9]{2,})/g, (_m, base: string, sub: string) => {
-    if (/^[0-9]+$/.test(sub)) return `${base}_{${sub}}`;
-    if (sub === 'max' || sub === 'min') return `${base}_{\\${sub}}`;
-    if (sub.length <= 2 && /^[a-zA-Z]+$/.test(sub) && !/^(?:eq|th|en)$/i.test(sub)) {
-      return `${base}_{${sub}}`;
+  // 11. Named subscripts with underscore (including Greek commands like \rho _eau, \lambda _0, R_eq, Q_cédée, F_frott, E_pp, U_max)
+  s = s.replace(
+    /(\\(?:alpha|beta|gamma|delta|Delta|epsilon|theta|lambda|mu|pi|rho|sigma|Sigma|tau|phi|varphi|omega|Omega|ell)\s*|[A-Za-z])_([A-Za-zÀ-ÿ0-9]+)/g,
+    (_m, rawBase: string, sub: string) => {
+      const base = rawBase.trim();
+      if (sub.length === 1) return `${base}_${sub}`;
+      if (/^[0-9]+$/.test(sub)) return `${base}_{${sub}}`;
+      if (sub === 'max' || sub === 'min') return `${base}_{\\${sub}}`;
+      if (sub.length <= 2 && /^[a-zA-Z]+$/.test(sub) && !/^(?:eq|th|en)$/i.test(sub)) {
+        return `${base}_{${sub}}`;
+      }
+      return `${base}_{\\text{${sub}}}`;
     }
-    return `${base}_{\\text{${sub}}}`;
-  });
+  );
 
   // 12. Common plain identifiers without underscore: Req, Umax, Umin, xmax, vlim, v0, m1, m2, q1, q2, i1, i2, etc.
   s = s
@@ -791,6 +796,15 @@ export function toScientificLatex(raw: string): string {
   return result;
 }
 
+function escapeHtmlFallback(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Renders a plain-text or LaTeX scientific formula to an HTML string using KaTeX.
  * Useful for printable HTML/PDF templates (LabNotebook, TeacherPanel).
@@ -802,9 +816,10 @@ export function renderMathToHtml(expression: string, displayMode = false): strin
       throwOnError: false,
       displayMode,
       strict: false,
+      trust: false,
     });
   } catch {
-    return expression;
+    return escapeHtmlFallback(expression);
   }
 }
 
@@ -850,19 +865,23 @@ export interface MathTextProps {
 
 const SUB_SUP_CHARS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿⁱᵉ₀₁₂₃₄₅₆₇₈₉₊₋ₙₐₑₒₓᵢₘ½¼¾';
 const GREEK_SYM = 'αβγδεζηθικλμνξπρστυφχψωΔΣΩℓ';
+const IDENT_TAIL = `[A-Za-z0-9_${SUB_SUP_CHARS}'′\\u20D7]`;
+const EXP_TAIL = `(?:\\^(?:\\([^()]{1,20}\\)|[−\\-]?[A-Za-z0-9${GREEK_SYM}]+))?`;
+const BRACKET_CONC = `\\[[A-Za-z0-9_${SUB_SUP_CHARS}+\\-−]+\\]`;
+const ABS_EXPR = `\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]+\\|`;
 
 // Matches unambiguous inline math/scientific tokens inside French or Arabic prose:
-// 1) Compact equations/relations (e.g. "U = R · I", "τ = R·C", "uC(t) = E·(1 − e^(−t/τ))", "t ≈ 5τ", "I = 0 mA")
+// 1) Compact equations/relations (e.g. "U = R · I", "ΣF⃗ = m·a⃗", "[H3O⁺] ≠ C", "N(t) = N0·e^(−λt)", "t ≈ 5τ", "I = 0 mA")
 // 2) Absolute-value expressions (e.g. "|OA|", "|q|", "|Δm|", "|ΔpH|")
-// 3) Chemical formulas / subscripted / superscripted scientific tokens (e.g. "H₂O", "Cu²⁺", "Fe(OH)₃", "t₁/₂", "10⁻⁷", "T₀")
+// 3) Chemical formulas / vector / subscripted / superscripted scientific tokens (e.g. "H₂O", "Cu²⁺", "Fe(OH)₃", "t₁/₂", "10⁻⁷", "T₀", "P⃗", "[H3O⁺]")
 const INLINE_MATH_TOKEN_RE = new RegExp(
   [
     // (1) Compact equation or relation (no Arabic, stops before prose words)
-    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′]+\\||[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]*(?:\\([A-Za-z0-9, +\\-−/·*${GREEK_SYM}${SUB_SUP_CHARS}'′]{1,12}\\))?)\\s*(?:=|≈|≤|≥|→|⇌)\\s*(?:[−\\-+]?\\s*(?:\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′]+\\||[0-9]+(?:[.,][0-9]+)?(?:\\s*[×x]\\s*10(?:\\^[−\\-]?[0-9]+|[${SUB_SUP_CHARS}]+))?|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]*|\\([A-Za-z0-9., +\\-−/·*×^${GREEK_SYM}${SUB_SUP_CHARS}'′]{1,24}\\)))(?:\\s*(?:[·×*/+−\\-]|=|≈)\\s*(?:\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′]+\\||[0-9]+(?:[.,][0-9]+)?|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]*|\\([A-Za-z0-9., +\\-−/·*×^${GREEK_SYM}${SUB_SUP_CHARS}'′]{1,24}\\)))*(?:\\s*(?:mA|kA|µA|mV|kV|mW|kW|MHz|kHz|Hz|nm|µm|mm|cm|km|mL|L|mg|kg|mol/L|g/mol|m/s|N/kg|°C|hPa|Pa|bar|mT|rad|mrad|Ω|kΩ|MΩ|µF|nF|mH|eV|MeV|Bq|V|A|W|J|N|s|g|m|T|C|F|H|δ)(?![A-Za-zÀ-ÿ]))?`,
+    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:${ABS_EXPR}|${BRACKET_CONC}|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*(?:\\([A-Za-z0-9, +\\-−/·*°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,12}\\))?)\\s*(?:=|≈|≤|≥|≠|→|⇌)\\s*(?:[−\\-+]?\\s*(?:${ABS_EXPR}|${BRACKET_CONC}|[0-9]+(?:[.,][0-9]+)?(?:\\s*[×x]\\s*10(?:\\^[−\\-]?[0-9]+|[${SUB_SUP_CHARS}]+))?|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*${EXP_TAIL}(?:\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\))?|\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\)${EXP_TAIL}))(?:\\s*(?:[·×*/+−\\-]|=|≈|≠)\\s*(?:${ABS_EXPR}|${BRACKET_CONC}|[0-9]+(?:[.,][0-9]+)?|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*${EXP_TAIL}(?:\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\))?|\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\)${EXP_TAIL}))*(?:\\s*(?:mA|kA|µA|mV|kV|mW|kW|MHz|kHz|Hz|nm|µm|mm|cm|km|mL|L|mg|kg|mol/L|g/mol|m/s|N/kg|°C|hPa|Pa|bar|mT|rad|mrad|Ω|kΩ|MΩ|µF|nF|mH|eV|MeV|Bq|V|A|W|J|N|s|g|m|T|C|F|H|δ)(?![A-Za-zÀ-ÿ]))?`,
     // (2) Absolute-value scientific tokens like |OA|, |q|, |Δm|, |I|, |ΔpH|
-    `\\|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′]{0,6}\\|`,
-    // (3) Chemical or scientific tokens containing Unicode subscripts/superscripts (e.g. H₂O, Cu²⁺, Fe(OH)₃, t₁/₂, 10⁻⁷)
-    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:[A-Z][a-z]?(?:\\([A-Z][a-z]?[0-9${SUB_SUP_CHARS}]*\\))?[${SUB_SUP_CHARS}]+(?:[A-Z][a-z]?[${SUB_SUP_CHARS}]*)*|10[${SUB_SUP_CHARS}]+|[A-Za-z${GREEK_SYM}](?:[A-Za-z0-9]{0,2})[${SUB_SUP_CHARS}]+(?:/[${SUB_SUP_CHARS}0-9]+)?)(?![A-Za-zÀ-ÿ])`,
+    `\\|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′\\u20D7]{0,6}\\|`,
+    // (3) Chemical, vector, or scientific tokens containing Unicode subscripts/superscripts or combining vector arrow (e.g. H₂O, Cu²⁺, [H3O⁺], P⃗, t₁/₂, 10⁻⁷)
+    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:${BRACKET_CONC}|[A-Za-z${GREEK_SYM}]\\u20D7|[A-Z][a-z]?(?:\\([A-Z][a-z]?[0-9${SUB_SUP_CHARS}]*\\))?[${SUB_SUP_CHARS}]+(?:[A-Z][a-z]?[${SUB_SUP_CHARS}]*)*|10[${SUB_SUP_CHARS}]+|[A-Za-z${GREEK_SYM}](?:[A-Za-z0-9]{0,2})[${SUB_SUP_CHARS}]+(?:/[${SUB_SUP_CHARS}0-9]+)?)(?![A-Za-zÀ-ÿ])`,
   ].join('|'),
   'g'
 );

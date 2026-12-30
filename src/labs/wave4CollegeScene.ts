@@ -1328,7 +1328,7 @@ export function createWave4CollegeScene(labId: string, labMode: LabMode = 'lab')
   // Labels (scale.x >= 1.5)
   const lblEq = createDynamicLabel('Fe + 2H⁺ → Fe²⁺ + H₂↑', '#34d399');
   lblEq.sprite.scale.set(2.45, 0.42, 1);
-  lblEq.sprite.position.set(0, tubeBottomY + tubeH + 0.65, 0);
+  lblEq.sprite.position.set(0, tubeBottomY + tubeH + 0.35, 0);
 
   const lblMetal = createDynamicLabel('Fer (Fe) · HCl 1.5 mol/L', '#38bdf8');
   lblMetal.sprite.scale.set(2.15, 0.38, 1);
@@ -1354,7 +1354,7 @@ export function createWave4CollegeScene(labId: string, labMode: LabMode = 'lab')
 
   return {
     scene,
-    cameraPos: [0.2, 2.7, 6.2] as [number, number, number],
+    cameraPos: [0.2, 2.7, 7.0] as [number, number, number],
     targetPos: [0, 1.8, 0] as [number, number, number],
     update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
       const mIdx = Math.round(params.metal ?? 0);

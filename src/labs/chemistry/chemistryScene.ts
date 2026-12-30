@@ -869,7 +869,7 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
   scene.add(bulbLight);
 
   const vLabel = createTextSprite(isReal ? 'Pile 1.10 V (Lampe)' : 'V = 1.10 V', '#fde68a');
-  vLabel.position.set(0, 4.08, 0);
+  vLabel.position.set(0, 3.85, 0);
   scene.add(vLabel);
 
   const l1 = createTextSprite('Anode (-) Zn', '#94a3b8');
@@ -882,7 +882,7 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
 
   const currentLabel = createDynamicLabel('I = 100 mA (Cu → Zn)', '#facc15');
   currentLabel.sprite.scale.set(1.85, 0.36, 1);
-  currentLabel.sprite.position.set(0, 4.52, 0);
+  currentLabel.sprite.position.set(0, 4.25, 0);
   scene.add(currentLabel.sprite);
 
   const curve = new THREE.CatmullRomCurve3(wirePts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));

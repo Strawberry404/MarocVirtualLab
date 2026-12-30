@@ -282,7 +282,7 @@ function PhysicsShowcaseCard({ isAr, isLight }: { isAr: boolean; isLight: boolea
             </span>
             <span>{isAr ? '80 تجربة • 1AP ← 2BAC' : '80 Labs • 1AP → 2BAC'}</span>
           </div>
-          <div className="relative h-7 w-full overflow-hidden">
+          <div dir="ltr" className="relative h-7 w-full overflow-hidden">
             <div className="absolute inset-0 flex w-[200%] items-center">
               <svg
                 className="animate-wave-shift h-full w-full"

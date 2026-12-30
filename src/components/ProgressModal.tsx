@@ -203,9 +203,6 @@ export function ProgressModal({
   }, [levelLabs, completedSet]);
 
   const handlePrintCertificate = () => {
-    const w = window.open('', '_blank', 'width=960,height=720');
-    if (!w) return;
-
     const displayNameFr = studentName?.trim() || 'Élève Chercheur';
     const displayNameAr = studentName?.trim() || 'تلميذ(ة) باحث(ة)';
     const dateFr = new Date().toLocaleDateString('fr-MA', {
@@ -226,11 +223,11 @@ export function ProgressModal({
         (d) =>
           `<div class="domain-chip"><strong>${escapeHtml(d.domain)} / ${escapeHtml(
             DOMAIN_META[d.domain].ar
-          )}</strong><span>${d.done} / ${d.total}</span></div>`
+          )}</strong><span dir="ltr">${d.done} / ${d.total}</span></div>`
       )
       .join('');
 
-    w.document.write(`<!doctype html>
+    const buildCertHtml = (autoPrint: boolean) => `<!doctype html>
 <html lang="${lang}">
 <head>
   <meta charset="utf-8" />
@@ -372,7 +369,7 @@ export function ProgressModal({
       text-transform: uppercase;
     }
     @media print {
-      body { background: #ffffff; padding: 0; }
+      body { display: block; min-height: auto; background: #ffffff; padding: 0; }
       .cert { box-shadow: none; }
     }
   </style>
@@ -414,7 +411,7 @@ export function ProgressModal({
         </div>
         <div class="stat-card">
           <div class="stat-k">TP 3D validés / التجارب المنجزة</div>
-          <div class="stat-v">${validCompletedCount} / ${totalLabs} (${percent}%)</div>
+          <div class="stat-v" dir="ltr">${validCompletedCount} / ${totalLabs} (${percent}%)</div>
         </div>
         <div class="stat-card">
           <div class="stat-k">Date de délivrance / تاريخ الإصدار</div>
@@ -437,10 +434,56 @@ export function ProgressModal({
       </div>
     </div>
   </div>
-  <script>window.print();</script>
+  ${
+    autoPrint
+      ? `<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 250));</script>`
+      : ''
+  }
 </body>
-</html>`);
-    w.document.close();
+</html>`;
+
+    const w = window.open('', '_blank', 'width=960,height=720');
+    if (w) {
+      w.document.open();
+      w.document.write(buildCertHtml(true));
+      w.document.close();
+      return;
+    }
+
+    // Fallback when popup blocker blocks window.open: print via hidden iframe
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(buildCertHtml(false));
+    doc.close();
+
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        // Ignore print errors
+      } finally {
+        window.setTimeout(() => {
+          if (iframe.parentNode) {
+            iframe.parentNode.removeChild(iframe);
+          }
+        }, 1500);
+      }
+    }, 350);
   };
 
   // SVG Ring metrics
@@ -526,7 +569,7 @@ export function ProgressModal({
                 <span className="text-xl font-extrabold text-slate-900 dark:text-white">
                   {percent}%
                 </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <span dir="ltr" className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                   {validCompletedCount}/{totalLabs}
                 </span>
               </div>
@@ -551,7 +594,7 @@ export function ProgressModal({
                   <span>
                     {isAr ? 'التقدم الإجمالي في المختبرات 3D' : 'Progression globale des TP 3D'}
                   </span>
-                  <span className="font-mono text-sky-700 dark:text-sky-300">
+                  <span dir="ltr" className="font-mono text-sky-700 dark:text-sky-300">
                     {validCompletedCount} / {totalLabs}
                   </span>
                 </div>
@@ -603,7 +646,7 @@ export function ProgressModal({
                     >
                       {isAr ? DOMAIN_META[item.domain].ar : item.domain}
                     </span>
-                    <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <span dir="ltr" className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {item.done}/{item.total} ({item.pct}%)
                     </span>
                   </div>

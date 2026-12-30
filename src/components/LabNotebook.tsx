@@ -46,7 +46,8 @@ function buildPrintableReportHtml(
   lab: LabDefinition,
   entries: MeasurementEntry[],
   lang: Lang,
-  studentName?: string
+  studentName?: string,
+  autoPrint = true
 ): string {
   const isAr = lang === 'ar';
   const paramSymbols = new Set(lab.params.map((p) => p.symbol));
@@ -96,20 +97,20 @@ function buildPrintableReportHtml(
     })
     .join('');
 
-  const katexHeadStyles =
+  const headStyles =
     typeof document !== 'undefined'
-      ? Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-          .filter(
-            (el) =>
-              el.textContent?.includes('.katex') ||
-              (el as HTMLLinkElement).href?.includes('katex')
-          )
-          .map((el) => el.outerHTML)
-          .join('\n')
+      ? [
+          ...Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'))
+            .filter((el) => Boolean((el as HTMLLinkElement).href))
+            .map((el) => `<link rel="stylesheet" href="${escapeHtml((el as HTMLLinkElement).href)}" />`),
+          ...Array.from(document.head.querySelectorAll('style'))
+            .filter((el) => el.textContent?.includes('.katex'))
+            .map((el) => el.outerHTML),
+        ].join('\n')
       : '';
   const katexCssTag =
-    katexHeadStyles ||
-    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />';
+    headStyles ||
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.4/dist/katex.min.css" />';
 
   const equationsHtml =
     lab.equations.length > 0
@@ -387,7 +388,7 @@ function buildPrintableReportHtml(
       </div>
       <div class="meta-item">
         <span class="meta-label">${isAr ? 'المستوى / الأسدوس :' : 'Niveau / Semestre :'}</span>
-        <span class="meta-value"> ${escapeHtml(levelsText)}</span>
+        <span class="meta-value" dir="ltr"> ${escapeHtml(levelsText)}</span>
       </div>
     </section>
 
@@ -426,11 +427,13 @@ function buildPrintableReportHtml(
       </div>
       <div class="sig-box">
         <div class="sig-title">${isAr ? 'ملاحظة وتوقيع الأستاذ(ة)' : 'Appréciation & Signature du professeur'}</div>
-        <div class="sig-note">${isAr ? 'النقطة : ............ / 20' : 'Note : ............ / 20'}</div>
+        <div class="sig-note">${isAr ? 'النقطة : <span dir="ltr" style="display:inline-block">............ / 20</span>' : 'Note : <span dir="ltr" style="display:inline-block">............ / 20</span>'}</div>
       </div>
     </section>
   </main>
-  <script>
+  ${
+    autoPrint
+      ? `<script>
     window.addEventListener('load', function () {
       setTimeout(function () {
         try {
@@ -439,7 +442,9 @@ function buildPrintableReportHtml(
         } catch (e) {}
       }, 250);
     });
-  </script>
+  </script>`
+      : ''
+  }
 </body>
 </html>`;
 }
@@ -632,12 +637,50 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
   const handlePrintPdf = () => {
     if (visibleEntries.length === 0 || typeof window === 'undefined') return;
     playClick();
-    const html = buildPrintableReportHtml(lab, visibleEntries, lang, studentName);
     const printWin = window.open('', '_blank', 'width=920,height=780');
-    if (!printWin) return;
-    printWin.document.open();
-    printWin.document.write(html);
-    printWin.document.close();
+    if (printWin) {
+      const html = buildPrintableReportHtml(lab, visibleEntries, lang, studentName, true);
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      return;
+    }
+
+    // Fallback when popup blocker blocks window.open: print via hidden iframe
+    const html = buildPrintableReportHtml(lab, visibleEntries, lang, studentName, false);
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        // Ignore print errors
+      } finally {
+        window.setTimeout(() => {
+          if (iframe.parentNode) {
+            iframe.parentNode.removeChild(iframe);
+          }
+        }, 1500);
+      }
+    }, 350);
   };
 
   const countLabel = isAr

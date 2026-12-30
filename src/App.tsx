@@ -65,10 +65,18 @@ type InspectorTab = 'manipulate' | 'course' | 'notebook';
 type AppTheme = 'light' | 'dark';
 
 type ParsedRoute =
-  | { screen: 'welcome' }
+  | { screen: 'welcome'; invalid?: true }
   | { screen: 'courses'; level: string }
   | { screen: 'lab'; lab: LabDefinition; mode: LabMode; hide?: boolean; sharedParams?: Record<string, number> }
   | { screen: 'overview' };
+
+function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return '';
+  }
+}
 
 function normalizeLevel(raw: string): string | null {
   const upper = raw.trim().toUpperCase();
@@ -93,12 +101,12 @@ function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
     return { screen: 'overview' };
   }
   if (lower.startsWith('/cours/')) {
-    const rawLevel = decodeURIComponent(trimmed.slice('/cours/'.length).split('/')[0] || '');
+    const rawLevel = safeDecode(trimmed.slice('/cours/'.length).split('/')[0] || '');
     const level = normalizeLevel(rawLevel);
     if (level) return { screen: 'courses', level };
   }
   if (lower.startsWith('/lab/')) {
-    const rawId = decodeURIComponent(trimmed.slice('/lab/'.length).split('/')[0] || '');
+    const rawId = safeDecode(trimmed.slice('/lab/'.length).split('/')[0] || '');
     const lab = ALL_LABS.find((l) => l.id === rawId || l.id.toLowerCase() === rawId.toLowerCase());
     if (lab) {
       const qs = new URLSearchParams(search);
@@ -121,7 +129,7 @@ function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
       return { screen: 'lab', lab, mode, hide, sharedParams };
     }
   }
-  return { screen: 'welcome' };
+  return { screen: 'welcome', invalid: true };
 }
 
 function pushBrowserUrl(url: string, replace = false) {
@@ -227,6 +235,12 @@ export default function App() {
   });
   const [role, setRole] = useState<UserRole>(() => loadProfile()?.role ?? 'student');
   const [completedIds, setCompletedIds] = useState<string[]>(() => loadCompleted());
+
+  useEffect(() => {
+    if (initialRoute.screen === 'welcome' && initialRoute.invalid && typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [initialRoute]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -355,42 +369,63 @@ export default function App() {
     }
   }, []);
 
-  const openLabInternal = useCallback((lab: LabDefinition, mode: LabMode, syncUrl: boolean) => {
-    setActiveLab(lab);
-    setLabMode(mode);
-    const ped = getLabPedagogy(
-      lab.id,
-      lab.curriculumId,
-      lab.title.fr,
-      lab.title.ar,
-      lab.hypothesis.fr,
-      lab.hypothesis.ar,
-      getOfficialFileFallback(lab),
-      lab.levels,
-      lab.equations,
-      getDefaultParams(lab)
-    );
-    setParams(mode === 'real' ? { ...ped.realWorld.presetParams } : getDefaultParams(lab));
-    setInspectorTab('manipulate');
-    setPlaying(true);
-    setSimTime(0);
-    setResetSignal((n) => n + 1);
-    setScreen('lab');
-    if (syncUrl) {
-      pushBrowserUrl(`/lab/${lab.id}${mode === 'real' ? '?mode=real' : ''}`);
-    }
-  }, []);
+  const openLabInternal = useCallback(
+    (
+      lab: LabDefinition,
+      mode: LabMode,
+      syncUrl: boolean,
+      opts?: { hide?: boolean; sharedParams?: Record<string, number> }
+    ) => {
+      setActiveLab(lab);
+      setLabMode(mode);
+      const ped = getLabPedagogy(
+        lab.id,
+        lab.curriculumId,
+        lab.title.fr,
+        lab.title.ar,
+        lab.hypothesis.fr,
+        lab.hypothesis.ar,
+        getOfficialFileFallback(lab),
+        lab.levels,
+        lab.equations,
+        getDefaultParams(lab)
+      );
+      const baseParams = mode === 'real' ? { ...ped.realWorld.presetParams } : getDefaultParams(lab);
+      setParams(opts?.sharedParams ? { ...baseParams, ...opts.sharedParams } : baseParams);
+      setHideResults(Boolean(opts?.hide));
+      setInspectorTab('manipulate');
+      setPlaying(true);
+      setSimTime(0);
+      setResetSignal((n) => n + 1);
+      setScreen('lab');
+      if (syncUrl) {
+        const qs = new URLSearchParams();
+        if (mode === 'real') qs.set('mode', 'real');
+        if (opts?.hide) qs.set('hide', '1');
+        const query = qs.toString();
+        pushBrowserUrl(`/lab/${lab.id}${query ? `?${query}` : ''}`);
+      }
+    },
+    []
+  );
 
   // Sync with Browser Back / Forward navigation
   useEffect(() => {
     const handlePopState = () => {
       const route = parseBrowserRoute(window.location.pathname, window.location.search);
       setProjectorMode(false);
+      setShowCourseModal(false);
+      setShowExamModal(false);
+      setShowSearchModal(false);
+      setShowProgressModal(false);
       if (route.screen === 'welcome') {
+        setHideResults(false);
         setScreen('welcome');
       } else if (route.screen === 'overview') {
+        setHideResults(false);
         setScreen('overview');
       } else if (route.screen === 'courses') {
+        setHideResults(false);
         setProfile((prev) => {
           if (prev && prev.level === route.level) return prev;
           const updated: StudentProfile = {
@@ -409,7 +444,10 @@ export default function App() {
         });
         setScreen('courses');
       } else if (route.screen === 'lab') {
-        openLabInternal(route.lab, route.mode, false);
+        openLabInternal(route.lab, route.mode, false, {
+          hide: route.hide,
+          sharedParams: route.sharedParams,
+        });
       }
     };
 
@@ -476,7 +514,11 @@ export default function App() {
     setResetSignal((n) => n + 1);
     setSimTime(0);
     setParams(mode === 'real' ? { ...pedagogy.realWorld.presetParams } : getDefaultParams(activeLab));
-    pushBrowserUrl(`/lab/${activeLab.id}${mode === 'real' ? '?mode=real' : ''}`);
+    const qs = new URLSearchParams();
+    if (mode === 'real') qs.set('mode', 'real');
+    if (hideResults) qs.set('hide', '1');
+    const query = qs.toString();
+    pushBrowserUrl(`/lab/${activeLab.id}${query ? `?${query}` : ''}`);
   };
 
   const safeParams = useMemo(
@@ -985,9 +1027,10 @@ export default function App() {
                         >
                           <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
                             <span className="truncate">{out.label[lang]}</span>
-                            <span className="font-mono text-slate-400 dark:text-slate-500">{out.symbol}</span>
+                            <span dir="ltr" className="font-mono text-slate-400 dark:text-slate-500">{out.symbol}</span>
                           </div>
                           <div
+                            dir="ltr"
                             className={`mt-1 font-mono font-bold ${projectorMode ? 'text-lg' : 'text-base'} ${
                               hideResults ? 'select-none text-slate-400 blur-[4px] dark:text-slate-600' : accentClasses[out.accent || 'sky']
                             }`}
@@ -1005,9 +1048,12 @@ export default function App() {
                         <div key={p.key} className="space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
                             <span className="text-slate-700 dark:text-slate-300">
-                              {p.label[lang]} <span className="font-mono text-slate-400 dark:text-slate-500">({p.symbol})</span>
+                              {p.label[lang]} <span dir="ltr" className="font-mono text-slate-400 dark:text-slate-500">({p.symbol})</span>
                             </span>
-                            <span className="font-mono font-semibold text-sky-700 dark:text-sky-300">
+                            <span
+                              dir={p.type === 'select' ? undefined : 'ltr'}
+                              className="font-mono font-semibold text-sky-700 dark:text-sky-300"
+                            >
                               {p.type === 'select'
                                 ? p.options?.find((o) => o.value === safeParams[p.key])?.label[lang]
                                 : `${safeParams[p.key]} ${p.unit}`}

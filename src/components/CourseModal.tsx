@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { getExamGuideForLab } from '../data/examTipsData';
 import { BilingualText, CourseSheet, Domain, LabDefinition, LabQuizQuestion, Lang } from '../types/lab';
-import { isLikelyFormula, MathFormula } from './MathFormula';
+import { isLikelyFormula, MathFormula, MathText } from './MathFormula';
 
 interface CourseModalProps {
   lab: LabDefinition;
@@ -327,7 +327,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {isAr ? 'ملخص الدرس' : 'Synthèse du cours'}
                 </h3>
-                <p className="leading-relaxed text-slate-200">{sheet.summary[lang]}</p>
+                <p className="leading-relaxed text-slate-200">
+                  <MathText text={sheet.summary[lang]} />
+                </p>
               </div>
 
               {/* Official Pedagogical Objectives */}
@@ -338,7 +340,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                   </h3>
                   <ul className="space-y-1 text-xs leading-relaxed text-slate-200">
                     {sheet.objectives.map((obj, i) => (
-                      <li key={i}>✓ {obj[lang]}</li>
+                      <li key={i}>
+                        ✓ <MathText text={obj[lang]} />
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -380,7 +384,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                   </div>
                   <ul className="space-y-1.5 text-xs leading-relaxed text-slate-200">
                     {sheet.observations.map((obs, i) => (
-                      <li key={i}>• {obs[lang]}</li>
+                      <li key={i}>
+                        • <MathText text={obs[lang]} />
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -392,7 +398,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                   </div>
                   <ul className="space-y-1.5 text-xs leading-relaxed text-slate-200">
                     {sheet.interpretations.map((it, i) => (
-                      <li key={i}>• {it[lang]}</li>
+                      <li key={i}>
+                        • <MathText text={it[lang]} />
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -416,7 +424,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                       ) : (
                         <Square className="mt-0.5 h-4 w-4 shrink-0 text-amber-400/70" />
                       )}
-                      <span className={checked[i] ? 'text-slate-400 line-through' : ''}>{item[lang]}</span>
+                      <span className={checked[i] ? 'text-slate-400 line-through' : ''}>
+                        <MathText text={item[lang]} />
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -466,7 +476,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                         >
                           {i + 1}
                         </span>
-                        <span className="min-w-0 flex-1">{step[lang]}</span>
+                        <span className="min-w-0 flex-1">
+                          <MathText text={step[lang]} />
+                        </span>
                       </li>
                     ))}
                   </ol>
@@ -495,7 +507,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                               : 'text-rose-600 dark:text-rose-400'
                           }`}
                         />
-                        <span className="min-w-0 flex-1">{trap[lang]}</span>
+                        <span className="min-w-0 flex-1">
+                          <MathText text={trap[lang]} />
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -510,7 +524,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                     <div className="font-bold text-emerald-800 dark:text-emerald-300">
                       {isAr ? 'نصيحة الأستاذ الذهبية' : "L'astuce du prof"}
                     </div>
-                    <p>{examGuide.proTip[lang]}</p>
+                    <p>
+                      <MathText text={examGuide.proTip[lang]} />
+                    </p>
                   </div>
                 </div>
               </section>
@@ -639,7 +655,7 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                           {isAr ? `س${qIdx + 1}` : `Q${qIdx + 1}`}
                         </span>
                         <h4 className="text-xs font-semibold leading-relaxed text-slate-100 sm:text-sm">
-                          {q.question[lang]}
+                          <MathText text={q.question[lang]} />
                         </h4>
                       </div>
 
@@ -689,7 +705,7 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                                   {isLikelyFormula(opt[lang]) ? (
                                     <MathFormula expression={opt[lang]} className="text-sm" />
                                   ) : (
-                                    opt[lang]
+                                    <MathText text={opt[lang]} />
                                   )}
                                 </span>
                               </div>
@@ -733,7 +749,9 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                           </div>
                           <div className="flex items-start gap-1.5 text-slate-200">
                             <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
-                            <span>{q.explanation[lang]}</span>
+                            <span>
+                              <MathText text={q.explanation[lang]} />
+                            </span>
                           </div>
                         </div>
                       )}

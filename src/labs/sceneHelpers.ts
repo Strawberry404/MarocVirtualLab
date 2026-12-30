@@ -547,10 +547,10 @@ export function createRealisticGenerator(position: [number, number, number]): {
   group.add(redPost, blackPost, led);
 
   const plusLbl = createTextSprite('+', '#f87171', 'rgba(15,23,42,0.75)');
-  plusLbl.scale.set(0.32, 0.28, 1);
+  plusLbl.scale.set(1.15, 0.24, 1);
   plusLbl.position.set(-0.35, 0.45, 0.66);
   const minusLbl = createTextSprite('−', '#94a3b8', 'rgba(15,23,42,0.75)');
-  minusLbl.scale.set(0.32, 0.28, 1);
+  minusLbl.scale.set(1.15, 0.24, 1);
   minusLbl.position.set(0.15, 0.45, 0.66);
   group.add(plusLbl, minusLbl);
 
@@ -626,21 +626,50 @@ export function createCurrentArrows(
   return { group, update };
 }
 
+const DISPOSE_TEXTURE_SLOTS = [
+  'map',
+  'emissiveMap',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'alphaMap',
+  'aoMap',
+  'bumpMap',
+] as const;
+
 export function disposeScene(scene: THREE.Scene) {
+  const textures = new Set<THREE.Texture>();
+  const collectTextures = (m: THREE.Material) => {
+    const rec = m as unknown as Record<string, unknown>;
+    for (const slot of DISPOSE_TEXTURE_SLOTS) {
+      const val = rec[slot];
+      if (val instanceof THREE.Texture) textures.add(val);
+    }
+    if (m instanceof THREE.ShaderMaterial && m.uniforms) {
+      for (const uniform of Object.values(m.uniforms)) {
+        if (uniform && uniform.value instanceof THREE.Texture) {
+          textures.add(uniform.value);
+        }
+      }
+    }
+  };
+
   scene.traverse((obj) => {
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Line || obj instanceof THREE.Points) {
       obj.geometry?.dispose();
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       mats.forEach((m) => {
         if (!m) return;
-        if ('map' in m && m.map instanceof THREE.Texture) m.map.dispose();
+        collectTextures(m);
         m.dispose();
       });
     } else if (obj instanceof THREE.Sprite) {
-      obj.material.map?.dispose();
+      collectTextures(obj.material);
       obj.material.dispose();
     }
   });
+
+  textures.forEach((t) => t.dispose());
 }
 
 /** Convert visible wavelength (nm, 380–750) to RGB hex color */

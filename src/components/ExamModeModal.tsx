@@ -20,7 +20,7 @@ import { ALL_LABS } from '../labs';
 import { ALL_COURSE_SHEETS } from '../labs/pedagogyData';
 import { BilingualText, Domain, LabDefinition, LabQuizQuestion, Lang } from '../types/lab';
 import { playClick, playError, playSuccess, playVictory } from '../utils/soundFx';
-import { isLikelyFormula, MathFormula } from './MathFormula';
+import { isLikelyFormula, MathFormula, MathText } from './MathFormula';
 
 export interface ExamModeModalProps {
   lang: Lang;
@@ -573,7 +573,12 @@ export function ExamModeModal({
     onClose();
   };
 
-  const streamLabel = stream && stream !== 'all' && stream !== 'Tous' ? stream : 'Commun';
+  const streamLabel =
+    stream && stream !== 'all' && stream !== 'Tous'
+      ? stream
+      : isAr
+        ? 'مشترك'
+        : 'Commun';
 
   return (
     <div
@@ -698,21 +703,31 @@ export function ExamModeModal({
                     {currentQuestion.courseTitle[lang]}
                   </span>
                   <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                    {isAr
-                      ? `السؤال ${currentIndex + 1} / ${totalQuestions}`
-                      : `Question ${currentIndex + 1} / ${totalQuestions}`}
+                    {isAr ? (
+                      <>
+                        السؤال{' '}
+                        <span dir="ltr" className="inline-block font-mono">
+                          {currentIndex + 1} / {totalQuestions}
+                        </span>
+                      </>
+                    ) : (
+                      `Question ${currentIndex + 1} / ${totalQuestions}`
+                    )}
                   </span>
                 </div>
 
                 <h3 className="mb-5 text-base font-bold leading-relaxed text-slate-900 sm:text-lg dark:text-white">
-                  {currentQuestion.question[lang]}
+                  <MathText text={currentQuestion.question[lang]} />
                 </h3>
 
                 {/* Options de réponse */}
                 <div className="space-y-2.5">
                   {currentQuestion.options.map((opt, optIdx) => {
                     const isSelected = answers[currentQuestion.id] === optIdx;
-                    const letter = String.fromCharCode(65 + optIdx);
+                    const arLetters = ['أ', 'ب', 'ج', 'د'];
+                    const letter = isAr
+                      ? arLetters[optIdx] ?? String.fromCharCode(65 + optIdx)
+                      : String.fromCharCode(65 + optIdx);
                     return (
                       <button
                         key={optIdx}
@@ -737,7 +752,7 @@ export function ExamModeModal({
                           {currentQuestion.id.startsWith('gen-formula-') || isLikelyFormula(opt[lang]) ? (
                             <MathFormula expression={opt[lang]} />
                           ) : (
-                            opt[lang]
+                            <MathText text={opt[lang]} />
                           )}
                         </span>
                       </button>
@@ -820,7 +835,7 @@ export function ExamModeModal({
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex items-baseline gap-2">
+                      <div dir="ltr" className="mt-1 inline-flex items-baseline gap-2">
                         <span className={`text-4xl font-extrabold tracking-tight ${mention.textClass}`}>
                           {formatGrade20(grade20)}
                         </span>
@@ -830,9 +845,16 @@ export function ExamModeModal({
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                         <span>
-                          {isAr
-                            ? `الإجابات الصحيحة : ${score} / ${totalQuestions}`
-                            : `Bonnes réponses : ${score} / ${totalQuestions}`}
+                          {isAr ? (
+                            <>
+                              الإجابات الصحيحة :{' '}
+                              <span dir="ltr" className="inline-block font-mono">
+                                {score} / {totalQuestions}
+                              </span>
+                            </>
+                          ) : (
+                            `Bonnes réponses : ${score} / ${totalQuestions}`
+                          )}
                         </span>
                         <span>•</span>
                         <span>
@@ -900,10 +922,10 @@ export function ExamModeModal({
                           )}
                           <div>
                             <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              Q{idx + 1} • {q.courseTitle[lang]}
+                              {isAr ? `س${idx + 1}` : `Q${idx + 1}`} • {q.courseTitle[lang]}
                             </div>
                             <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
-                              {q.question[lang]}
+                              <MathText text={q.question[lang]} />
                             </p>
                           </div>
                         </div>
@@ -939,7 +961,7 @@ export function ExamModeModal({
                                 q.id.startsWith('gen-formula-') || isLikelyFormula(chosenOpt[lang]) ? (
                                   <MathFormula expression={chosenOpt[lang]} />
                                 ) : (
-                                  chosenOpt[lang]
+                                  <MathText text={chosenOpt[lang]} />
                                 )
                               ) : isAr ? (
                                 'لم يتم اختيار أي إجابة'
@@ -958,7 +980,7 @@ export function ExamModeModal({
                               q.id.startsWith('gen-formula-') || isLikelyFormula(correctOpt[lang]) ? (
                                 <MathFormula expression={correctOpt[lang]} />
                               ) : (
-                                correctOpt[lang]
+                                <MathText text={correctOpt[lang]} />
                               )
                             ) : (
                               ''
@@ -969,7 +991,9 @@ export function ExamModeModal({
                           <span className="font-semibold text-indigo-700 dark:text-indigo-300">
                             {isAr ? 'الشرح البيداغوجي : ' : 'Explication pédagogique : '}
                           </span>
-                          <span>{q.explanation[lang]}</span>
+                          <span>
+                            <MathText text={q.explanation[lang]} />
+                          </span>
                         </div>
                       </div>
                     </div>

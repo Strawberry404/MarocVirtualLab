@@ -11,6 +11,15 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (
+            id.includes('Pedagogy') ||
+            id.includes('courseSheetsData') ||
+            id.includes('realWorldData') ||
+            id.includes('pedagogyData')
+          ) {
+            return 'data-pedagogy';
+          }
+          if (id.includes('Labs.ts')) return 'data-labs';
           if (!id.includes('node_modules')) return;
           if (id.includes('/three/') || id.includes('\\three\\')) return 'vendor-three';
           if (id.includes('/katex/') || id.includes('\\katex\\')) return 'vendor-katex';

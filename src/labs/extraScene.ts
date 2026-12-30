@@ -526,8 +526,8 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     const steelTex = createBrushedMetalTexture('#94a3b8');
     steelTex.repeat.set(2, 1);
 
-    // Prism vertical placement: yBot rests flush on the brass optical rotary table (y = 0.51)
-    const yCenter = 1.245;
+    // Prism vertical placement: yBot rests flush on the brass optical rotary table (y = 1.615)
+    const yCenter = 2.35;
     let currentA = 60;
 
     // Precision brass optical rotary table (goniometer stage)
@@ -560,14 +560,14 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     stageBase.receiveShadow = true;
     rotaryGroup.add(stageBase);
 
-    const brassPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.04, 0.1, 40), brassDarkMat);
-    brassPedestal.position.y = 0.35;
+    const brassPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.04, 1.205, 40), brassDarkMat);
+    brassPedestal.position.y = 0.9025;
     brassPedestal.castShadow = true;
     brassPedestal.receiveShadow = true;
     rotaryGroup.add(brassPedestal);
 
     const brassPlatter = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.11, 44), brassMat);
-    brassPlatter.position.y = 0.455;
+    brassPlatter.position.y = 1.56;
     brassPlatter.castShadow = true;
     brassPlatter.receiveShadow = true;
     rotaryGroup.add(brassPlatter);
@@ -575,12 +575,12 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     // Beveled brass rim ring & vernier micrometer knob
     const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.025, 12, 48), brassDarkMat);
     rimRing.rotation.x = Math.PI / 2;
-    rimRing.position.y = 0.505;
+    rimRing.position.y = 1.61;
     rotaryGroup.add(rimRing);
 
     const microKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.26, 16), brassMat);
     microKnob.rotation.x = Math.PI / 2;
-    microKnob.position.set(0.35, 0.36, 1.08);
+    microKnob.position.set(0.35, 1.465, 1.08);
     microKnob.castShadow = true;
     rotaryGroup.add(microKnob);
     scene.add(rotaryGroup);
@@ -722,7 +722,7 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
       screenSideMat,
       screenSideMat,
     ]);
-    screen.position.set(4.1, screenY, 0);
+    screen.position.set(2.8, screenY, 0);
     screen.rotation.y = -0.18;
     screen.castShadow = true;
     screen.receiveShadow = true;
@@ -737,40 +737,40 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
         roughness: 0.28,
       })
     );
-    screenFoot.position.set(4.1, 0.22, 0);
+    screenFoot.position.set(2.8, 0.22, 0);
     screenFoot.rotation.y = -0.18;
     screenFoot.castShadow = true;
     screenFoot.receiveShadow = true;
     scene.add(screenFoot);
 
     const screenShadow = createSoftContactShadow(1.15, 0.36);
-    screenShadow.position.set(4.1, 0.165, 0);
+    screenShadow.position.set(2.8, 0.165, 0);
     scene.add(screenShadow);
 
     const sLabel = createTextSprite(isReal ? 'Spectroscope / Écran' : 'Écran (Spectre)', '#fde68a');
-    sLabel.position.set(4.1, 3.05, 0);
+    sLabel.position.set(2.8, 3.15, 0);
     scene.add(sLabel);
 
     const lbl = createTextSprite('Prisme Flint (n ≈ 1.62)', '#7dd3fc');
-    lbl.position.set(0, 3.05, 0);
+    lbl.position.set(0, 4.18, 0);
     scene.add(lbl);
 
     const aLabel = createDynamicLabel('A = 60°', '#38bdf8');
     aLabel.sprite.scale.set(1.25, 0.34, 1);
-    aLabel.sprite.position.set(0, 2.58, 0);
+    aLabel.sprite.position.set(0, 3.72, 0);
     scene.add(aLabel.sprite);
 
     const iLabel = createDynamicLabel('i = 45°', '#fbbf24');
     iLabel.sprite.scale.set(1.25, 0.34, 1);
-    iLabel.sprite.position.set(-2.35, 2.25, 0);
+    iLabel.sprite.position.set(-2.35, 3.25, 0);
     scene.add(iLabel.sprite);
 
     let lastDrawnKey = '';
 
     return {
       scene,
-      cameraPos: [0.35, 3.15, 9.4] as [number, number, number],
-      targetPos: [0.35, 1.3, 0] as [number, number, number],
+      cameraPos: [0.2, 3.3, 9.8] as [number, number, number],
+      targetPos: [0.2, 1.7, 0] as [number, number, number],
       update: (_dt: number, elapsed: number, params: Record<string, number>) => {
         aLabel.setText(`A = ${params.A}°`, '#38bdf8');
         iLabel.setText(`i = ${params.i}°`, '#fbbf24');
@@ -802,7 +802,7 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
         const halfBase = Math.tan(halfA) * height;
 
         // Entry point on left face
-        const entryFrac = 0.52;
+        const entryFrac = 0.35;
         const pEntry = new THREE.Vector3(-halfBase * entryFrac, yTop - height * entryFrac, 0);
         const incDir = new THREE.Vector3(Math.cos(-halfA + iRad), Math.sin(-halfA + iRad), 0);
         const pSource = pEntry.clone().addScaledVector(incDir, -3.15);
@@ -839,7 +839,7 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
             const ip = Math.asin(sinIp);
             const outAngle = halfA - ip;
             const outDir = new THREE.Vector3(Math.cos(outAngle), Math.sin(outAngle), 0);
-            const distOut = Math.max(0.5, (4.03 - pExit.x) / Math.max(0.15, outDir.x));
+            const distOut = Math.max(0.5, (2.73 - pExit.x) / Math.max(0.15, outDir.x));
             const pEnd = pExit.clone().addScaledVector(outDir, distOut);
 
             positionVolumetricBeam(sb.inner.mesh, pEntry, pExit);
@@ -937,7 +937,7 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     }
 
     const levelLabel = createTextSprite(isReal ? "Huile d'olive / Viscosimètre" : 'Éprouvette graduée', isReal ? '#fde047' : '#7dd3fc');
-    levelLabel.position.set(0, 5.1, 0);
+    levelLabel.position.set(0, 4.82, 0);
     scene.add(levelLabel);
 
     const ball = new THREE.Mesh(
@@ -1157,7 +1157,7 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(mLabel.sprite);
 
     const astroLabel = createTextSprite(isReal ? 'Peson / Balance' : 'Dynamomètre (N)', '#fde68a');
-    astroLabel.position.set(0, 4.65, 0);
+    astroLabel.position.set(0, 4.35, 0);
     scene.add(astroLabel);
 
     return {

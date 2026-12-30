@@ -662,7 +662,7 @@ export function createWave5LyceeAScene(labId: string, labMode: LabMode = 'lab') 
     scene.add(haloRing);
 
     const molRoot = new THREE.Group();
-    molRoot.position.set(0, 2.15, 0);
+    molRoot.position.set(0, 1.85, 0);
     scene.add(molRoot);
 
     // Reusable CPK materials
@@ -841,11 +841,11 @@ export function createWave5LyceeAScene(labId: string, labMode: LabMode = 'lab') 
 
     const lblTitle = createDynamicLabel('H2O · AX2E2 · Coudée', '#38bdf8');
     lblTitle.sprite.scale.set(2.35, 0.4, 1);
-    lblTitle.sprite.position.set(0, 4.05, 0);
+    lblTitle.sprite.position.set(0, 3.62, 0);
 
     const lblAngle = createDynamicLabel('Angle H-O-H = 104.5°', '#fbbf24');
     lblAngle.sprite.scale.set(2.45, 0.38, 1);
-    lblAngle.sprite.position.set(0, 0.58, 0);
+    lblAngle.sprite.position.set(0, 0.48, 0);
 
     scene.add(lblTitle.sprite, lblAngle.sprite);
 
@@ -853,8 +853,8 @@ export function createWave5LyceeAScene(labId: string, labMode: LabMode = 'lab') 
 
     return {
       scene,
-      cameraPos: [0, 2.6, 5.6] as [number, number, number],
-      targetPos: [0, 2.1, 0] as [number, number, number],
+      cameraPos: [0, 2.6, 6.5] as [number, number, number],
+      targetPos: [0, 2.0, 0] as [number, number, number],
       update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const idx = Math.max(0, Math.min(3, Math.round(params.molecule ?? 0)));
         const showLP = Math.round(params.showLonePairs ?? 1) === 1;
@@ -870,7 +870,7 @@ export function createWave5LyceeAScene(labId: string, labMode: LabMode = 'lab') 
           spinY += dt * 0.55;
         }
         molRoot.rotation.y = spinY;
-        molRoot.position.y = 2.15 + Math.sin(elapsed * 1.8) * 0.06;
+        molRoot.position.y = 1.85 + Math.sin(elapsed * 1.8) * 0.06;
 
         const m = META[idx] ?? META[0];
         const inGoal = isReal && idx === 0 && showLP;
