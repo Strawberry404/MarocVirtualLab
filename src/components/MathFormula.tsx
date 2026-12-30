@@ -81,6 +81,45 @@ function escapeLatexText(text: string): string {
     .replace(/~/g, '\\~{}');
 }
 
+// French words inside a formula are swapped for one private-use character each while the maths is
+// converted, then restored as upright \\text{...}: otherwise KaTeX sets "avec m₂" as glued italic letters.
+const PROSE_START = 0xe000;
+const PROSE_CHAR = '\uE000-\uF8FF';
+const PROSE_CHAR_RE = /[\uE000-\uF8FF]/;
+const NOT_PROSE = new Set(
+  (
+    'sin cos tan cosh sinh tanh log exp max min sqrt vec frac text Epp Req Umax Umin xmax vlim Cte cte ' +
+    'alpha beta gamma delta Delta epsilon theta lambda rho sigma Sigma tau phi varphi omega Omega ell'
+  ).split(' ')
+);
+const PROSE_WORD_RE =
+  /(?<![\\_^{A-Za-zÀ-ÿœŒ])(?:[dlnsjqcDLNSJQC][’'])?[A-Za-zÀ-ÿœŒ][a-zà-ÿœ]{2,}(?:-[a-zà-ÿœ]{2,})*(?![A-Za-zÀ-ÿœ_0-9₀-₉⁰¹²³⁴-⁹⁺⁻\u20D7])/g;
+const PROSE_LINK = '(?:À|Le|La|Les|et|ou|où|à|au|aux|de|du|des|en|la|le|les|un|une|si|il|on|ne|se|par|sur|est|sa|son|ses)';
+const PROSE_RUN_RE = new RegExp(
+  `(?:(?<![A-Za-zÀ-ÿ_\\\\{])${PROSE_LINK}\\s+)*[${PROSE_CHAR}](?:,?\\s+(?:[${PROSE_CHAR}]|${PROSE_LINK}(?![A-Za-zÀ-ÿ_(])))*`,
+  'g'
+);
+const LONE_LINK_RE = new RegExp(`(?<=\\s)${PROSE_LINK}(?=\\s)`, 'g');
+
+function maskProse(input: string): { masked: string; words: string[] } {
+  const words: string[] = [];
+  const store = (text: string) => String.fromCharCode(PROSE_START + words.push(text) - 1);
+  const expand = (text: string) =>
+    text.replace(new RegExp(`[${PROSE_CHAR}]`, 'g'), (c) => words[c.charCodeAt(0) - PROSE_START]);
+  const masked = input
+    .replace(PROSE_WORD_RE, (w) => (NOT_PROSE.has(w) ? w : store(w)))
+    .replace(PROSE_RUN_RE, (run) => (run.length > 1 ? store(expand(run)) : run))
+    .replace(LONE_LINK_RE, (w) => store(w));
+  return { masked, words };
+}
+
+function unmaskProse(input: string, words: string[]): string {
+  return input.replace(new RegExp(`(\\s*)([${PROSE_CHAR}])(\\s*)`, 'g'), (_m, before: string, c: string, after: string) => {
+    const word = escapeLatexText(words[c.charCodeAt(0) - PROSE_START]);
+    return `\\text{${before ? ' ' : ''}${word}${after ? ' ' : ''}}`;
+  });
+}
+
 function isPureProse(segment: string): boolean {
   const s = segment.trim();
   if (!s) return true;
@@ -207,6 +246,9 @@ function isUnitSlash(str: string, slashIdx: number): boolean {
   for (const unit of UNIT_SLASH_PATTERNS) {
     if (combined.includes(unit)) return true;
   }
+  // "0,87 g/mL", "1,10 MAD/kWh", "7,07 MeV/nucléon": a number, its unit, then "per" another unit
+  if (/\d\s+[A-Za-zµ]{1,3}$/.test(before) && /^[A-Za-z\uE000-\uF8FF]/.test(after)) return true;
+  if (PROSE_CHAR_RE.test(before.slice(-1)) && /^\S/.test(after)) return true;
   return false;
 }
 
@@ -320,8 +362,10 @@ function findNumeratorStart(str: string, leftEnd: number): number {
     }
 
     // Handle atomic token (identifier, number, LaTeX command, prime, ^, _)
-    const atomMatch = beforeSlice.match(/(?:\\[A-Za-z]+|[A-Za-z0-9',._^]+)$/);
+    const atomMatch = beforeSlice.match(/(?:\\[A-Za-z]+|[A-Za-z0-9',._^]+|[\uE000-\uF8FF])$/);
     if (atomMatch) {
+      // A word is a numerator on its own ("distance / temps"), never part of a longer one
+      if (PROSE_CHAR_RE.test(atomMatch[0]) && !prevWasOp && start <= i) break;
       // Do not consume standalone French words like "avec" or "pour"
       if (/^(?:avec|pour|et|ou|en|si|de|du|des|la|le|les)$/i.test(atomMatch[0])) {
         break;
@@ -388,7 +432,7 @@ function findDenominatorEnd(str: string, rightStart: number): number {
   }
 
   // Function call like \sin(i_2), \cos(\theta), \ln(2)
-  const funcCall = str.slice(i).match(/^\\(?:sin|cos|tan|ln|log|exp|max|min)(?:_\{[^}]+\}|_[0-9]+)?\s*\(/);
+  const funcCall = str.slice(i).match(/^\\(?:sinh|cosh|tanh|sin|cos|tan|ln|log|exp|max|min)(?:_\{[^}]+\}|_[0-9]+)?\s*\(/);
   if (funcCall) {
     const openIdx = i + funcCall[0].length - 1;
     const closeIdx = findMatchingClose(str, openIdx, '(', ')');
@@ -405,6 +449,8 @@ function findDenominatorEnd(str: string, rightStart: number): number {
   if (deltaVar) {
     return i + deltaVar[0].length;
   }
+
+  if (PROSE_CHAR_RE.test(ch)) return i + 1;
 
   // Standard atomic term: optional coefficient + symbol/Greek + optional sub/sup/prime
   const atom = str
@@ -495,6 +541,13 @@ function convertMathSegment(rawExpr: string): string {
     return `\\text{${escapeLatexText(s)}}`;
   }
 
+  // 0. Plain-text vectors: vec(F_{A/B}) -> \\vec{F_{A/B}}, and French words set aside until step 17
+  // (the arrow sits over the letter only: vec(F_{A/B}) -> \\vec{F}_{A/B})
+  s = s.replace(/(?<!\\)\bvec\(([A-Za-z])(_\{[^{}]+\})\)/g, '\\vec{$1}$2');
+  s = s.replace(/(?<!\\)\bvec\(([^()]+)\)/g, '\\vec{$1}');
+  const { masked, words } = maskProse(s);
+  s = masked;
+
   // 1. Handle leading nuclear isotope mass numbers like ²³⁵U -> {}^{235}\text{U}
   s = s.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)([A-Z][a-z]?)\b/g, (_m, sup: string, elem: string) => {
     const digits = sup
@@ -584,6 +637,9 @@ function convertMathSegment(rawExpr: string): string {
     .replace(/[′’]/g, "'")
     .replace(/−/g, '-')
     .replace(/–/g, '-')
+    .replace(/(?<!\\)%/g, '\\%')
+    .replace(/>>|≫/g, '\\gg ')
+    .replace(/<<|≪/g, '\\ll ')
     .replace(/≤/g, '\\le ')
     .replace(/≥/g, '\\ge ')
     .replace(/≈/g, '\\approx ')
@@ -635,7 +691,7 @@ function convertMathSegment(rawExpr: string): string {
 
   // 11. Named subscripts with underscore (including Greek commands like \rho _eau, \lambda _0, R_eq, Q_cédée, F_frott, E_pp, U_max)
   s = s.replace(
-    /(\\(?:alpha|beta|gamma|delta|Delta|epsilon|theta|lambda|mu|pi|rho|sigma|Sigma|tau|phi|varphi|omega|Omega|ell)\s*|[A-Za-z])_([A-Za-zÀ-ÿ0-9]+)/g,
+    /(\\(?:alpha|beta|gamma|delta|Delta|epsilon|theta|lambda|mu|pi|rho|sigma|Sigma|tau|phi|varphi|omega|Omega|ell)\s*|[A-Za-z])_([A-Za-zÀ-ÿœ0-9]+)/g,
     (_m, rawBase: string, sub: string) => {
       const base = rawBase.trim();
       if (sub.length === 1) return `${base}_${sub}`;
@@ -657,11 +713,11 @@ function convertMathSegment(rawExpr: string): string {
     .replace(/\bvlim\b/g, 'v_{\\text{lim}}')
     .replace(/\bCte\b/g, '\\text{Cte}')
     .replace(/\bcte\b/g, '\\text{cte}')
-    .replace(/\blog_?10\b/g, '\\log_{10}')
+    .replace(/(?<!\\)\blog_?(?:10\b|\{10\})/g, '\\log_{10}')
     .replace(/\b([vmqRIUTnidrFEPVNLx])([0-9])\b/g, '$1_$2');
 
   // 13. Standard mathematical functions (only outside \text{...} braces)
-  s = s.replace(/\\text\{[^}]*\}|(?<!\\)\b(sin|cos|tan|ln|log|exp|max|min)\b/g, (match, fn?: string) => {
+  s = s.replace(/\\text\{[^}]*\}|(?<!\\)\b(sinh|cosh|tanh|sin|cos|tan|ln|log|exp|max|min)\b/g, (match, fn?: string) => {
     if (!fn) return match; // Matched a \text{...} block — preserve untouched
     return `\\${fn}`;
   });
@@ -675,7 +731,8 @@ function convertMathSegment(rawExpr: string): string {
   // 16. Clean up excessive whitespace
   s = s.replace(/\s{2,}/g, ' ').trim();
 
-  return s;
+  // 17. Put the French words back as upright text
+  return unmaskProse(s, words);
 }
 
 /**
@@ -835,6 +892,8 @@ export function isLikelyFormula(text: string): boolean {
   // Long French prose sentences (more than 5 words of 4+ letters) are not bare formulas
   const longWords = s.match(/\b[A-Za-zÀ-ÿ]{4,}\b/g) ?? [];
   if (longWords.length > 4) return false;
+  // A sentence around an equation needs wrapping text with inline maths, not one unbreakable formula
+  if (maskProse(s).words.length > 2 || /[a-zà-ÿ)][.!?]$/.test(s)) return false;
   // Contains an equation/relation/chemical arrow or already LaTeX
   if (ALREADY_LATEX_RE.test(s)) return true;
   return /[=→⇌]/.test(s) && MATH_SIGNAL_RE.test(s);
@@ -865,7 +924,7 @@ export interface MathTextProps {
 
 const SUB_SUP_CHARS = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿⁱᵉ₀₁₂₃₄₅₆₇₈₉₊₋ₙₐₑₒₓᵢₘ½¼¾';
 const GREEK_SYM = 'αβγδεζηθικλμνξπρστυφχψωΔΣΩℓ';
-const IDENT_TAIL = `[A-Za-z0-9_${SUB_SUP_CHARS}'′\\u20D7]`;
+const IDENT_TAIL = `[A-Za-zà-ÿœ0-9_${SUB_SUP_CHARS}'′\\u20D7]`;
 const EXP_TAIL = `(?:\\^(?:\\([^()]{1,20}\\)|[−\\-]?[A-Za-z0-9${GREEK_SYM}]+))?`;
 const BRACKET_CONC = `\\[[A-Za-z0-9_${SUB_SUP_CHARS}+\\-−]+\\]`;
 const ABS_EXPR = `\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]+\\|`;
@@ -876,8 +935,12 @@ const ABS_EXPR = `\\|[A-Za-z${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]+\\|`;
 // 3) Chemical formulas / vector / subscripted / superscripted scientific tokens (e.g. "H₂O", "Cu²⁺", "Fe(OH)₃", "t₁/₂", "10⁻⁷", "T₀", "P⃗", "[H3O⁺]")
 const INLINE_MATH_TOKEN_RE = new RegExp(
   [
+    // (0) Plain-text vectors, alone or in a relation: "vec(F_{A/B}) = -vec(F_{B/A})"
+    `\\bvec\\([^()]+\\)(?:\\s*=\\s*[−\\-]?\\s*(?:vec\\([^()]+\\)|[0-9]+))?`,
+    // (0b) Braced subscripts, alone or in a relation: "F_{A/B} = F_{B/A}"
+    `(?<![A-Za-zÀ-ÿ0-9_])[A-Za-z${GREEK_SYM}]_\\{[^{}]+\\}(?:\\s*=\\s*[−\\-]?\\s*[A-Za-z${GREEK_SYM}]_\\{[^{}]+\\})*`,
     // (1) Compact equation or relation (no Arabic, stops before prose words)
-    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:${ABS_EXPR}|${BRACKET_CONC}|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*(?:\\([A-Za-z0-9, +\\-−/·*°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,12}\\))?)\\s*(?:=|≈|≤|≥|≠|→|⇌)\\s*(?:[−\\-+]?\\s*(?:${ABS_EXPR}|${BRACKET_CONC}|[0-9]+(?:[.,][0-9]+)?(?:\\s*[×x]\\s*10(?:\\^[−\\-]?[0-9]+|[${SUB_SUP_CHARS}]+))?|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*${EXP_TAIL}(?:\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\))?|\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\)${EXP_TAIL}))(?:\\s*(?:[·×*/+−\\-]|=|≈|≠)\\s*(?:${ABS_EXPR}|${BRACKET_CONC}|[0-9]+(?:[.,][0-9]+)?|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*${EXP_TAIL}(?:\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\))?|\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\)${EXP_TAIL}))*(?:\\s*(?:mA|kA|µA|mV|kV|mW|kW|MHz|kHz|Hz|nm|µm|mm|cm|km|mL|L|mg|kg|mol/L|g/mol|m/s|N/kg|°C|hPa|Pa|bar|mT|rad|mrad|Ω|kΩ|MΩ|µF|nF|mH|eV|MeV|Bq|V|A|W|J|N|s|g|m|T|C|F|H|δ)(?![A-Za-zÀ-ÿ]))?`,
+    `(?<![A-Za-zÀ-ÿ0-9\\u0600-\\u06FF])(?:${ABS_EXPR}|${BRACKET_CONC}|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*(?:\\([A-Za-z0-9, +\\-−/·*°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,12}\\))?)\\s*(?:=|≈|≤|≥|≠|→|⇌|>>|<<|≫|≪)\\s*(?:[−\\-+]?\\s*(?:${ABS_EXPR}|${BRACKET_CONC}|[0-9]+(?:[.,][0-9]+)?(?:\\s*[×x]\\s*10(?:\\^[−\\-]?[0-9]+|[${SUB_SUP_CHARS}]+))?|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*${EXP_TAIL}(?:\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\))?|\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\)${EXP_TAIL}))(?:\\s*(?:[·×*/+−\\-]|=|≈|≠)\\s*(?:${ABS_EXPR}|${BRACKET_CONC}|[0-9]+(?:[.,][0-9]+)?|[A-Za-z${GREEK_SYM}]${IDENT_TAIL}*${EXP_TAIL}(?:\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\))?|\\([A-Za-z0-9., +\\-−/·*×^°${GREEK_SYM}${SUB_SUP_CHARS}'′\\u20D7]{1,24}\\)${EXP_TAIL}))*(?:\\s*(?:mA|kA|µA|mV|kV|mW|kW|MHz|kHz|Hz|nm|µm|mm|cm|km|mL|L|mg|kg|mol/L|g/mol|m/s|N/kg|°C|hPa|Pa|bar|mT|rad|mrad|Ω|kΩ|MΩ|µF|nF|mH|eV|MeV|Bq|V|A|W|J|N|s|g|m|T|C|F|H|δ)(?![A-Za-zÀ-ÿ]))?`,
     // (2) Absolute-value scientific tokens like |OA|, |q|, |Δm|, |I|, |ΔpH|
     `\\|[A-Za-z${GREEK_SYM}][A-Za-z0-9_${SUB_SUP_CHARS}'′\\u20D7]{0,6}\\|`,
     // (3) Chemical, vector, or scientific tokens containing Unicode subscripts/superscripts or combining vector arrow (e.g. H₂O, Cu²⁺, [H3O⁺], P⃗, t₁/₂, 10⁻⁷)

@@ -369,7 +369,7 @@ export function CourseModal({ lab, sheet, lang, onClose }: CourseModalProps) {
                 <div className="space-y-1.5 rounded-xl border border-slate-800 bg-[#0b1020] p-3 font-mono text-xs text-emerald-300">
                   {sheet.keyPoints.map((kp, i) => (
                     <div key={i} dir="auto" className="text-start leading-relaxed">
-                      • {isLikelyFormula(kp[lang]) ? <MathFormula expression={kp[lang]} /> : kp[lang]}
+                      • <MathText text={kp[lang]} />
                     </div>
                   ))}
                 </div>
