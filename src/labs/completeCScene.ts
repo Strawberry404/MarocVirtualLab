@@ -14,6 +14,12 @@ import {
   createWire,
   disposeScene,
 } from './sceneHelpers';
+import {
+  createBrushedMetalTexture,
+  createGlowingBeamMaterial,
+  createLabWoodTexture,
+  createSoftContactShadow,
+} from './realisticShaders';
 
 // ============================================================================
 // LOCAL 3D HELPERS
@@ -22,7 +28,8 @@ import {
 /** Realistic mounted incandescent lamp whose filament glow & point light scale with dissipated power */
 function createBulbAssembly(
   position: [number, number, number],
-  withShade: boolean
+  withShade: boolean,
+  brushedMetalTex?: THREE.CanvasTexture
 ): {
   group: THREE.Group;
   setPower: (watts: number, maxWatts?: number) => void;
@@ -37,22 +44,35 @@ function createBulbAssembly(
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65, metalness: 0.2 })
   );
   base.position.y = 0.06;
+  base.castShadow = true;
   base.receiveShadow = true;
   group.add(base);
 
-  const postMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+  const postMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1,
+    map: brushedMetalTex,
+    metalness: 0.88,
+    roughness: 0.18,
+  });
   [-0.4, 0.4].forEach((x) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.26, 12), postMat);
     post.position.set(x, 0.2, 0);
+    post.castShadow = true;
     group.add(post);
   });
 
   const socket = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.21, 0.26, 18),
-    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.28 })
+    new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      map: brushedMetalTex,
+      metalness: 0.84,
+      roughness: 0.24,
+    })
   );
   socket.position.y = 0.25;
   socket.castShadow = true;
+  socket.receiveShadow = true;
   group.add(socket);
 
   const filamentMat = new THREE.MeshStandardMaterial({
@@ -114,18 +134,27 @@ function createBulbAssembly(
 }
 
 /** Realistic benchtop GBF (Générateur Basse Fréquence) with live LCD & rotary dials */
-function createGBF(position: [number, number, number]): {
+function createGBF(
+  position: [number, number, number],
+  brushedMetalTex?: THREE.CanvasTexture
+): {
   group: THREE.Group;
   setSignal: (umax: number, freq: number) => void;
   outPos: [number, number, number];
   outNeg: [number, number, number];
+  disposeTextures: () => void;
 } {
   const group = new THREE.Group();
   group.position.set(...position);
 
   const chassis = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 1.18, 1.2),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.55 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: brushedMetalTex,
+      roughness: 0.36,
+      metalness: 0.65,
+    })
   );
   chassis.position.y = 0.59;
   chassis.castShadow = true;
@@ -225,6 +254,7 @@ function createGBF(position: [number, number, number]): {
     setSignal,
     outPos: [position[0] - 0.48, position[1] + 0.28, position[2] + 0.72],
     outNeg: [position[0] + 0.02, position[1] + 0.28, position[2] + 0.72],
+    disposeTextures: () => tex.dispose(),
   };
 }
 
@@ -240,13 +270,33 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
   // 1. KIRCHHOFF-NODES — Loi des nœuds (1AC)
   // --------------------------------------------------------------------------
   if (labId === 'kirchhoff-nodes') {
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
+
     scene.add(createLabTable(9.4, 5.2));
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(9.16, 0.015, 4.96),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, 0.164, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
 
     const gen = createRealisticGenerator([-3.15, 0.16, 0.2]);
     scene.add(gen.group);
+    const genShadow = createSoftContactShadow(1.35, 0.44);
+    genShadow.position.set(-3.15, 0.174, 0.2);
+    scene.add(genShadow);
 
     const ammeter = createMultimeter([-1.55, 0.16, 1.45], 'AMPÈREMÈTRE I');
     scene.add(ammeter.group);
+    const amShadow = createSoftContactShadow(0.72, 0.38);
+    amShadow.position.set(-1.55, 0.174, 1.45);
+    scene.add(amShadow);
 
     // Metallic junction nodes A & B
     const makeNodePost = (pos: [number, number, number], title: string) => {
@@ -254,23 +304,38 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
       g.position.set(...pos);
       const pad = new THREE.Mesh(
         new THREE.CylinderGeometry(0.22, 0.26, 0.14, 18),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.4 })
+        new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          map: metalTex,
+          roughness: 0.4,
+          metalness: 0.6,
+        })
       );
       pad.position.y = 0.07;
+      pad.castShadow = true;
+      pad.receiveShadow = true;
       const nut = new THREE.Mesh(
         new THREE.CylinderGeometry(0.11, 0.11, 0.22, 12),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.22 })
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          map: metalTex,
+          metalness: 0.88,
+          roughness: 0.2,
+        })
       );
       nut.position.y = 0.2;
+      nut.castShadow = true;
       const cap = new THREE.Mesh(
         new THREE.SphereGeometry(0.085, 14, 14),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.45 })
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.65 })
       );
       cap.position.y = 0.34;
       const lbl = createTextSprite(title, '#facc15');
       lbl.scale.set(1.1, 0.28, 1);
       lbl.position.set(0, 0.7, 0);
-      g.add(pad, nut, cap, lbl);
+      const nShadow = createSoftContactShadow(0.36, 0.36);
+      nShadow.position.set(0, 0.014, 0);
+      g.add(pad, nut, cap, lbl, nShadow);
       scene.add(g);
     };
 
@@ -281,13 +346,25 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
 
     // Branch 1 (front, z = 1.25)
     const res1 = createRealisticResistor([0.65, 0.16, 1.25]);
-    const bulb1 = createBulbAssembly([2.25, 0.16, 1.25], isReal);
+    const bulb1 = createBulbAssembly([2.25, 0.16, 1.25], isReal, metalTex);
     scene.add(res1.group, bulb1.group);
 
     // Branch 2 (back, z = -0.85)
     const res2 = createRealisticResistor([0.65, 0.16, -0.85]);
-    const bulb2 = createBulbAssembly([2.25, 0.16, -0.85], isReal);
+    const bulb2 = createBulbAssembly([2.25, 0.16, -0.85], isReal, metalTex);
     scene.add(res2.group, bulb2.group);
+
+    // Contact shadows under resistors & bulbs
+    [
+      [0.65, 1.25, 0.95],
+      [2.25, 1.25, 0.72],
+      [0.65, -0.85, 0.95],
+      [2.25, -0.85, 0.72],
+    ].forEach(([sx, sz, sr]) => {
+      const sh = createSoftContactShadow(sr, 0.36);
+      sh.position.set(sx, 0.174, sz);
+      scene.add(sh);
+    });
 
     const aTop: [number, number, number] = [nodeAPos[0], 0.44, nodeAPos[2]];
     const bTop: [number, number, number] = [nodeBPos[0], 0.44, nodeBPos[2]];
@@ -386,6 +463,16 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
     const b2Arrows = createCurrentArrows(branch2Curve, 6, 0x34d399);
     scene.add(mainInArrows.group, mainOutArrows.group, b1Arrows.group, b2Arrows.group);
 
+    // Volumetric glowing current-flow halo beams along main & branch paths
+    const mainGlowMat = createGlowingBeamMaterial(0xfacc15, 0.55);
+    const b1GlowMat = createGlowingBeamMaterial(0x38bdf8, 0.55);
+    const b2GlowMat = createGlowingBeamMaterial(0x34d399, 0.55);
+    disposableShaders.push(mainGlowMat, b1GlowMat, b2GlowMat);
+    const mainGlowTube = new THREE.Mesh(new THREE.TubeGeometry(mainInCurve, 36, 0.052, 10, false), mainGlowMat);
+    const b1GlowTube = new THREE.Mesh(new THREE.TubeGeometry(branch1Curve, 36, 0.048, 10, false), b1GlowMat);
+    const b2GlowTube = new THREE.Mesh(new THREE.TubeGeometry(branch2Curve, 36, 0.048, 10, false), b2GlowMat);
+    scene.add(mainGlowTube, b1GlowTube, b2GlowTube);
+
     // Live floating labels
     const lblI = createDynamicLabel('I = 150.0 mA', '#facc15');
     lblI.sprite.position.set(-1.55, 1.28, 1.45);
@@ -406,7 +493,7 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
       scene,
       cameraPos: [0.4, 5.2, 6.8] as [number, number, number],
       targetPos: [0.2, 0.6, 0.2] as [number, number, number],
-      update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
+      update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const U = Math.max(0, Number.isFinite(params.U) ? params.U : 6);
         const R1 = Math.max(1, Number.isFinite(params.R1) ? params.R1 : 60);
         const R2 = Math.max(1, Number.isFinite(params.R2) ? params.R2 : 120);
@@ -437,6 +524,14 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
         b1Arrows.update(phaseB1, I1 > 1e-4);
         b2Arrows.update(phaseB2, I2 > 1e-4);
 
+        // Update glowing current halo beams proportionally to branch currents
+        mainGlowMat.uniforms.uTime.value = elapsed;
+        b1GlowMat.uniforms.uTime.value = elapsed;
+        b2GlowMat.uniforms.uTime.value = elapsed;
+        mainGlowMat.uniforms.uOpacity.value = hasCurr ? THREE.MathUtils.clamp(0.18 + I * 1.8, 0.15, 0.78) : 0;
+        b1GlowMat.uniforms.uOpacity.value = I1 > 1e-4 ? THREE.MathUtils.clamp(0.14 + I1 * 2.1, 0.12, 0.75) : 0;
+        b2GlowMat.uniforms.uOpacity.value = I2 > 1e-4 ? THREE.MathUtils.clamp(0.14 + I2 * 2.1, 0.12, 0.75) : 0;
+
         lblI.setText(`I = ${ImA.toFixed(1)} mA`, '#facc15');
         lblI1.setText(`I₁ = ${I1mA.toFixed(1)} mA (${R1} Ω)`, '#38bdf8');
         lblI2.setText(`I₂ = ${I2mA.toFixed(1)} mA (${R2} Ω)`, '#34d399');
@@ -446,7 +541,11 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
           balanced ? '#34d399' : '#facc15'
         );
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -454,17 +553,40 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
   // 2. AC-SINUSOIDAL — Courant alternatif sinusoïdal (2AC)
   // --------------------------------------------------------------------------
   if (labId === 'ac-sinusoidal') {
-    scene.add(createLabTable(9.2, 4.8));
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
 
-    const gbf = createGBF([-2.85, 0.16, 0.15]);
+    scene.add(createLabTable(9.2, 4.8));
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(8.96, 0.015, 4.56),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, 0.164, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
+
+    const gbf = createGBF([-2.85, 0.16, 0.15], metalTex);
     scene.add(gbf.group);
+    const gbfShadow = createSoftContactShadow(1.3, 0.44);
+    gbfShadow.position.set(-2.85, 0.174, 0.15);
+    scene.add(gbfShadow);
 
     const osc = createOscilloscope([0.35, 0.16, -0.35]);
     osc.group.scale.setScalar(1.22);
     scene.add(osc.group);
+    const oscShadow = createSoftContactShadow(1.55, 0.46);
+    oscShadow.position.set(0.35, 0.174, -0.35);
+    scene.add(oscShadow);
 
     const voltmeter = createMultimeter([3.1, 0.16, 0.65], 'VOLTMÈTRE AC');
     scene.add(voltmeter.group);
+    const vmShadow = createSoftContactShadow(0.75, 0.38);
+    vmShadow.position.set(3.1, 0.174, 0.65);
+    scene.add(vmShadow);
 
     // Coaxial/banana cables connecting GBF -> Oscilloscope and GBF -> Voltmeter
     const redOscPts: [number, number, number][] = [
@@ -503,6 +625,21 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
     const acArrows = createCurrentArrows(acCurve, 6, 0x38bdf8);
     scene.add(acArrows.group);
 
+    // Volumetric glowing AC signal beam along the coaxial measurement cable
+    const acCableGlowMat = createGlowingBeamMaterial(0x38bdf8, 0.62);
+    disposableShaders.push(acCableGlowMat);
+    const acCableGlow = new THREE.Mesh(new THREE.TubeGeometry(acCurve, 40, 0.048, 10, false), acCableGlowMat);
+    scene.add(acCableGlow);
+
+    // Live 3D glowing sinusoidal AC waveform ribbon hovering above the oscilloscope
+    const waveSegs = 64;
+    const waveRibbonGeo = new THREE.PlaneGeometry(3.2, 0.12, waveSegs, 1);
+    const waveRibbonMat = createGlowingBeamMaterial(0x38bdf8, 0.88);
+    disposableShaders.push(waveRibbonMat);
+    const waveRibbon = new THREE.Mesh(waveRibbonGeo, waveRibbonMat);
+    waveRibbon.position.set(0.35, 1.98, 0.25);
+    scene.add(waveRibbon);
+
     // Live floating labels
     const lblGbf = createDynamicLabel('GBF : 50 Hz · T = 20.0 ms', '#38bdf8');
     lblGbf.sprite.scale.set(2.15, 0.38, 1);
@@ -530,7 +667,7 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
       scene,
       cameraPos: [0.3, 3.6, 6.4] as [number, number, number],
       targetPos: [0.15, 0.95, 0.1] as [number, number, number],
-      update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
+      update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const Umax = Math.max(0.5, Number.isFinite(params.Umax) ? params.Umax : 10);
         const f = Math.max(1, Number.isFinite(params.f) ? params.f : 50);
         const Tms = 1000 / f;
@@ -554,6 +691,21 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
         }
         osc.drawWave(pts, -22, 22, `Umax=${Umax.toFixed(0)}V  f=${f.toFixed(0)}Hz  T=${Tms.toFixed(1)}ms`, '#38bdf8');
 
+        // Animate volumetric glowing 3D AC waveform ribbon & coaxial cable beam
+        acCableGlowMat.uniforms.uTime.value = elapsed;
+        waveRibbonMat.uniforms.uTime.value = elapsed;
+        const posAttr = waveRibbonGeo.attributes.position as THREE.BufferAttribute;
+        const ampVis = Math.min(0.42, (Umax / 20) * 0.42);
+        const cycles = 1.5 + (f / 100) * 2.5;
+        for (let i = 0; i <= waveSegs; i++) {
+          const u = i / waveSegs;
+          const yWave = Math.sin(u * Math.PI * 2 * cycles - phase) * ampVis;
+          posAttr.setY(i, yWave + 0.045);
+          posAttr.setY(i + waveSegs + 1, yWave - 0.045);
+        }
+        posAttr.needsUpdate = true;
+        waveRibbonGeo.computeVertexNormals();
+
         // Alternating arrow direction
         const sinNow = Math.sin(phase * 1.4);
         const arrowPos = ((phase * 0.25) % 1 + 1) % 1;
@@ -563,14 +715,33 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
         lblOsc.setText(`U_max = ${Umax.toFixed(1)} V · U_cc = ${(2 * Umax).toFixed(0)} V`, '#7dd3fc');
         lblVm.setText(`U_eff = ${Ueff.toFixed(2)} V`, '#34d399');
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        gbf.disposeTextures();
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
   // --------------------------------------------------------------------------
   // 3. ELECTRIC-POWER-ENERGY — Puissance, énergie (kWh) & Disjoncteur (3AC)
   // --------------------------------------------------------------------------
+  const disposablePowerTextures: THREE.Texture[] = [];
+  const disposablePowerShaders: THREE.ShaderMaterial[] = [];
+
   scene.add(createLabTable(9.4, 4.8));
+  const powerWoodTex = createLabWoodTexture('#443020', '#2b1c12');
+  const powerMetalTex = createBrushedMetalTexture('#cbd5e1');
+  disposablePowerTextures.push(powerWoodTex, powerMetalTex);
+
+  const powerWoodTop = new THREE.Mesh(
+    new THREE.BoxGeometry(9.16, 0.015, 4.56),
+    new THREE.MeshStandardMaterial({ map: powerWoodTex, roughness: 0.56, metalness: 0.06 })
+  );
+  powerWoodTop.position.set(0, 0.164, 0);
+  powerWoodTop.receiveShadow = true;
+  scene.add(powerWoodTop);
 
   // Vertical domestic distribution wall board
   const wallBoard = new THREE.Mesh(
@@ -594,9 +765,15 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
   meterGroup.position.set(-2.15, 1.9, -1.0);
   const meterBox = new THREE.Mesh(
     new THREE.BoxGeometry(1.85, 2.25, 0.55),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.45 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: powerMetalTex,
+      roughness: 0.36,
+      metalness: 0.58,
+    })
   );
   meterBox.castShadow = true;
+  meterBox.receiveShadow = true;
   meterGroup.add(meterBox);
 
   // LCD kWh readout on upper face
@@ -605,6 +782,7 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
   lcdCanvas.height = 160;
   const lcdCtx = lcdCanvas.getContext('2d')!;
   const lcdTex = new THREE.CanvasTexture(lcdCanvas);
+  disposablePowerTextures.push(lcdTex);
   const lcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.52, 0.76), new THREE.MeshBasicMaterial({ map: lcdTex }));
   lcdMesh.position.set(0, 0.52, 0.285);
   meterGroup.add(lcdMesh);
@@ -621,7 +799,12 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
   discGroup.position.set(0, -0.35, 0.25);
   const discMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(0.56, 0.56, 0.045, 36),
-    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.88, roughness: 0.22 })
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      map: powerMetalTex,
+      metalness: 0.92,
+      roughness: 0.16,
+    })
   );
   // Red optical index marker on the rim of the disc so rotation is unmistakably clear
   const discMark = new THREE.Mesh(
@@ -704,10 +887,16 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
 
   const ovenBody = new THREE.Mesh(
     new THREE.BoxGeometry(1.75, 1.25, 1.25),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.55 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: powerMetalTex,
+      roughness: 0.34,
+      metalness: 0.65,
+    })
   );
   ovenBody.position.y = 0.625;
   ovenBody.castShadow = true;
+  ovenBody.receiveShadow = true;
   loadGroup.add(ovenBody);
 
   const ovenWindow = new THREE.Mesh(
@@ -735,9 +924,16 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
 
   scene.add(loadGroup);
 
+  const ovenShadow = createSoftContactShadow(1.25, 0.44);
+  ovenShadow.position.set(2.65, 0.174, 0.2);
+  scene.add(ovenShadow);
+
   // Clamp Ammeter on the table
   const clampMeter = createMultimeter([0.35, 0.16, 0.95], 'INTENSITÉ I (A)');
   scene.add(clampMeter.group);
+  const clampShadow = createSoftContactShadow(0.72, 0.38);
+  clampShadow.position.set(0.35, 0.174, 0.95);
+  scene.add(clampShadow);
 
   // Realistic domestic wiring (Phase Red, Neutral Blue, Earth Green-Yellow)
   const phasePts: [number, number, number][] = [
@@ -771,6 +967,12 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
   );
   const flowArrows = createCurrentArrows(flowCurve, 8, 0xfacc15);
   scene.add(flowArrows.group);
+
+  // Volumetric glowing power-flow halo along the active phase conductor
+  const powerGlowMat = createGlowingBeamMaterial(0xf59e0b, 0.65);
+  disposablePowerShaders.push(powerGlowMat);
+  const powerGlowTube = new THREE.Mesh(new THREE.TubeGeometry(flowCurve, 44, 0.052, 10, false), powerGlowMat);
+  scene.add(powerGlowTube);
 
   // Live floating labels
   const lblMeter = createDynamicLabel('E = 2.40 kWh · 2.64 DH', '#38bdf8');
@@ -867,6 +1069,10 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
       coilMat.emissiveIntensity = heatFrac * 2.8;
       ovenLight.intensity = heatFrac * 2.6;
 
+      // Glowing power conductor beam (cuts out immediately on breaker trip)
+      powerGlowMat.uniforms.uTime.value = elapsed;
+      powerGlowMat.uniforms.uOpacity.value = tripped || P <= 0 ? 0 : 0.18 + heatFrac * 0.68;
+
       // Current arrows & ammeter
       flowArrows.update(flowPhase, !tripped && P > 0);
       clampMeter.setReading(tripped ? '0.00 A' : `${I.toFixed(2)} A`, tripped ? '#fb7185' : '#4ade80');
@@ -879,6 +1085,10 @@ export function createCompleteCScene(labId: string, labMode: LabMode = 'lab') {
       );
       lblLoad.setText(`P = ${P.toFixed(0)} W · I = ${I.toFixed(2)} A`, tripped ? '#fb7185' : '#fbbf24');
     },
-    dispose: () => disposeScene(scene),
+    dispose: () => {
+      disposablePowerTextures.forEach((t) => t.dispose());
+      disposablePowerShaders.forEach((s) => s.dispose());
+      disposeScene(scene);
+    },
   };
 }

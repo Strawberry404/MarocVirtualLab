@@ -6,36 +6,149 @@ import {
   createDynamicLabel,
   createGlassMaterial,
   createLabTable,
-  createLiquidMaterial,
   createTextSprite,
   createWire,
   disposeScene,
 } from '../sceneHelpers';
+import {
+  createBrushedMetalTexture,
+  createCausticFloorShaderMaterial,
+  createLabWoodTexture,
+  createRealisticWaterMaterial,
+  createSoftContactShadow,
+  createWaterWaveShaderMaterial,
+} from '../realisticShaders';
+
+/** Subdivided circular disc in XY plane so GLSL wave shader displaces smoothly across the entire liquid surface */
+function createLiquidCapGeometry(radius: number, radialSegments = 32, rings = 6): THREE.BufferGeometry {
+  const positions: number[] = [0, 0, 0];
+  const uvs: number[] = [0.5, 0.5];
+  const indices: number[] = [];
+
+  for (let r = 1; r <= rings; r++) {
+    const frac = r / rings;
+    const rad = radius * frac;
+    for (let s = 0; s < radialSegments; s++) {
+      const theta = (s / radialSegments) * Math.PI * 2;
+      const x = Math.cos(theta) * rad;
+      const y = Math.sin(theta) * rad;
+      positions.push(x, y, 0);
+      uvs.push(0.5 + 0.5 * (x / radius), 0.5 + 0.5 * (y / radius));
+    }
+  }
+
+  // Inner fan
+  for (let s = 0; s < radialSegments; s++) {
+    const next = (s + 1) % radialSegments;
+    indices.push(0, 1 + s, 1 + next);
+  }
+
+  // Concentric rings
+  for (let r = 1; r < rings; r++) {
+    const innerStart = 1 + (r - 1) * radialSegments;
+    const outerStart = 1 + r * radialSegments;
+    for (let s = 0; s < radialSegments; s++) {
+      const next = (s + 1) % radialSegments;
+      const a = innerStart + s;
+      const b = innerStart + next;
+      const c = outerStart + s;
+      const d = outerStart + next;
+      indices.push(a, c, d, a, d, b);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Bright specular concave meniscus torus ring where liquid meets the glass wall */
+function createMeniscusMaterial(colorHex: number, opacity = 0.78): THREE.MeshPhysicalMaterial {
+  const c = new THREE.Color(colorHex).lerp(new THREE.Color(0xffffff), 0.45);
+  return new THREE.MeshPhysicalMaterial({
+    color: c,
+    transparent: true,
+    opacity,
+    roughness: 0.02,
+    metalness: 0.04,
+    ior: 1.333,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    reflectivity: 1.0,
+    depthWrite: false,
+  });
+}
+
+const TMP_DEEP = new THREE.Color();
+const TMP_SHALLOW = new THREE.Color();
+const TMP_MENISCUS = new THREE.Color();
+const WHITE_COL = new THREE.Color(0xffffff);
+const DEEP_TINT = new THREE.Color(0x041224);
+
+function syncLiquidPalette(
+  bodyMat: THREE.MeshPhysicalMaterial,
+  capMat: THREE.ShaderMaterial,
+  meniscusMat: THREE.MeshPhysicalMaterial,
+  baseColor: THREE.Color,
+  causticMat?: THREE.ShaderMaterial
+) {
+  bodyMat.color.copy(baseColor);
+  bodyMat.attenuationColor.copy(baseColor);
+  TMP_DEEP.copy(baseColor).lerp(DEEP_TINT, 0.34);
+  TMP_SHALLOW.copy(baseColor).lerp(WHITE_COL, 0.38);
+  (capMat.uniforms.uDeepColor.value as THREE.Color).copy(TMP_DEEP);
+  (capMat.uniforms.uShallowColor.value as THREE.Color).copy(TMP_SHALLOW);
+  TMP_MENISCUS.copy(baseColor).lerp(WHITE_COL, 0.52);
+  meniscusMat.color.copy(TMP_MENISCUS);
+  if (causticMat) {
+    (causticMat.uniforms.uBaseColor.value as THREE.Color).copy(baseColor).lerp(DEEP_TINT, 0.55);
+    (causticMat.uniforms.uCausticColor.value as THREE.Color).copy(baseColor).lerp(WHITE_COL, 0.65);
+  }
+}
 
 export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
   const scene = createBaseLabScene();
   const isReal = labMode === 'real';
   scene.add(createLabTable(7.8, 4.4));
 
-  // Subtle bench grounding: chemical-resistant slate mat + brushed aluminum side rail trims
-  const matTrimMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.24 });
+  // Warm laboratory wood bench deck + chemical-resistant slate mat + brushed aluminum side trims
+  const woodTex = createLabWoodTexture('#3b2c20', '#241911');
+  const woodDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(7.68, 0.014, 4.28),
+    new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.62, metalness: 0.06 })
+  );
+  woodDeck.position.set(0, 0.165, 0);
+  woodDeck.receiveShadow = true;
+  scene.add(woodDeck);
+
+  const brushedTex = createBrushedMetalTexture('#94a3b8');
+  const matTrimMetal = new THREE.MeshStandardMaterial({
+    map: brushedTex,
+    color: 0xcbd5e1,
+    metalness: 0.84,
+    roughness: 0.24,
+  });
+
   const benchMat = new THREE.Mesh(
-    new THREE.BoxGeometry(6.8, 0.02, 3.4),
+    new THREE.BoxGeometry(6.5, 0.02, 3.25),
     new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.82, metalness: 0.12 })
   );
-  benchMat.position.set(0, 0.17, 0);
+  benchMat.position.set(0, 0.176, 0);
   benchMat.receiveShadow = true;
   scene.add(benchMat);
 
   [-3.88, 3.88].forEach((xEdge) => {
     const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 4.42), matTrimMetal);
-    sideRail.position.set(xEdge, 0.17, 0);
+    sideRail.position.set(xEdge, 0.175, 0);
     sideRail.castShadow = true;
     sideRail.receiveShadow = true;
     scene.add(sideRail);
   });
 
-  const makeBorosilicateGlass = (tint = 0xeef8ff, opacity = 0.36, transmission = 0.82) => {
+  const makeBorosilicateGlass = (tint = 0xeef8ff, opacity = 0.32, transmission = 0.84) => {
     const mat = createGlassMaterial(1.52, tint, opacity);
     mat.transmission = transmission;
     mat.thickness = 0.14;
@@ -46,16 +159,14 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     return mat;
   };
 
-  const makePbrLiquid = (color: number, opacity = 0.78, roughness = 0.06) => {
-    const mat = createLiquidMaterial(color, opacity, roughness);
-    mat.transmission = 0.22;
-    mat.thickness = 0.35;
-    mat.clearcoat = 1.0;
-    mat.clearcoatRoughness = 0.05;
-    return mat;
-  };
-
   if (labId === 'acid-base-titration') {
+    // Soft ambient-occlusion contact shadows under stand, pH-meter & optional bottle
+    const standShadow = createSoftContactShadow(1.35, 0.44);
+    standShadow.position.set(0, 0.188, 0);
+    const meterShadow = createSoftContactShadow(0.72, 0.38);
+    meterShadow.position.set(2.05, 0.188, 0.25);
+    scene.add(standShadow, meterShadow);
+
     // Support stand + magnetic stirrer plate
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(2.1, 0.16, 1.55),
@@ -75,7 +186,7 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
       [0.92, 0.64],
     ].forEach(([fx, fz]) => {
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.04, 12), footMat);
-      foot.position.set(fx, 0.18, fz);
+      foot.position.set(fx, 0.19, fz);
       foot.castShadow = true;
       foot.receiveShadow = true;
       scene.add(foot);
@@ -90,9 +201,13 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     stirrerPlate.receiveShadow = true;
     scene.add(stirrerPlate);
 
+    const beakerShadow = createSoftContactShadow(0.68, 0.34);
+    beakerShadow.position.set(0.25, 0.432, 0);
+    scene.add(beakerShadow);
+
     const rod = new THREE.Mesh(
       new THREE.CylinderGeometry(0.06, 0.06, 4.3, 16),
-      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 })
+      new THREE.MeshStandardMaterial({ map: brushedTex, color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
     );
     rod.position.set(-0.75, 2.4, 0);
     rod.castShadow = true;
@@ -118,7 +233,7 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     // Burette clamp arm + ring jaws
     const clampArm = new THREE.Mesh(
       new THREE.BoxGeometry(1.05, 0.08, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.22 })
+      matTrimMetal
     );
     clampArm.position.set(-0.25, 3.15, 0);
     clampArm.castShadow = true;
@@ -133,8 +248,8 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(buretteRing);
 
     // Beaker (borosilicate glass PBR IOR 1.52, transmission + clearcoat)
-    const beakerMat = makeBorosilicateGlass(0xeef8ff, 0.32, 0.84);
-    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.32, 28, 1, true), beakerMat);
+    const beakerMat = makeBorosilicateGlass(0xeef8ff, 0.3, 0.85);
+    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.32, 32, 1, true), beakerMat);
     beaker.position.set(0.25, 1.09, 0);
     beaker.castShadow = true;
     beaker.receiveShadow = true;
@@ -144,18 +259,64 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     beakerRim.rotation.x = Math.PI / 2;
     beakerRim.position.set(0.25, 1.75, 0);
     beakerRim.castShadow = true;
-    const beakerBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.03, 28), beakerMat);
+    const beakerBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.03, 32), beakerMat);
     beakerBottom.position.set(0.25, 0.44, 0);
     beakerBottom.receiveShadow = true;
     scene.add(beakerRim, beakerBottom);
 
-    // Liquid inside beaker (changes color with pH, PBR IOR 1.333)
-    const liquidMat = makePbrLiquid(0xfbbf24, 0.8);
-    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.59, 0.7, 28), liquidMat);
+    // Photorealistic translucent liquid inside beaker (IOR 1.333, transmission, clearcoat, attenuationColor)
+    const liquidMat = createRealisticWaterMaterial(0xfbbf24, 0.76);
+    const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.615, 0.588, 0.7, 32, 1, true), liquidMat);
     liquid.position.set(0.25, 0.78, 0);
-    liquid.castShadow = true;
     liquid.receiveShadow = true;
     scene.add(liquid);
+
+    // Animated GLSL shimmering liquid cap synced to pH / BBT color
+    const liquidCapMat = createWaterWaveShaderMaterial({
+      mode: 2,
+      deepColor: 0xb45309,
+      shallowColor: 0xfde047,
+      opacity: 0.84,
+    });
+    liquidCapMat.uniforms.uAmplitude.value = 0.015;
+    liquidCapMat.uniforms.uWavelength.value = 0.85;
+    liquidCapMat.uniforms.uFrequency.value = 1.5;
+
+    const liquidCap = new THREE.Mesh(createLiquidCapGeometry(0.612, 32, 7), liquidCapMat);
+    liquidCap.rotation.x = -Math.PI / 2;
+    liquidCap.position.set(0.25, 1.13, 0);
+    scene.add(liquidCap);
+
+    // Bright specular concave meniscus torus ring at the glass wall
+    const meniscusMat = createMeniscusMaterial(0xfbbf24, 0.8);
+    const meniscusRing = new THREE.Mesh(new THREE.TorusGeometry(0.608, 0.018, 12, 36), meniscusMat);
+    meniscusRing.rotation.x = Math.PI / 2;
+    meniscusRing.position.set(0.25, 1.134, 0);
+    scene.add(meniscusRing);
+
+    // Subtle underwater caustic glow at the bottom of the beaker
+    const causticMat = createCausticFloorShaderMaterial(0x78350f);
+    causticMat.uniforms.uIntensity.value = 0.42;
+    const causticDisc = new THREE.Mesh(new THREE.CircleGeometry(0.58, 32), causticMat);
+    causticDisc.rotation.x = -Math.PI / 2;
+    causticDisc.position.set(0.25, 0.458, 0);
+    scene.add(causticDisc);
+
+    // Expanding concentric ripple rings on liquid surface when titrant drops hit
+    const rippleRings = [0, 1].map((idx) => {
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.095, 32), rMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0.25, 1.14, 0);
+      scene.add(ring);
+      return { mesh: ring, mat: rMat, offset: idx * 0.45 };
+    });
 
     // Spinning magnetic stir bar (barreau aimanté) at bottom of beaker
     const stirBar = new THREE.Mesh(
@@ -167,6 +328,27 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     stirBar.castShadow = true;
     stirBar.receiveShadow = true;
     scene.add(stirBar);
+
+    // Rising micro-swirl vortex particles around the magnetic stir bar
+    const swirlBubbleGeo = new THREE.SphereGeometry(0.018, 8, 8);
+    const swirlBubbleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf0f9ff,
+      transparent: true,
+      opacity: 0.58,
+      roughness: 0.05,
+      metalness: 0.05,
+      clearcoat: 1.0,
+    });
+    const swirlBubbles = Array.from({ length: 16 }, (_, i) => {
+      const m = new THREE.Mesh(swirlBubbleGeo, swirlBubbleMat);
+      scene.add(m);
+      return {
+        mesh: m,
+        phase: i / 16,
+        baseAngle: (i / 16) * Math.PI * 6,
+        radiusFactor: 0.06 + (i % 5) * 0.045,
+      };
+    });
 
     // pH-meter probe dipped into beaker + digital pH-meter box
     const probeBody = new THREE.Mesh(
@@ -255,7 +437,7 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(vbLabel.sprite);
 
     // Burette above beaker
-    const burette = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 2.35, 20, 1, true), beakerMat);
+    const burette = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 2.35, 22, 1, true), beakerMat);
     burette.position.set(0.25, 3.18, 0);
     burette.castShadow = true;
     burette.receiveShadow = true;
@@ -281,19 +463,28 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     stopcockHandle.receiveShadow = true;
     scene.add(stopcockHandle);
 
-    const titrant = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.075, 1.75, 18),
-      makePbrLiquid(0xbae6fd, 0.74, 0.05)
-    );
+    // Translucent titrant liquid inside burette + miniature concave meniscus ring
+    const titrantMat = createRealisticWaterMaterial(0xbae6fd, 0.72);
+    const titrant = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.075, 1.75, 20), titrantMat);
     titrant.position.set(0.25, 3.05, 0);
     titrant.castShadow = true;
     titrant.receiveShadow = true;
     scene.add(titrant);
 
-    const drop = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 10, 10),
-      new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.45 })
+    const titrantMeniscus = new THREE.Mesh(
+      new THREE.TorusGeometry(0.082, 0.009, 8, 20),
+      createMeniscusMaterial(0xbae6fd, 0.85)
     );
+    titrantMeniscus.rotation.x = Math.PI / 2;
+    titrantMeniscus.position.set(0.25, 3.92, 0);
+    scene.add(titrantMeniscus);
+
+    // Glossy translucent falling titrant drop
+    const drop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.048, 12, 12),
+      createRealisticWaterMaterial(0x7dd3fc, 0.88)
+    );
+    drop.scale.set(0.85, 1.32, 0.85);
     drop.position.set(0.25, 1.7, 0);
     scene.add(drop);
 
@@ -303,7 +494,11 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
 
     // Real mode: Vinegar bottle prop + label on the side
     if (isReal) {
-      const bottleGlassMat = makeBorosilicateGlass(0xd97706, 0.56, 0.7);
+      const bottleShadow = createSoftContactShadow(0.48, 0.36);
+      bottleShadow.position.set(-2.2, 0.188, 0.4);
+      scene.add(bottleShadow);
+
+      const bottleGlassMat = makeBorosilicateGlass(0xd97706, 0.54, 0.72);
       const bottleBody = new THREE.Mesh(
         new THREE.CylinderGeometry(0.32, 0.35, 1.05, 22),
         bottleGlassMat
@@ -331,6 +526,10 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
       scene.add(bottleBody, bottleNeck, cap, vinBadge);
     }
 
+    const currentLiquidColor = new THREE.Color(0xfbbf24);
+    const targetLiquidColor = new THREE.Color(0xfbbf24);
+    let dropTime = 0;
+
     return {
       scene,
       cameraPos: [0.5, 3.25, 7.0] as [number, number, number],
@@ -349,101 +548,193 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
         }
         pH = Math.max(0.5, Math.min(13.5, pH));
 
-        const c = new THREE.Color();
         let phColor = '#facc15';
         if (frac < 0.92) {
-          c.setHex(0xfacc15); // yellow
+          targetLiquidColor.setHex(0xfacc15); // yellow
           phColor = '#facc15';
         } else if (frac <= 1.08) {
-          c.setHex(0x10b981); // emerald/green at equivalence
+          targetLiquidColor.setHex(0x10b981); // emerald/green at equivalence
           phColor = '#34d399';
         } else {
-          c.setHex(0x2563eb); // royal blue
+          targetLiquidColor.setHex(0x2563eb); // royal blue
           phColor = '#60a5fa';
         }
-        liquidMat.color.lerp(c, 0.12);
+        currentLiquidColor.lerp(targetLiquidColor, 0.12);
+        syncLiquidPalette(liquidMat, liquidCapMat, meniscusMat, currentLiquidColor, causticMat);
+
         phLabel.setText(`pH = ${pH.toFixed(2)}`, phColor);
         updatePhScreen(pH, phColor);
         vbLabel.setText(`Vb = ${params.Vb.toFixed(1)} mL`, '#7dd3fc');
 
         const volScale = 0.45 + (params.Vb / 40) * 0.65;
+        const liquidHeight = 0.7 * volScale;
+        const surfaceY = 0.43 + liquidHeight;
         liquid.scale.y = volScale;
-        liquid.position.y = 0.43 + 0.35 * volScale;
+        liquid.position.y = 0.43 + liquidHeight * 0.5;
+        liquidCap.position.y = surfaceY;
+        meniscusRing.position.y = surfaceY + 0.005;
 
-        titrant.scale.y = Math.max(0.15, 1 - params.Vb / 45);
-        titrant.position.y = 2.18 + 0.87 * titrant.scale.y;
+        const titrantScale = Math.max(0.15, 1 - params.Vb / 45);
+        titrant.scale.y = titrantScale;
+        titrant.position.y = 2.18 + 0.875 * titrantScale;
+        titrantMeniscus.position.y = 2.18 + 1.75 * titrantScale;
 
-        // Spin magnetic stir bar
+        // Animate GLSL water cap & caustic floor
+        liquidCapMat.uniforms.uTime.value = elapsed;
+        causticMat.uniforms.uTime.value = elapsed;
+
+        // Spin magnetic stir bar & animate rising micro-swirl vortex
         if (playing) {
           stirBar.rotation.y += dt * 11.0;
+          dropTime += dt * 1.55;
         }
+        swirlBubbles.forEach((b) => {
+          b.mesh.visible = playing;
+          if (!playing) return;
+          const p = (b.phase + elapsed * 0.58) % 1;
+          const swirlAngle = b.baseAngle + elapsed * 7.2 + p * 4.5;
+          const rad = b.radiusFactor * (0.45 + p * 1.35);
+          const y = 0.49 + p * Math.max(0.18, liquidHeight - 0.1);
+          b.mesh.position.set(0.25 + Math.cos(swirlAngle) * rad, y, Math.sin(swirlAngle) * rad);
+          const s = 0.55 + Math.sin(p * Math.PI) * 0.65;
+          b.mesh.scale.setScalar(s);
+        });
 
         // Stopcock vertical = open, horizontal = closed
         stopcockHandle.rotation.x = params.Vb > 0 ? 0 : Math.PI / 2;
 
-        // Animated falling drop
-        const dCycle = (elapsed * 1.6) % 1;
-        drop.position.y = 1.95 - dCycle * 0.95;
-        drop.visible = params.Vb > 0;
+        // Animated falling drop + expanding concentric ripple rings on impact
+        const isDripping = params.Vb > 0;
+        const dCycle = dropTime % 1;
+        drop.visible = isDripping;
+        drop.position.y = THREE.MathUtils.lerp(1.94, surfaceY + 0.02, dCycle * dCycle);
+
+        // Pulse wave amplitude right after drop impact
+        const impactBoost = isDripping ? Math.exp(-dCycle * 5.5) * 0.014 : 0;
+        liquidCapMat.uniforms.uAmplitude.value = (playing ? 0.014 : 0.008) + impactBoost;
+
+        rippleRings.forEach((r) => {
+          r.mesh.visible = isDripping;
+          if (!isDripping) return;
+          const rp = (dCycle + r.offset) % 1;
+          const scale = 0.6 + rp * 5.2;
+          r.mesh.position.y = surfaceY + 0.008;
+          r.mesh.scale.set(scale, scale, 1);
+          r.mat.opacity = Math.pow(1 - rp, 1.8) * 0.62;
+        });
       },
       dispose: () => disposeScene(scene),
     };
   }
 
   // Daniell Cell (Zn | Zn2+ || Cu2+ | Cu)
-  // Grounded circular lab coasters with brushed steel trim rings beneath both beakers
+  // Soft contact shadows + grounded circular lab coasters with brushed steel trim rings
   const padMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 });
   [-1.7, 1.7].forEach((bx) => {
+    const cShadow = createSoftContactShadow(1.18, 0.42);
+    cShadow.position.set(bx, 0.188, 0);
+    scene.add(cShadow);
+
     const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.02, 0.04, 28), padMat);
-    coaster.position.set(bx, 0.19, 0);
+    coaster.position.set(bx, 0.2, 0);
     coaster.castShadow = true;
     coaster.receiveShadow = true;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.018, 10, 32), matTrimMetal);
     ring.rotation.x = Math.PI / 2;
-    ring.position.set(bx, 0.21, 0);
+    ring.position.set(bx, 0.22, 0);
     ring.castShadow = true;
     scene.add(coaster, ring);
   });
 
-  const beakerMat = makeBorosilicateGlass(0xeef8ff, 0.3, 0.84);
-  const leftBeaker = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.85, 1.5, 28, 1, true), beakerMat);
-  leftBeaker.position.set(-1.7, 0.96, 0);
+  const standShadow = createSoftContactShadow(0.75, 0.36);
+  standShadow.position.set(0, 0.188, -0.58);
+  scene.add(standShadow);
+
+  const beakerMat = makeBorosilicateGlass(0xeef8ff, 0.28, 0.85);
+  const leftBeaker = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.85, 1.5, 32, 1, true), beakerMat);
+  leftBeaker.position.set(-1.7, 0.97, 0);
   leftBeaker.castShadow = true;
   leftBeaker.receiveShadow = true;
   const rightBeaker = leftBeaker.clone();
-  rightBeaker.position.set(1.7, 0.96, 0);
+  rightBeaker.position.set(1.7, 0.97, 0);
   scene.add(leftBeaker, rightBeaker);
 
   [-1.7, 1.7].forEach((bx) => {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.022, 10, 32), beakerMat);
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(bx, 1.71, 0);
+    rim.position.set(bx, 1.72, 0);
     rim.castShadow = true;
-    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.03, 28), beakerMat);
-    bottom.position.set(bx, 0.225, 0);
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.03, 32), beakerMat);
+    bottom.position.set(bx, 0.235, 0);
     bottom.receiveShadow = true;
     scene.add(rim, bottom);
   });
 
-  const znSol = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.81, 0.95, 28),
-    makePbrLiquid(0xe0f2fe, 0.42, 0.06)
-  );
-  znSol.position.set(-1.7, 0.72, 0);
-  znSol.castShadow = true;
+  // Left Beaker: ZnSO4 aqueous solution (clear icy translucent PBR + GLSL cap + meniscus + caustics)
+  const znSolMat = createRealisticWaterMaterial(0xdbeafe, 0.48);
+  const znSol = new THREE.Mesh(new THREE.CylinderGeometry(0.835, 0.805, 0.95, 32, 1, true), znSolMat);
+  znSol.position.set(-1.7, 0.725, 0);
   znSol.receiveShadow = true;
-  const cuSol = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.81, 0.95, 28),
-    makePbrLiquid(0x0284c7, 0.78, 0.06)
-  );
-  cuSol.position.set(1.7, 0.72, 0);
-  cuSol.castShadow = true;
+
+  const znCapMat = createWaterWaveShaderMaterial({
+    mode: 2,
+    deepColor: 0x93c5fd,
+    shallowColor: 0xf0f9ff,
+    opacity: 0.62,
+  });
+  znCapMat.uniforms.uAmplitude.value = 0.014;
+  znCapMat.uniforms.uWavelength.value = 1.0;
+  znCapMat.uniforms.uFrequency.value = 1.25;
+  const znCap = new THREE.Mesh(createLiquidCapGeometry(0.832, 32, 6), znCapMat);
+  znCap.rotation.x = -Math.PI / 2;
+  znCap.position.set(-1.7, 1.2, 0);
+
+  const znMeniscusMat = createMeniscusMaterial(0xdbeafe, 0.78);
+  const znMeniscus = new THREE.Mesh(new THREE.TorusGeometry(0.828, 0.02, 12, 36), znMeniscusMat);
+  znMeniscus.rotation.x = Math.PI / 2;
+  znMeniscus.position.set(-1.7, 1.205, 0);
+
+  const znCausticMat = createCausticFloorShaderMaterial(0x1e3a5f);
+  znCausticMat.uniforms.uIntensity.value = 0.38;
+  const znCaustic = new THREE.Mesh(new THREE.CircleGeometry(0.8, 32), znCausticMat);
+  znCaustic.rotation.x = -Math.PI / 2;
+  znCaustic.position.set(-1.7, 0.252, 0);
+  scene.add(znSol, znCap, znMeniscus, znCaustic);
+
+  // Right Beaker: CuSO4 azure aqueous solution (rich blue translucent PBR + GLSL cap + meniscus + caustics)
+  const cuSolMat = createRealisticWaterMaterial(0x0284c7, 0.76);
+  const cuSol = new THREE.Mesh(new THREE.CylinderGeometry(0.835, 0.805, 0.95, 32, 1, true), cuSolMat);
+  cuSol.position.set(1.7, 0.725, 0);
   cuSol.receiveShadow = true;
-  scene.add(znSol, cuSol);
+
+  const cuCapMat = createWaterWaveShaderMaterial({
+    mode: 2,
+    deepColor: 0x0369a1,
+    shallowColor: 0x38bdf8,
+    opacity: 0.84,
+  });
+  cuCapMat.uniforms.uAmplitude.value = 0.014;
+  cuCapMat.uniforms.uWavelength.value = 1.0;
+  cuCapMat.uniforms.uFrequency.value = 1.25;
+  const cuCap = new THREE.Mesh(createLiquidCapGeometry(0.832, 32, 6), cuCapMat);
+  cuCap.rotation.x = -Math.PI / 2;
+  cuCap.position.set(1.7, 1.2, 0);
+
+  const cuMeniscusMat = createMeniscusMaterial(0x38bdf8, 0.84);
+  const cuMeniscus = new THREE.Mesh(new THREE.TorusGeometry(0.828, 0.02, 12, 36), cuMeniscusMat);
+  cuMeniscus.rotation.x = Math.PI / 2;
+  cuMeniscus.position.set(1.7, 1.205, 0);
+
+  const cuCausticMat = createCausticFloorShaderMaterial(0x0c3b66);
+  cuCausticMat.uniforms.uIntensity.value = 0.55;
+  const cuCaustic = new THREE.Mesh(new THREE.CircleGeometry(0.8, 32), cuCausticMat);
+  cuCaustic.rotation.x = -Math.PI / 2;
+  cuCaustic.position.set(1.7, 0.252, 0);
+  scene.add(cuSol, cuCap, cuMeniscus, cuCaustic);
 
   const znPlate = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 1.8, 0.55),
-    new THREE.MeshStandardMaterial({ color: 0xb4c0cf, metalness: 0.84, roughness: 0.24 })
+    new THREE.MeshStandardMaterial({ map: brushedTex, color: 0xb4c0cf, metalness: 0.84, roughness: 0.24 })
   );
   znPlate.position.set(-2.05, 1.25, 0);
   znPlate.castShadow = true;
@@ -616,18 +907,32 @@ export function createChemistryScene(labId: string, labMode: LabMode = 'lab') {
     electrons.push(m);
   }
 
+  const cuBaseCol = new THREE.Color(0x0284c7);
+  const cuPaleCol = new THREE.Color(0x7dd3fc);
+  const cuCurCol = new THREE.Color(0x0284c7);
+
   let phase = 0;
   let ionPhase = 0;
   return {
     scene,
     cameraPos: [0, 3.5, 7.8] as [number, number, number],
     targetPos: [0, 1.65, 0] as [number, number, number],
-    update: (dt: number, _e: number, params: Record<string, number>, playing: boolean) => {
+    update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
       const I = Number.isFinite(params.I) ? params.I : 100;
       const minutes = Number.isFinite(params.minutes) ? params.minutes : 10;
       const wear = Math.min(0.45, (I * minutes) / 100000);
       znPlate.scale.x = 1 - wear;
       cuPlate.scale.x = 1 + wear * 1.1;
+
+      // Animate both GLSL shimmering solution surfaces and underwater caustics
+      znCapMat.uniforms.uTime.value = elapsed;
+      cuCapMat.uniforms.uTime.value = elapsed * 1.05 + 1.2;
+      znCausticMat.uniforms.uTime.value = elapsed;
+      cuCausticMat.uniforms.uTime.value = elapsed;
+
+      // CuSO4 solution slightly pales as Cu2+ ions are reduced onto the copper cathode
+      cuCurCol.copy(cuBaseCol).lerp(cuPaleCol, wear * 0.9);
+      syncLiquidPalette(cuSolMat, cuCapMat, cuMeniscusMat, cuCurCol, cuCausticMat);
 
       const glow = Math.min(2.2, (I / 300) * 1.4);
       bulbMat.emissiveIntensity = 0.15 + glow;

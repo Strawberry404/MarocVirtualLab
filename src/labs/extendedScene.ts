@@ -2,18 +2,79 @@ import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import { stepInclinedPlaneRK4, stepKeplerVerlet } from '../physics/mechanics';
 import {
+  createBrushedMetalTexture,
+  createCausticFloorShaderMaterial,
+  createGlowingBeamMaterial,
+  createLabWoodTexture,
+  createRealisticWaterMaterial,
+  createSoftContactShadow,
+  createWaterWaveShaderMaterial,
+} from './realisticShaders';
+import {
   createBaseLabScene,
   createCurrentArrows,
   createDynamicLabel,
   createFlameShaderMaterial,
   createGlassMaterial,
   createLabTable,
-  createLiquidMaterial,
   createRealisticGenerator,
   createTextSprite,
   createWire,
   disposeScene,
 } from './sceneHelpers';
+
+/** Soft circular glow sprite texture so deep-space stars render as crisp luminous points */
+function createStarSpriteTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+  grad.addColorStop(0.28, 'rgba(224, 242, 254, 0.85)');
+  grad.addColorStop(0.65, 'rgba(125, 211, 252, 0.22)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Fresnel atmospheric rim-glow shader for realistic orbital planet limb scattering */
+function createAtmosphereHaloMaterial(colorHex = 0x38bdf8, intensity = 1.15): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uIntensity: { value: intensity },
+    },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.BackSide,
+    vertexShader: /* glsl */ `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      void main() {
+        float rim = pow(clamp(0.72 - dot(normalize(vNormal), normalize(vViewDir)), 0.0, 1.0), 2.6);
+        vec3 col = mix(uColor, vec3(0.82, 0.95, 1.0), rim * 0.45) * uIntensity;
+        gl_FragColor = vec4(col, clamp(rim * 0.95, 0.0, 0.92));
+      }
+    `,
+  });
+}
 
 const UP_VEC = new THREE.Vector3(0, 1, 0);
 
@@ -352,16 +413,45 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     const scene = createBaseLabScene();
     scene.add(createLabTable(9.6, 4.5));
 
+    const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
+    const brushedDarkTex = createBrushedMetalTexture('#475569');
+    const benchWoodTex = createLabWoodTexture('#422c1d', '#2b1b11');
+
+    // Warm wood workbench mat inlay
+    const woodMatPad = new THREE.Mesh(
+      new THREE.BoxGeometry(8.2, 0.02, 2.4),
+      new THREE.MeshStandardMaterial({ map: benchWoodTex, roughness: 0.62, metalness: 0.06 })
+    );
+    woodMatPad.position.set(0, 0.17, 0);
+    woodMatPad.receiveShadow = true;
+    scene.add(woodMatPad);
+
     const pivotY = 1.82;
 
-    // Metallic pedestal base under fulcrum
+    // Metallic pedestal base under fulcrum with brushed steel finish & soft contact shadow
     const basePlate = new THREE.Mesh(
       new THREE.BoxGeometry(1.75, 0.12, 1.35),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 })
+      new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        map: brushedDarkTex,
+        metalness: 0.78,
+        roughness: 0.28,
+      })
     );
     basePlate.position.set(0, 0.22, 0);
+    basePlate.castShadow = true;
     basePlate.receiveShadow = true;
     scene.add(basePlate);
+
+    const baseShadow = createSoftContactShadow(1.25, 0.46);
+    baseShadow.position.set(0, 0.184, 0);
+    scene.add(baseShadow);
+
+    const leftWeightShadow = createSoftContactShadow(0.46, 0.36);
+    leftWeightShadow.position.set(-1.0, 0.184, 0);
+    const rightWeightShadow = createSoftContactShadow(0.46, 0.36);
+    rightWeightShadow.position.set(1.0, 0.184, 0);
+    scene.add(leftWeightShadow, rightWeightShadow);
 
     // Triangular prism Fulcrum
     const fulcrumShape = new THREE.Shape();
@@ -379,11 +469,12 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     fulcrumGeo.translate(0, 0, -0.36);
 
     const fulcrumMat = new THREE.MeshStandardMaterial({
-      color: 0x475569,
+      color: 0x64748b,
+      map: brushedMetalTex,
       emissive: 0x0f172a,
       emissiveIntensity: 0.2,
-      metalness: 0.65,
-      roughness: 0.32,
+      metalness: 0.78,
+      roughness: 0.26,
     });
     const fulcrum = new THREE.Mesh(fulcrumGeo, fulcrumMat);
     fulcrum.position.set(0, 0.28, 0);
@@ -483,14 +574,18 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
       massGroup.position.y = -0.36;
       plumb.add(massGroup);
 
-      const brassMat = new THREE.MeshStandardMaterial({
-        color: 0xd97706,
-        metalness: 0.82,
-        roughness: 0.22,
+      const brassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xeab308,
+        map: brushedMetalTex,
+        metalness: 0.92,
+        roughness: 0.16,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.1,
       });
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.38, 24), brassMat);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.38, 28), brassMat);
       cyl.position.y = -0.19;
       cyl.castShadow = true;
+      cyl.receiveShadow = true;
 
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.065, 0.018, 8, 16),
@@ -612,6 +707,8 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
         const x2 = THREE.MathUtils.clamp(d2m * 1.5, 0.3, 3.0);
         leftHanger.collarGroup.position.x = x1;
         rightHanger.collarGroup.position.x = x2;
+        leftWeightShadow.position.x = x1;
+        rightWeightShadow.position.x = x2;
 
         // Scale brass cylinders / boulder proportionally to F1 and F2 (1..20 N)
         const s1 = THREE.MathUtils.clamp(0.68 + (F1 / 20) * 0.72, 0.68, 1.48);
@@ -701,21 +798,33 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     burnerGroup.position.set(burnerX, 0.21, 0);
     scene.add(burnerGroup);
 
+    const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
+    const brushedDarkTex = createBrushedMetalTexture('#334155');
+
     const castIronMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      metalness: 0.72,
-      roughness: 0.38,
+      color: 0x334155,
+      map: brushedDarkTex,
+      metalness: 0.78,
+      roughness: 0.34,
     });
-    const brassMat = new THREE.MeshStandardMaterial({
+    const brassMat = new THREE.MeshPhysicalMaterial({
       color: 0xd97706,
-      metalness: 0.85,
-      roughness: 0.25,
+      metalness: 0.9,
+      roughness: 0.18,
+      clearcoat: 0.85,
     });
     const steelMat = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      metalness: 0.85,
-      roughness: 0.22,
+      color: 0xcbd5e1,
+      map: brushedMetalTex,
+      metalness: 0.88,
+      roughness: 0.2,
     });
+
+    const burnerShadow = createSoftContactShadow(0.85, 0.45);
+    burnerShadow.position.set(burnerX, 0.214, 0);
+    const bottleShadow = createSoftContactShadow(0.55, 0.42);
+    bottleShadow.position.set(-2.65, 0.165, -0.35);
+    scene.add(burnerShadow, bottleShadow);
 
     // Heavy stepped circular base
     const baseBot = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.14, 28), castIronMat);
@@ -883,17 +992,46 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     );
     scene.add(deliveryTube);
 
-    // Beaker wall & base
-    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.38, 26, 1, true), glassMat);
+    // Beaker wall, base, realistic translucent liquid + shimmering top surface + meniscus
+    const beaker = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.38, 28, 1, true), glassMat);
     beaker.position.set(beakerX, 0.87, 0);
-    const beakerBot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 26), glassMat);
+    beaker.castShadow = true;
+    const beakerBot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 28), glassMat);
     beakerBot.position.set(beakerX, 0.18, 0);
-    scene.add(beaker, beakerBot);
+    const beakerShadow = createSoftContactShadow(0.85, 0.45);
+    beakerShadow.position.set(beakerX, 0.165, 0);
+    scene.add(beaker, beakerBot, beakerShadow);
 
-    const limeMat = createLiquidMaterial(0xdbeafe, 0.42, 0.14);
-    const limeLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.58, 0.82, 24), limeMat);
+    const limeMat = createRealisticWaterMaterial(0xdbeafe, 0.52);
+    const limeLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.58, 0.82, 26), limeMat);
     limeLiquid.position.set(beakerX, 0.61, 0);
     scene.add(limeLiquid);
+
+    const limeSurfaceMat = createWaterWaveShaderMaterial({
+      mode: 2,
+      deepColor: 0xbae6fd,
+      shallowColor: 0xf8fafc,
+      opacity: 0.74,
+    });
+    limeSurfaceMat.uniforms.uAmplitude.value = 0.018;
+    const limeSurface = new THREE.Mesh(new THREE.CircleGeometry(0.605, 28), limeSurfaceMat);
+    limeSurface.rotation.x = -Math.PI / 2;
+    limeSurface.position.set(beakerX, 1.022, 0);
+    scene.add(limeSurface);
+
+    const limeMeniscus = new THREE.Mesh(
+      new THREE.TorusGeometry(0.595, 0.016, 10, 32),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.65,
+        roughness: 0.06,
+        clearcoat: 1.0,
+      })
+    );
+    limeMeniscus.rotation.x = Math.PI / 2;
+    limeMeniscus.position.set(beakerX, 1.032, 0);
+    scene.add(limeMeniscus);
 
     // Gas bubbles inside limewater beaker
     const bubbleGeo = new THREE.SphereGeometry(0.034, 10, 10);
@@ -1068,13 +1206,15 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
           p.mesh.rotation.y = elapsed * 2 + idx;
         });
 
-        // Limewater progressive CaCO3 white turbidity + rising CO2 bubbles
+        // Limewater progressive CaCO3 white turbidity + shimmering liquid surface + rising CO2 bubbles
+        limeSurfaceMat.uniforms.uTime.value = elapsed;
+        limeSurfaceMat.uniforms.uAmplitude.value = fuel > 0.05 ? 0.022 : 0.008;
         if (playing && fuel > 0.05) {
           turbidity = Math.min(1, turbidity + dt * 0.14 * Math.min(fuel, 3));
         }
         limeMat.color.copy(colClearLime).lerp(colMilkyLime, turbidity);
-        limeMat.opacity = 0.42 + turbidity * 0.5;
-        limeMat.roughness = 0.12 + turbidity * 0.32;
+        limeMat.opacity = 0.48 + turbidity * 0.46;
+        limeMat.roughness = 0.05 + turbidity * 0.36;
         limeLabel.setText(
           turbidity > 0.55 ? 'Trouble : CaCO₃' : 'Eau de chaux',
           turbidity > 0.55 ? '#f8fafc' : '#bae6fd'
@@ -1123,15 +1263,33 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     const scene = createBaseLabScene();
     scene.add(createLabTable(10.2, 4.6));
 
+    const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
+    const brushedDarkTex = createBrushedMetalTexture('#475569');
+
     const pivotB = new THREE.Vector3(0.45, 0.24, 0);
 
-    // Hinge bracket at bottom B
+    // Hinge bracket at bottom B with brushed metallic finish & contact shadow
     const hingeBlock = new THREE.Mesh(
       new THREE.BoxGeometry(0.42, 0.22, 1.3),
-      new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.3 })
+      new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        map: brushedDarkTex,
+        metalness: 0.82,
+        roughness: 0.26,
+      })
     );
     hingeBlock.position.set(pivotB.x, 0.22, 0);
+    hingeBlock.castShadow = true;
+    hingeBlock.receiveShadow = true;
     scene.add(hingeBlock);
+
+    const hingeShadow = createSoftContactShadow(0.78, 0.44);
+    hingeShadow.position.set(pivotB.x, 0.165, 0);
+    const strutShadow = createSoftContactShadow(0.72, 0.42);
+    strutShadow.position.set(-2.5, 0.165, 0);
+    const energyShadow = createSoftContactShadow(1.45, 0.44);
+    energyShadow.position.set(2.95, 0.165, 0);
+    scene.add(hingeShadow, strutShadow, energyShadow);
 
     // Rotating inclined plane group hinged at B (extends toward -X so rotation.z = -alpha lifts A up-left)
     const inclineGroup = new THREE.Group();
@@ -1139,9 +1297,10 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(inclineGroup);
 
     const trackMat = new THREE.MeshStandardMaterial({
-      color: isReal ? 0x334155 : 0x26344b,
-      roughness: 0.55,
-      metalness: isReal ? 0.1 : 0.45,
+      color: isReal ? 0x334155 : 0x334155,
+      map: isReal ? undefined : brushedDarkTex,
+      roughness: 0.52,
+      metalness: isReal ? 0.12 : 0.62,
     });
     const trackMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.12, 1.18), trackMat);
     trackMesh.castShadow = true;
@@ -1150,12 +1309,15 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
 
     // Side rails / guardrails along track
     const railMat = new THREE.MeshStandardMaterial({
-      color: isReal ? 0xe2e8f0 : 0x64748b,
-      metalness: 0.75,
-      roughness: 0.3,
+      color: isReal ? 0xe2e8f0 : 0x94a3b8,
+      map: brushedMetalTex,
+      metalness: 0.86,
+      roughness: 0.22,
     });
     const frontRail = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.06), railMat);
     frontRail.position.set(0, 0.08, 0.56);
+    frontRail.castShadow = true;
+    frontRail.receiveShadow = true;
     const backRail = frontRail.clone();
     backRail.position.z = -0.56;
     inclineGroup.add(frontRail, backRail);
@@ -1173,13 +1335,27 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     }
 
     // Telescopic vertical support strut holding up top point A
-    const strutMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 });
-    const strutMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1, 14), strutMat);
+    const strutMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      map: brushedMetalTex,
+      metalness: 0.88,
+      roughness: 0.2,
+    });
+    const strutMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1, 16), strutMat);
+    strutMesh.castShadow = true;
+    strutMesh.receiveShadow = true;
     scene.add(strutMesh);
     const strutFoot = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 0.08, 1.1),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6 })
+      new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        map: brushedDarkTex,
+        metalness: 0.78,
+        roughness: 0.28,
+      })
     );
+    strutFoot.castShadow = true;
+    strutFoot.receiveShadow = true;
     scene.add(strutFoot);
 
     // Angle indicator arc at B
@@ -1254,9 +1430,18 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
 
       const massTop = new THREE.Mesh(
         new THREE.BoxGeometry(0.48, 0.16, 0.42),
-        new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.25 })
+        new THREE.MeshPhysicalMaterial({
+          color: 0xeab308,
+          map: brushedMetalTex,
+          metalness: 0.92,
+          roughness: 0.16,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.1,
+        })
       );
       massTop.position.y = 0.42;
+      massTop.castShadow = true;
+      massTop.receiveShadow = true;
       sliderGroup.add(cartBody, massTop);
 
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
@@ -1412,6 +1597,7 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
         strutMesh.scale.set(1, strutH, 1);
         strutMesh.position.set(ax + 0.14, 0.2 + strutH / 2, 0);
         strutFoot.position.set(ax + 0.14, 0.2, 0);
+        strutShadow.position.x = ax + 0.14;
         ptALabel.position.set(ax, ay + 0.52, 0.62);
 
         // Update angle arc when angle changes
@@ -1529,21 +1715,38 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     const scene = createBaseLabScene();
     scene.add(createLabTable(9.8, 4.8));
 
-    // DC Power supply at exact coordinates requested
+    const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
+    const brushedDarkTex = createBrushedMetalTexture('#475569');
+
+    // DC Power supply at exact coordinates requested + soft contact shadow
     const gen = createRealisticGenerator([-3.1, 0.16, 0]);
     scene.add(gen.group);
+
+    const genShadow = createSoftContactShadow(1.15, 0.45);
+    genShadow.position.set(-3.1, 0.165, 0);
+    scene.add(genShadow);
 
     const solCenterX = 1.05;
     const solY = 1.05;
 
-    // Insulated acrylic base with fixed binding posts + sliding solenoid mount
+    // Insulated acrylic/brushed-metal base with fixed binding posts + sliding solenoid mount
     const solBase = new THREE.Mesh(
       new THREE.BoxGeometry(4.2, 0.12, 1.3),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.25 })
+      new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        map: brushedDarkTex,
+        roughness: 0.42,
+        metalness: 0.55,
+      })
     );
     solBase.position.set(solCenterX, 0.22, 0);
+    solBase.castShadow = true;
     solBase.receiveShadow = true;
     scene.add(solBase);
+
+    const solShadow = createSoftContactShadow(2.25, 0.45);
+    solShadow.position.set(solCenterX, 0.165, 0);
+    scene.add(solShadow);
 
     // Fixed front binding posts connected to generator cables
     const leftPostPos: [number, number, number] = [solCenterX - 1.9, 0.42, 0.46];
@@ -1602,9 +1805,16 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
       solenoidGroup.add(ironCore);
     }
 
-    const flangeMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+    const flangeMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      map: brushedDarkTex,
+      metalness: 0.72,
+      roughness: 0.28,
+    });
     const leftFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.08, 28), flangeMat);
     leftFlange.rotation.z = Math.PI / 2;
+    leftFlange.castShadow = true;
+    leftFlange.receiveShadow = true;
     const rightFlange = leftFlange.clone();
     solenoidGroup.add(leftFlange, rightFlange);
 
@@ -1672,18 +1882,37 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
       const group = new THREE.Group();
       group.position.set(solCenterX + dx, 0.2, dz);
 
-      // Pedestal + brass housing + dark dial
+      // Pedestal + brass housing + dark dial + soft contact shadow
       const stand = new THREE.Mesh(
         new THREE.CylinderGeometry(0.18, 0.22, 0.14, 18),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+        new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          map: brushedDarkTex,
+          metalness: 0.65,
+          roughness: 0.35,
+        })
       );
       stand.position.y = 0.07;
+      stand.castShadow = true;
+      stand.receiveShadow = true;
 
       const housing = new THREE.Mesh(
         new THREE.CylinderGeometry(0.3, 0.31, 0.1, 24),
-        new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.78, roughness: 0.26 })
+        new THREE.MeshPhysicalMaterial({
+          color: 0xeab308,
+          map: brushedMetalTex,
+          metalness: 0.9,
+          roughness: 0.18,
+          clearcoat: 0.85,
+        })
       );
       housing.position.y = 0.18;
+      housing.castShadow = true;
+      housing.receiveShadow = true;
+
+      const compShadow = createSoftContactShadow(0.38, 0.38);
+      compShadow.position.y = -0.032;
+      group.add(compShadow);
 
       const dial = new THREE.Mesh(
         new THREE.CylinderGeometry(0.265, 0.265, 0.11, 24),
@@ -1918,54 +2147,70 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     const fillLight = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.72);
     scene.add(fillLight);
 
-    // Discreet deep-space starfield (Points)
-    const starCount = 950;
-    const starPositions = new Float32Array(starCount * 3);
-    const starColors = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      // Deterministic pseudo-random spherical shell r in [26, 56]
-      const u = ((i * 2654435761) % 10000) / 10000;
-      const v = ((i * 1597334677) % 10000) / 10000;
-      const w = ((i * 3812015801) % 10000) / 10000;
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const r = 26 + w * 30;
-      starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = r * Math.cos(phi);
-      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    // Multi-star deep-space starfield (2 layered glowing circular sprite fields)
+    const starTex = createStarSpriteTexture();
+    const buildStarLayer = (count: number, minR: number, maxR: number, size: number, opacity: number, seedOffset: number) => {
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const idx = i + seedOffset;
+        const u = ((idx * 2654435761) % 10000) / 10000;
+        const v = ((idx * 1597334677) % 10000) / 10000;
+        const w = ((idx * 3812015801) % 10000) / 10000;
+        const theta = u * Math.PI * 2;
+        const phi = Math.acos(2 * v - 1);
+        const r = minR + w * (maxR - minR);
+        positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = r * Math.cos(phi);
+        positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
-      const tint = i % 5 === 0 ? [0.75, 0.88, 1.0] : i % 7 === 0 ? [1.0, 0.94, 0.8] : [0.95, 0.97, 1.0];
-      starColors[i * 3] = tint[0];
-      starColors[i * 3 + 1] = tint[1];
-      starColors[i * 3 + 2] = tint[2];
-    }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
-    const stars = new THREE.Points(
-      starGeo,
-      new THREE.PointsMaterial({
-        size: 0.14,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.85,
-        sizeAttenuation: true,
-      })
-    );
-    scene.add(stars);
+        const tint =
+          i % 6 === 0
+            ? [0.68, 0.86, 1.0]
+            : i % 9 === 0
+              ? [1.0, 0.88, 0.68]
+              : i % 13 === 0
+                ? [0.85, 0.78, 1.0]
+                : [0.96, 0.98, 1.0];
+        colors[i * 3] = tint[0];
+        colors[i * 3 + 1] = tint[1];
+        colors[i * 3 + 2] = tint[2];
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      return new THREE.Points(
+        geo,
+        new THREE.PointsMaterial({
+          size,
+          map: starTex,
+          vertexColors: true,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          sizeAttenuation: true,
+        })
+      );
+    };
+    const deepStars = buildStarLayer(1100, 28, 62, 0.24, 0.82, 1);
+    const brightStars = buildStarLayer(180, 22, 42, 0.52, 0.95, 4201);
+    scene.add(deepStars, brightStars);
 
-    // Procedurally textured 3D Earth Globe
+    // Procedurally textured 3D Earth Globe with specular ocean sheen + Fresnel atmospheric halo
     const earthR = 1.65;
     const earthTex = createEarthTexture();
     const earthGroup = new THREE.Group();
     scene.add(earthGroup);
 
     const earthMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(earthR, 48, 36),
-      new THREE.MeshStandardMaterial({
+      new THREE.SphereGeometry(earthR, 56, 40),
+      new THREE.MeshPhysicalMaterial({
         map: earthTex,
-        roughness: 0.65,
+        roughness: 0.52,
         metalness: 0.08,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.35,
       })
     );
     earthGroup.add(earthMesh);
@@ -1978,35 +2223,21 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
     groundBeacon.position.set(earthR + 0.02, 0, 0);
     earthGroup.add(groundBeacon);
 
-    // Translucent blue atmospheric halo (inner + soft outer glow)
+    // Realistic Fresnel atmospheric glow halo (inner Rayleigh sky rim + soft outer corona)
     const atmoInner = new THREE.Mesh(
-      new THREE.SphereGeometry(earthR * 1.065, 40, 32),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.18,
-        side: THREE.BackSide,
-      })
+      new THREE.SphereGeometry(earthR * 1.075, 48, 36),
+      createAtmosphereHaloMaterial(0x38bdf8, 1.35)
     );
     const atmoOuter = new THREE.Mesh(
-      new THREE.SphereGeometry(earthR * 1.13, 36, 28),
-      new THREE.MeshBasicMaterial({
-        color: 0x0ea5e9,
-        transparent: true,
-        opacity: 0.08,
-        side: THREE.BackSide,
-      })
+      new THREE.SphereGeometry(earthR * 1.18, 40, 32),
+      createAtmosphereHaloMaterial(0x0ea5e9, 0.55)
     );
     scene.add(atmoInner, atmoOuter);
 
-    // Dynamic Circular Orbit Ring (unit radius scaled to orbitR)
-    const unitCirclePts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 128; i++) {
-      const a = (i / 128) * Math.PI * 2;
-      unitCirclePts.push(new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)));
-    }
-    const orbitRingMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.8 });
-    const orbitRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(unitCirclePts), orbitRingMat);
+    // Glowing volumetric orbital ellipse/ring (Torus + additive beam shader)
+    const orbitGlowMat = createGlowingBeamMaterial(0x38bdf8, 0.78);
+    const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.018, 12, 128), orbitGlowMat);
+    orbitRing.rotation.x = Math.PI / 2;
     scene.add(orbitRing);
 
     // Real mode: Geostationary reference ring (glows emerald when T in [23.5, 24.5] h!)
@@ -2150,8 +2381,11 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
 
         // Smooth visual orbital radius mapping LEO -> GEO
         const orbitR = earthR + 0.35 + Math.pow(h / 35786, 0.45) * 3.65;
-        orbitRing.scale.set(orbitR, 1, orbitR);
-        orbitRingMat.color.setHex(isGeo ? 0x22c55e : 0x38bdf8);
+        orbitRing.scale.set(orbitR, orbitR, 1);
+        orbitGlowMat.uniforms.uTime.value = elapsed;
+        (orbitGlowMat.uniforms.uColor.value as THREE.Color).setHex(isGeo ? 0x22c55e : 0x38bdf8);
+        deepStars.rotation.y = elapsed * 0.004;
+        brightStars.rotation.y = elapsed * 0.007;
 
         // Effective visual GM matching Kepler's 3rd law (at GEO T ≈ 23.934 h, satOmega === earthOmega)
         const satOmega = Math.min(2.35, earthOmega * (23.934 / Math.max(T_hours, 0.4)));
@@ -2250,22 +2484,39 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
   const scene = createBaseLabScene();
   scene.add(createLabTable(9.4, 4.5));
 
-  // DC Power Supply at exact coordinates requested
+  const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
+  const brushedDarkTex = createBrushedMetalTexture('#475569');
+
+  // DC Power Supply at exact coordinates requested + soft contact shadow
   const gen = createRealisticGenerator([-2.8, 0.16, 0]);
   scene.add(gen.group);
+
+  const genShadow = createSoftContactShadow(1.15, 0.45);
+  genShadow.position.set(-2.8, 0.165, 0);
+  scene.add(genShadow);
 
   const tankX = 1.25;
   const anodeX = tankX - 0.72;
   const cathodeX = tankX + 0.72;
 
-  // Insulated pedestal under electrolytic tank
+  // Insulated brushed-metal pedestal under electrolytic tank + soft contact shadow
   const tankPad = new THREE.Mesh(
     new THREE.BoxGeometry(3.05, 0.1, 1.75),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.35 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: brushedDarkTex,
+      roughness: 0.4,
+      metalness: 0.55,
+    })
   );
   tankPad.position.set(tankX, 0.21, 0);
+  tankPad.castShadow = true;
   tankPad.receiveShadow = true;
   scene.add(tankPad);
+
+  const tankShadow = createSoftContactShadow(1.95, 0.46);
+  tankShadow.position.set(tankX, 0.165, 0);
+  scene.add(tankShadow);
 
   // Transparent borosilicate glass electrolysis tank
   const tankGlassMat = createGlassMaterial(1.52, 0xeef8ff, 0.24);
@@ -2273,23 +2524,46 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
   tankWalls.position.set(tankX, 1.14, 0);
   scene.add(tankWalls);
 
-  // Blue CuSO4 aqueous electrolyte liquid (PBR liquid material)
-  const electrolyteMat = createLiquidMaterial(0x0284c7, 0.58, 0.1);
-  electrolyteMat.emissive.setHex(0x0369a1);
-  electrolyteMat.emissiveIntensity = 0.22;
+  // Realistic translucent CuSO4 aqueous electrolyte liquid + animated caustic floor + shimmering top surface
+  const electrolyteMat = createRealisticWaterMaterial(0x0284c7, 0.6);
   const electrolyte = new THREE.Mesh(
-    new THREE.BoxGeometry(2.74, 1.28, 1.42),
+    new THREE.BoxGeometry(2.74, 1.26, 1.42),
     electrolyteMat
   );
-  electrolyte.position.set(tankX, 0.92, 0);
+  electrolyte.position.set(tankX, 0.91, 0);
   scene.add(electrolyte);
+
+  const causticFloorMat = createCausticFloorShaderMaterial(0x072c47);
+  const causticFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.72, 1.4), causticFloorMat);
+  causticFloor.rotation.x = -Math.PI / 2;
+  causticFloor.position.set(tankX, 0.285, 0);
+  scene.add(causticFloor);
+
+  const electrolyteSurfaceMat = createWaterWaveShaderMaterial({
+    mode: 2,
+    deepColor: 0x0369a1,
+    shallowColor: 0x38bdf8,
+    opacity: 0.78,
+  });
+  electrolyteSurfaceMat.uniforms.uAmplitude.value = 0.022;
+  const electrolyteSurface = new THREE.Mesh(new THREE.PlaneGeometry(2.74, 1.42, 24, 14), electrolyteSurfaceMat);
+  electrolyteSurface.rotation.x = -Math.PI / 2;
+  electrolyteSurface.position.set(tankX, 1.545, 0);
+  scene.add(electrolyteSurface);
 
   // Support stand behind tank holding the 2 inverted graduated tubes & electrode bridge
   const bridge = new THREE.Mesh(
     new THREE.BoxGeometry(3.0, 0.1, 0.26),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.35 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: brushedMetalTex,
+      roughness: 0.35,
+      metalness: 0.72,
+    })
   );
   bridge.position.set(tankX, 2.08, 0);
+  bridge.castShadow = true;
+  bridge.receiveShadow = true;
   scene.add(bridge);
 
   // Anode (+) on left, Cathode (-) on right
@@ -2500,6 +2774,11 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
       const gasFrac = THREE.MathUtils.clamp(Q / 12000, 0.03, 1.0);
       anodeGasPocket.scale.set(1, 0.06 + gasFrac * 0.58, 1);
       cathodeGasPocket.scale.set(1, 0.06 + gasFrac * 0.92, 1);
+
+      // Animate shimmering electrolyte liquid surface & underwater caustics
+      electrolyteSurfaceMat.uniforms.uTime.value = elapsed;
+      electrolyteSurfaceMat.uniforms.uAmplitude.value = I > 0.05 ? 0.026 : 0.01;
+      causticFloorMat.uniforms.uTime.value = elapsed;
 
       // Animate conventional current arrows (+ -> Anode, Cathode -> -)
       const flowing = I > 0.05;

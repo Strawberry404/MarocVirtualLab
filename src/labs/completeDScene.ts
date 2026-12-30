@@ -6,6 +6,12 @@ import {
   createLabTable,
   disposeScene,
 } from './sceneHelpers';
+import {
+  createBrushedMetalTexture,
+  createGlowingBeamMaterial,
+  createLabWoodTexture,
+  createSoftContactShadow,
+} from './realisticShaders';
 
 const UP_VEC = new THREE.Vector3(0, 1, 0);
 const G_ACCEL = 9.81;
@@ -73,25 +79,29 @@ function setCylinderBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3
 }
 
 /** Procedural grooved brass/steel pulley wheel with visible spokes */
-function createPulleyWheel(radius = 0.28): THREE.Group {
+function createPulleyWheel(radius = 0.28, brushedMetalTex?: THREE.CanvasTexture): THREE.Group {
   const wheel = new THREE.Group();
   const rimMat = new THREE.MeshStandardMaterial({
     color: 0xd97706,
-    metalness: 0.78,
-    roughness: 0.28,
+    map: brushedMetalTex,
+    metalness: 0.82,
+    roughness: 0.24,
   });
   const hubMat = new THREE.MeshStandardMaterial({
     color: 0x94a3b8,
-    metalness: 0.85,
-    roughness: 0.22,
+    map: brushedMetalTex,
+    metalness: 0.88,
+    roughness: 0.2,
   });
 
   const flangeGeo = new THREE.CylinderGeometry(radius, radius, 0.03, 28);
   flangeGeo.rotateX(Math.PI / 2);
   const f1 = new THREE.Mesh(flangeGeo, rimMat);
   f1.position.z = 0.045;
+  f1.castShadow = true;
   const f2 = new THREE.Mesh(flangeGeo, rimMat);
   f2.position.z = -0.045;
+  f2.castShadow = true;
 
   const grooveGeo = new THREE.CylinderGeometry(radius * 0.84, radius * 0.84, 0.08, 24);
   grooveGeo.rotateX(Math.PI / 2);
@@ -197,20 +207,36 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   // 1. FORCES-MACHINES — Potence + Poulies rotatives + Caisse de chantier
   // ==========================================================================
   if (labId === 'forces-machines') {
+    const disposableTextures: THREE.Texture[] = [];
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    const crateWoodTex = createLabWoodTexture('#8a5a2b', '#5c3a1a');
+    disposableTextures.push(metalTex, crateWoodTex);
+
     if (!isReal) {
       scene.add(createLabTable(8.4, 4.4));
+      const benchWoodTex = createLabWoodTexture('#443020', '#2b1c12');
+      disposableTextures.push(benchWoodTex);
+      const woodTop = new THREE.Mesh(
+        new THREE.BoxGeometry(8.16, 0.015, 4.16),
+        new THREE.MeshStandardMaterial({ map: benchWoodTex, roughness: 0.56, metalness: 0.06 })
+      );
+      woodTop.position.set(0, 0.164, 0);
+      woodTop.receiveShadow = true;
+      scene.add(woodTop);
     }
     const baseY = isReal ? 0.0 : 0.16;
 
     const steelMat = new THREE.MeshStandardMaterial({
-      color: isReal ? 0xd97706 : 0x475569,
-      metalness: 0.65,
-      roughness: 0.35,
+      color: isReal ? 0xd97706 : 0x64748b,
+      map: metalTex,
+      metalness: 0.72,
+      roughness: 0.3,
     });
     const darkSteelMat = new THREE.MeshStandardMaterial({
-      color: 0x1e293b,
-      metalness: 0.72,
-      roughness: 0.32,
+      color: 0x334155,
+      map: metalTex,
+      metalness: 0.76,
+      roughness: 0.28,
     });
     const ropeMat = new THREE.MeshStandardMaterial({
       color: 0xfde68a,
@@ -218,21 +244,29 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       metalness: 0.05,
     });
 
-    // Gantry / Potence
+    // Gantry / Potence + soft contact shadow
+    const gantryShadow = createSoftContactShadow(2.4, 0.42);
+    gantryShadow.position.set(0, baseY + 0.014, 0);
+    scene.add(gantryShadow);
+
     const gantry = new THREE.Group();
     gantry.position.y = baseY;
     const foot = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.8), darkSteelMat);
     foot.position.set(0, 0.08, 0);
+    foot.castShadow = true;
     foot.receiveShadow = true;
     const mast = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.2, 0.24), steelMat);
     mast.position.set(-1.75, 2.18, 0);
     mast.castShadow = true;
+    mast.receiveShadow = true;
     const jib = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.22, 0.24), steelMat);
     jib.position.set(0.0, 4.18, 0);
     jib.castShadow = true;
+    jib.receiveShadow = true;
     const brace = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.16), steelMat);
     brace.position.set(-1.25, 3.65, 0);
     brace.rotation.z = Math.PI / 4;
+    brace.castShadow = true;
     gantry.add(foot, mast, jib, brace);
     scene.add(gantry);
 
@@ -241,11 +275,11 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     const loadX = -0.25;
     const pullX = 1.45;
 
-    const topWheel1 = createPulleyWheel(0.28);
+    const topWheel1 = createPulleyWheel(0.28, metalTex);
     topWheel1.position.set(loadX, topY, 0.06);
-    const topWheel2 = createPulleyWheel(0.28);
+    const topWheel2 = createPulleyWheel(0.28, metalTex);
     topWheel2.position.set(loadX, topY, -0.14);
-    const guideWheel = createPulleyWheel(0.24);
+    const guideWheel = createPulleyWheel(0.24, metalTex);
     guideWheel.position.set(pullX, topY, 0.06);
 
     const topClevis = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.38), darkSteelMat);
@@ -254,17 +288,24 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     guideClevis.position.set(pullX, topY + 0.16, 0.06);
     scene.add(topWheel1, topWheel2, guideWheel, topClevis, guideClevis);
 
+    // Dynamic soft shadow under suspended crate
+    const crateShadow = createSoftContactShadow(0.75, 0.44);
+    crateShadow.position.set(loadX, baseY + 0.168, 0);
+    scene.add(crateShadow);
+
     // Mobile lower block + Wooden/Brass Crate
     const crateGroup = new THREE.Group();
     const crateBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xa16207,
-      roughness: 0.72,
-      metalness: 0.08,
+      color: 0xd99b52,
+      map: crateWoodTex,
+      roughness: 0.68,
+      metalness: 0.06,
     });
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
-      metalness: 0.82,
-      roughness: 0.25,
+      map: metalTex,
+      metalness: 0.85,
+      roughness: 0.22,
     });
     const crateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.85), crateBodyMat);
     crateMesh.castShadow = true;
@@ -281,9 +322,9 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     crateGroup.add(strapH, strapB, hookRing);
 
     // Mobile pulley wheels attached above crate (shown for palan 2 or 4)
-    const botWheel1 = createPulleyWheel(0.25);
+    const botWheel1 = createPulleyWheel(0.25, metalTex);
     botWheel1.position.set(0, 0.86, 0.06);
-    const botWheel2 = createPulleyWheel(0.25);
+    const botWheel2 = createPulleyWheel(0.25, metalTex);
     botWheel2.position.set(0, 0.86, -0.14);
     const botClevis = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.34), darkSteelMat);
     botClevis.position.set(0, 0.72, -0.04);
@@ -343,12 +384,14 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         if (playing) {
           liftPhase += dt * 0.9;
         }
-        // Crate vertical oscillation
+        // Crate vertical oscillation + soft contact shadow scaling with lift height
         const liftOffset = 0.55 * (1 - Math.cos(liftPhase)); // 0 .. 1.1
         const crateY = baseY + 0.78 + liftOffset;
         const crateScale = 0.82 + (m / 20) * 0.36;
         crateMesh.scale.set(crateScale, crateScale, crateScale);
         crateGroup.position.set(loadX, crateY, 0);
+        const shadowShrink = Math.max(0.55, 1.0 - liftOffset * 0.28) * crateScale;
+        crateShadow.scale.set(shadowShrink, shadowShrink, 1);
 
         // Toggle visible wheels for 1 / 2 / 4 brins
         topWheel2.visible = pulleyType === 4;
@@ -434,7 +477,10 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
               : 'Palan 4 brins · A_m = ×4';
         titleLbl.setText(modeName, pulleyType === 4 ? '#34d399' : '#38bdf8');
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -442,10 +488,16 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   // 2. AVERAGE-SPEED — Voiture 3D sur route graduée + Freinage + Panneau STOP
   // ==========================================================================
   if (labId === 'average-speed') {
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
+
     const roadLen = 12.0; // represents 60 m -> 0.20 units per meter
     const metersToX = (meters: number) => -5.5 + (meters / 60) * roadLen;
     const obstacleM = 50;
     const obstacleX = metersToX(obstacleM);
+
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(metalTex);
 
     // Procedural graduated asphalt texture
     const roadCanvas = document.createElement('canvas');
@@ -477,6 +529,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     }
     const roadTex = new THREE.CanvasTexture(roadCanvas);
     roadTex.anisotropy = 4;
+    disposableTextures.push(roadTex);
 
     const roadMat = new THREE.MeshStandardMaterial({
       map: roadTex,
@@ -511,12 +564,19 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     const obsGroup = new THREE.Group();
     obsGroup.position.set(obstacleX, 0.14, 0);
     const barrierMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 });
+    const postMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      map: metalTex,
+      metalness: 0.78,
+      roughness: 0.24,
+    });
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 2.2), barrierMat);
     bar.position.y = 0.45;
     bar.castShadow = true;
+    bar.receiveShadow = true;
     const stopPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.1, 12), postMat);
     stopPost.position.set(0.25, 1.05, -1.15);
+    stopPost.castShadow = true;
     const stopSign = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.42, 0.06, 8),
       new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 })
@@ -524,6 +584,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     stopSign.rotation.z = Math.PI / 2;
     stopSign.rotation.y = Math.PI / 8;
     stopSign.position.set(0.22, 1.95, -1.15);
+    stopSign.castShadow = true;
 
     const beaconMat = new THREE.MeshStandardMaterial({
       color: 0x22c55e,
@@ -532,11 +593,27 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     });
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), beaconMat);
     beacon.position.set(0.25, 2.55, -1.15);
-    obsGroup.add(bar, stopPost, stopSign, beacon);
+    const obsShadow = createSoftContactShadow(1.15, 0.36);
+    obsShadow.position.set(0, 0.012, 0);
+    obsGroup.add(bar, stopPost, stopSign, beacon, obsShadow);
     scene.add(obsGroup);
 
-    // 3D Car
+    // Volumetric glowing radar/headlight beam projecting ahead of car
+    const headBeamMat = createGlowingBeamMaterial(0xfef08a, 0.48);
+    disposableShaders.push(headBeamMat);
+    const headBeamGeo = new THREE.CylinderGeometry(0.06, 0.32, 1.85, 14, 1, true);
+    headBeamGeo.rotateZ(-Math.PI / 2);
+    headBeamGeo.translate(0.92, 0, 0);
+
+    // 3D Car + soft moving contact shadow
+    const carShadow = createSoftContactShadow(1.05, 0.46);
+    carShadow.position.set(0, 0.156, 0);
+    scene.add(carShadow);
+
     const car = new THREE.Group();
+    const headBeam = new THREE.Mesh(headBeamGeo, headBeamMat);
+    headBeam.position.set(0.72, 0.34, 0);
+    car.add(headBeam);
     const bodyMat = new THREE.MeshStandardMaterial({
       color: 0x0ea5e9,
       metalness: 0.55,
@@ -648,6 +725,9 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         const displayDist = Math.min(distM, safe ? dA : obstacleM - 1.2);
         const carX = metersToX(displayDist) - 0.7; // front bumper aligns with distance
         car.position.set(carX, 0.14, 0);
+        carShadow.position.x = carX;
+        headBeamMat.uniforms.uTime.value = elapsed;
+        headBeamMat.uniforms.uColor.value.setHex(isBraking && !safe ? 0xf43f5e : 0xfef08a);
 
         // Spin wheels while moving
         if (playing && vNow > 0.1 && displayDist < obstacleM - 1.25) {
@@ -693,7 +773,11 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
           safe ? '#34d399' : '#fb7185'
         );
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -701,7 +785,21 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   // 3. INERTIA-PRINCIPLE — Table à coussin d'air + Palet + Chronophotographie
   // ==========================================================================
   if (labId === 'inertia-principle') {
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
+
     scene.add(createLabTable(9.2, 4.4));
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(8.96, 0.015, 4.16),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, 0.164, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
 
     // Air-cushion perforated deck
     const deckCanvas = document.createElement('canvas');
@@ -719,28 +817,48 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       }
     }
     const deckTex = new THREE.CanvasTexture(deckCanvas);
+    disposableTextures.push(deckTex);
     const deck = new THREE.Mesh(
       new THREE.BoxGeometry(8.2, 0.14, 2.8),
       new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.32, metalness: 0.55 })
     );
     deck.position.set(0, 0.23, 0);
+    deck.castShadow = true;
     deck.receiveShadow = true;
     scene.add(deck);
 
-    // Side aluminum rails
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.78, roughness: 0.28 });
+    // Side brushed aluminum rails
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      map: metalTex,
+      metalness: 0.84,
+      roughness: 0.22,
+    });
     [-1.44, 1.44].forEach((rz) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(8.3, 0.24, 0.1), railMat);
       rail.position.set(0, 0.3, rz);
+      rail.castShadow = true;
+      rail.receiveShadow = true;
       scene.add(rail);
     });
 
-    // Blower / Air compressor unit on left
+    // Blower / Air compressor unit on left + soft contact shadow
+    const blowerShadow = createSoftContactShadow(0.65, 0.4);
+    blowerShadow.position.set(-4.35, 0.174, -0.9);
+    scene.add(blowerShadow);
+
     const blower = new THREE.Mesh(
       new THREE.BoxGeometry(0.75, 0.65, 0.9),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 })
+      new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        map: metalTex,
+        metalness: 0.6,
+        roughness: 0.34,
+      })
     );
     blower.position.set(-4.35, 0.48, -0.9);
+    blower.castShadow = true;
+    blower.receiveShadow = true;
     const blowerLedMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x38bdf8,
@@ -750,19 +868,35 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     blowerLed.position.set(-4.35, 0.83, -0.9);
     scene.add(blower, blowerLed);
 
-    // Self-propelled puck (Palet autoporteur)
+    // Self-propelled puck (Palet autoporteur) + moving soft contact shadow & glowing air-cushion halo
+    const puckShadow = createSoftContactShadow(0.46, 0.42);
+    puckShadow.position.set(0, 0.305, 0);
+    scene.add(puckShadow);
+
+    const airHaloMat = createGlowingBeamMaterial(0x38bdf8, 0.72);
+    disposableShaders.push(airHaloMat);
+    const airHalo = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.44, 0.09, 28, 1, true), airHaloMat);
+    airHalo.position.y = 0.01;
+
     const puck = new THREE.Group();
     const puckBase = new THREE.Mesh(
       new THREE.CylinderGeometry(0.36, 0.38, 0.16, 28),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 })
+      new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        map: metalTex,
+        metalness: 0.88,
+        roughness: 0.18,
+      })
     );
     puckBase.position.y = 0.08;
     puckBase.castShadow = true;
+    puckBase.receiveShadow = true;
     const puckCap = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.24, 0.18, 20),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.35 })
     );
     puckCap.position.y = 0.24;
+    puckCap.castShadow = true;
     const puckLedMat = new THREE.MeshStandardMaterial({
       color: 0x10b981,
       emissive: 0x10b981,
@@ -770,7 +904,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     });
     const puckLed = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), puckLedMat);
     puckLed.position.y = 0.38;
-    puck.add(puckBase, puckCap, puckLed);
+    puck.add(airHalo, puckBase, puckCap, puckLed);
     scene.add(puck);
 
     // Chronophotography luminous dots (18 dots)
@@ -804,7 +938,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       scene,
       cameraPos: [0.0, 3.8, 7.6] as [number, number, number],
       targetPos: [0.0, 0.6, 0.0] as [number, number, number],
-      update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
+      update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const v0 = Math.max(1, params.v0 ?? 3);
         const airCushion = params.airCushion === 0 ? 0 : 1;
         const a = airCushion === 1 ? 0 : -1.5;
@@ -825,6 +959,9 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         const puckX = mToX(xMeters);
         const hoverY = airCushion === 1 ? 0.35 : 0.31;
         puck.position.set(puckX, hoverY, 0);
+        puckShadow.position.x = puckX;
+        airHalo.visible = airCushion === 1;
+        airHaloMat.uniforms.uTime.value = elapsed;
 
         // Colors & LEDs
         const colorHex = airCushion === 1 ? 0x10b981 : 0xf43f5e;
@@ -866,7 +1003,11 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         speedLbl.setText(`v(t) = ${vNow.toFixed(2)} m/s`, airCushion === 1 ? '#38bdf8' : '#fbbf24');
         speedLbl.sprite.position.set(puckX, hoverY + 1.05, 0);
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -874,31 +1015,68 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   // 4. TORQUE-EQUILIBRIUM — Disque gradué sur axe Δ + 2 masses suspendues
   // ==========================================================================
   if (labId === 'torque-equilibrium') {
+    const disposableTextures: THREE.Texture[] = [];
     scene.add(createLabTable(8.4, 4.4));
+
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(8.16, 0.015, 4.16),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, 0.164, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
 
     const hubY = 2.45;
     const scaleM = 3.0; // 0.5 m -> 1.5 units
 
-    // Stand behind disc
-    const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.3 });
+    // Stand behind disc + soft contact shadow
+    const standShadow = createSoftContactShadow(1.55, 0.42);
+    standShadow.position.set(0, 0.174, -0.45);
+    scene.add(standShadow);
+
+    const standMat = new THREE.MeshStandardMaterial({
+      color: 0x475569,
+      map: metalTex,
+      metalness: 0.78,
+      roughness: 0.26,
+    });
     const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.5), standMat);
     basePlate.position.set(0, 0.23, -0.45);
+    basePlate.castShadow = true;
+    basePlate.receiveShadow = true;
     const column = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.55, 18), standMat);
     column.position.set(0, 1.5, -0.55);
+    column.castShadow = true;
     const axle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.08, 0.95, 18),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 })
+      new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        map: metalTex,
+        metalness: 0.92,
+        roughness: 0.14,
+      })
     );
     axle.rotation.x = Math.PI / 2;
     axle.position.set(0, hubY, -0.15);
+    axle.castShadow = true;
     scene.add(basePlate, column, axle);
 
     // Graduated rotating disc
     const discGroup = new THREE.Group();
     discGroup.position.set(0, hubY, 0.15);
     const discTex = createGraduatedDiscTexture(0.55, false);
+    disposableTextures.push(discTex);
     const discFaceMat = new THREE.MeshStandardMaterial({ map: discTex, roughness: 0.35, metalness: 0.25 });
-    const discSideMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.75, roughness: 0.3 });
+    const discSideMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      map: metalTex,
+      metalness: 0.82,
+      roughness: 0.25,
+    });
     const discMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.65, 0.12, 48), [
       discSideMat,
       discFaceMat,
@@ -906,6 +1084,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     ]);
     discMesh.rotation.x = Math.PI / 2;
     discMesh.castShadow = true;
+    discMesh.receiveShadow = true;
     discGroup.add(discMesh);
 
     // Outer glowing status ring
@@ -1027,7 +1206,10 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
           balanced ? '#34d399' : '#fb7185'
         );
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -1035,30 +1217,67 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   // 5. FIXED-AXIS-ROTATION — Disque stroboscopique + Point M + Vecteur v
   // ==========================================================================
   if (labId === 'fixed-axis-rotation') {
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
+
     scene.add(createLabTable(8.4, 4.4));
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(8.16, 0.015, 4.16),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, 0.164, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
 
     const scaleR = 3.0; // 0.6 m -> 1.8 units
     const discY = 0.85;
 
-    // Electric motor pedestal beneath disc
+    // Electric motor pedestal beneath disc + soft contact shadow
+    const motorShadow = createSoftContactShadow(0.95, 0.44);
+    motorShadow.position.set(0, 0.174, 0);
+    scene.add(motorShadow);
+
     const motor = new THREE.Mesh(
       new THREE.CylinderGeometry(0.55, 0.65, 0.56, 24),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.32 })
+      new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        map: metalTex,
+        metalness: 0.72,
+        roughness: 0.28,
+      })
     );
     motor.position.set(0, 0.44, 0);
+    motor.castShadow = true;
+    motor.receiveShadow = true;
     const shaft = new THREE.Mesh(
       new THREE.CylinderGeometry(0.09, 0.09, 0.55, 16),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 })
+      new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        map: metalTex,
+        metalness: 0.92,
+        roughness: 0.14,
+      })
     );
     shaft.position.set(0, 0.88, 0);
+    shaft.castShadow = true;
     scene.add(motor, shaft);
 
     // Rotating stroboscopic disc (horizontal in XZ plane for clear top-3/4 view)
     const rotorGroup = new THREE.Group();
     rotorGroup.position.set(0, discY, 0);
     const discTex = createGraduatedDiscTexture(0.65, true);
+    disposableTextures.push(discTex);
     const discFaceMat = new THREE.MeshStandardMaterial({ map: discTex, roughness: 0.3, metalness: 0.28 });
-    const discRimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.65, roughness: 0.25 });
+    const discRimMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      map: metalTex,
+      metalness: 0.72,
+      roughness: 0.22,
+    });
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.95, 0.12, 56), [
       discRimMat,
       discFaceMat,
@@ -1068,13 +1287,17 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     disc.receiveShadow = true;
     rotorGroup.add(disc);
 
-    // Axis Δ vertical rod indicator
+    // Axis Δ vertical rod indicator + glowing coaxial laser beam
     const deltaAxis = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1.75, 12),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.5 })
     );
     deltaAxis.position.set(0, 0.85, 0);
-    rotorGroup.add(deltaAxis);
+    const axisBeamMat = createGlowingBeamMaterial(0xfacc15, 0.76);
+    disposableShaders.push(axisBeamMat);
+    const axisBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.85, 14, 1, true), axisBeamMat);
+    axisBeam.position.set(0, 0.88, 0);
+    rotorGroup.add(deltaAxis, axisBeam);
 
     // Trajectory circle ring at radius R (unit radius scaled dynamically)
     const orbitRing = new THREE.Mesh(
@@ -1120,11 +1343,13 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       scene,
       cameraPos: [0.0, 5.2, 5.6] as [number, number, number],
       targetPos: [0.0, 1.0, 0.0] as [number, number, number],
-      update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
+      update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const omega = Math.max(1, params.omega ?? 4);
         const R = Math.max(0.1, params.R ?? 0.3);
         const v = R * omega;
         const N = (omega / (2 * Math.PI)) * 60;
+
+        axisBeamMat.uniforms.uTime.value = elapsed;
 
         if (playing) {
           theta += omega * dt;
@@ -1160,20 +1385,44 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
 
         rpmLbl.setText(`ω = ${omega.toFixed(1)} rad/s · ${N.toFixed(1)} tr/min`, '#38bdf8');
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
   // ==========================================================================
   // 6. MECHANICAL-ENERGY — Piste parabolique en U + Bille + 3 barres Ec/Epp/Em
   // ==========================================================================
+  const disposableMechTextures: THREE.Texture[] = [];
+  const disposableMechShaders: THREE.ShaderMaterial[] = [];
+
   scene.add(createLabTable(9.4, 4.4));
+  const mechWoodTex = createLabWoodTexture('#443020', '#2b1c12');
+  const mechMetalTex = createBrushedMetalTexture('#cbd5e1');
+  disposableMechTextures.push(mechWoodTex, mechMetalTex);
+
+  const mechWoodTop = new THREE.Mesh(
+    new THREE.BoxGeometry(9.16, 0.015, 4.16),
+    new THREE.MeshStandardMaterial({ map: mechWoodTex, roughness: 0.56, metalness: 0.06 })
+  );
+  mechWoodTop.position.set(0, 0.164, 0);
+  mechWoodTop.receiveShadow = true;
+  scene.add(mechWoodTop);
 
   const trackBaseY = 0.45;
   const maxHeightM = 10.0;
   const heightScale = 0.28; // 10 m -> 2.8 units
   const xSpan = 3.1; // x from -3.1 to +3.1 (centered at x = -0.75 to leave space for energy bars on right)
   const trackCenterX = -0.95;
+
+  // Soft contact shadows under track & chart stand
+  const trackShadow = createSoftContactShadow(2.8, 0.36);
+  trackShadow.scale.set(1.25, 0.45, 1);
+  trackShadow.position.set(trackCenterX, 0.174, 0);
+  scene.add(trackShadow);
 
   // Parabolic curve: z(u) = maxHeightM * (u / xSpan)^2  =>  y = trackBaseY + z * heightScale
   const buildRailCurve = (zOff: number) => {
@@ -1187,35 +1436,47 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   };
 
   const railMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    metalness: 0.88,
-    roughness: 0.18,
+    color: 0xe2e8f0,
+    map: mechMetalTex,
+    metalness: 0.9,
+    roughness: 0.16,
   });
   const railFront = new THREE.Mesh(new THREE.TubeGeometry(buildRailCurve(0.24), 56, 0.045, 10, false), railMat);
   const railBack = new THREE.Mesh(new THREE.TubeGeometry(buildRailCurve(-0.24), 56, 0.045, 10, false), railMat);
   railFront.castShadow = true;
+  railFront.receiveShadow = true;
   railBack.castShadow = true;
+  railBack.receiveShadow = true;
   scene.add(railFront, railBack);
 
   // Support pillars & cross-ties
-  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.4 });
+  const pillarMat = new THREE.MeshStandardMaterial({
+    color: 0x334155,
+    map: mechMetalTex,
+    metalness: 0.65,
+    roughness: 0.34,
+  });
   [-3.0, -2.0, -1.0, 0, 1.0, 2.0, 3.0].forEach((u) => {
     const zM = maxHeightM * Math.pow(u / xSpan, 2);
     const yTop = trackBaseY + zM * heightScale;
     const h = Math.max(0.18, yTop - 0.16);
     const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.56), pillarMat);
     p.position.set(trackCenterX + u, 0.16 + h / 2, 0);
+    p.castShadow = true;
+    p.receiveShadow = true;
     scene.add(p);
   });
 
   // Metallic rolling sphere + thermal friction glow
   const ballMat = new THREE.MeshStandardMaterial({
     color: 0xf8fafc,
-    metalness: 0.92,
-    roughness: 0.12,
+    map: mechMetalTex,
+    metalness: 0.94,
+    roughness: 0.1,
   });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), ballMat);
   ball.castShadow = true;
+  ball.receiveShadow = true;
   const heatMat = new THREE.MeshBasicMaterial({
     color: 0xf97316,
     transparent: true,
@@ -1225,22 +1486,37 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   ball.add(heatGlow);
   scene.add(ball);
 
-  // Reference height marker ring on left side of U-track
+  // Reference height marker ring + glowing horizontal laser level beam at h0
   const h0Marker = new THREE.Mesh(
     new THREE.BoxGeometry(0.45, 0.06, 0.62),
     new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xfbbf24, emissiveIntensity: 0.8 })
   );
-  scene.add(h0Marker);
+  const h0LaserMat = createGlowingBeamMaterial(0xfbbf24, 0.52);
+  disposableMechShaders.push(h0LaserMat);
+  const h0Laser = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 12, 1, true), h0LaserMat);
+  h0Laser.rotation.z = Math.PI / 2;
+  scene.add(h0Marker, h0Laser);
 
   // Live 3D Energy Bar Chart on the right (Ec, Epp, Em)
   const chartX = 3.15;
   const chartBaseY = 0.25;
   const barMaxH = 2.6;
+  const chartShadow = createSoftContactShadow(1.15, 0.4);
+  chartShadow.position.set(chartX, 0.174, 0);
+  scene.add(chartShadow);
+
   const chartStand = new THREE.Mesh(
     new THREE.BoxGeometry(1.75, 0.16, 0.85),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: mechMetalTex,
+      roughness: 0.4,
+      metalness: 0.55,
+    })
   );
   chartStand.position.set(chartX, chartBaseY, 0);
+  chartStand.castShadow = true;
+  chartStand.receiveShadow = true;
   scene.add(chartStand);
 
   const makeBar = (xOff: number, color: number) => {
@@ -1287,7 +1563,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     scene,
     cameraPos: [0.3, 3.3, 8.6] as [number, number, number],
     targetPos: [0.2, 1.75, 0.0] as [number, number, number],
-    update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
+    update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
       const m = Math.max(0.5, params.m ?? 2);
       const h0 = Math.max(1, params.h0 ?? 6);
       const friction = params.friction === 1 ? 1 : 0;
@@ -1313,9 +1589,13 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       const ballY = trackBaseY + zNow * heightScale + 0.24 * ballScale;
       ball.position.set(trackCenterX + u, ballY, 0);
 
-      // Marker at initial release height h0 on left branch
+      // Marker & horizontal glowing level beam at initial release height h0
       const uStart = -Math.sqrt(h0 / maxHeightM) * xSpan;
-      h0Marker.position.set(trackCenterX + uStart, trackBaseY + h0 * heightScale, 0);
+      const h0Y = trackBaseY + h0 * heightScale;
+      h0Marker.position.set(trackCenterX + uStart, h0Y, 0);
+      h0Laser.position.set(trackCenterX, h0Y, 0);
+      h0Laser.scale.set(1, Math.max(0.4, Math.abs(uStart) * 2), 1);
+      h0LaserMat.uniforms.uTime.value = elapsed;
 
       // Instantaneous energies
       const EmNow = m * G_ACCEL * (ampRoot * ampRoot);
@@ -1342,6 +1622,10 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         friction === 0 ? '#34d399' : '#fb7185'
       );
     },
-    dispose: () => disposeScene(scene),
+    dispose: () => {
+      disposableMechTextures.forEach((t) => t.dispose());
+      disposableMechShaders.forEach((s) => s.dispose());
+      disposeScene(scene);
+    },
   };
 }

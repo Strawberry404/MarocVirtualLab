@@ -5,9 +5,16 @@ import {
   createDynamicLabel,
   createGlassMaterial,
   createLabTable,
-  createLiquidMaterial,
   disposeScene,
 } from './sceneHelpers';
+import {
+  createBrushedMetalTexture,
+  createGlowingBeamMaterial,
+  createLabWoodTexture,
+  createRealisticWaterMaterial,
+  createSoftContactShadow,
+  createWaterWaveShaderMaterial,
+} from './realisticShaders';
 
 const UP_VEC = new THREE.Vector3(0, 1, 0);
 const CO2_MASS_RATIO = 0.44;
@@ -16,11 +23,13 @@ const MEV_PER_U = 931.5;
 /** Realistic digital electronic balance with live LCD screen and stainless steel pan */
 function createDigitalBalance(
   position: [number, number, number],
-  title = 'BALANCE 0,1 g'
+  title = 'BALANCE 0,1 g',
+  brushedMetalTex?: THREE.CanvasTexture
 ): {
   group: THREE.Group;
   panTopY: number;
   setReading: (valueStr: string, accent?: string) => void;
+  disposeTextures: () => void;
 } {
   const group = new THREE.Group();
   group.position.set(...position);
@@ -28,7 +37,12 @@ function createDigitalBalance(
   // Main chassis
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 0.28, 1.85),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.35 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: brushedMetalTex,
+      roughness: 0.38,
+      metalness: 0.45,
+    })
   );
   base.position.y = 0.14;
   base.castShadow = true;
@@ -38,10 +52,12 @@ function createDigitalBalance(
   // Sloped front panel
   const frontPanel = new THREE.Mesh(
     new THREE.BoxGeometry(1.78, 0.24, 0.38),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.35 })
   );
   frontPanel.position.set(0, 0.12, 0.88);
   frontPanel.rotation.x = 0.35;
+  frontPanel.castShadow = true;
+  frontPanel.receiveShadow = true;
   group.add(frontPanel);
 
   // Live LCD canvas
@@ -78,14 +94,25 @@ function createDigitalBalance(
   // Stem & stainless weighing pan
   const stem = new THREE.Mesh(
     new THREE.CylinderGeometry(0.2, 0.24, 0.09, 20),
-    new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.28 })
+    new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      map: brushedMetalTex,
+      metalness: 0.78,
+      roughness: 0.24,
+    })
   );
   stem.position.set(0, 0.31, -0.08);
+  stem.castShadow = true;
   group.add(stem);
 
   const pan = new THREE.Mesh(
     new THREE.CylinderGeometry(0.72, 0.68, 0.06, 32),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.16 })
+    new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      map: brushedMetalTex,
+      metalness: 0.9,
+      roughness: 0.15,
+    })
   );
   pan.position.set(0, 0.37, -0.08);
   pan.castShadow = true;
@@ -114,7 +141,7 @@ function createDigitalBalance(
   };
   setReading('70.0 g');
 
-  return { group, panTopY: position[1] + 0.4, setReading };
+  return { group, panTopY: position[1] + 0.4, setReading, disposeTextures: () => tex.dispose() };
 }
 
 /** Position a cylinder mesh cleanly between two 3D points */
@@ -268,16 +295,40 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
   // 1. CHEMICAL-CONSERVATION — Balance LCD + Erlenmeyer PBR + Ballon gonflable
   // ==========================================================================
   if (labId === 'chemical-conservation') {
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
+
     const table = createLabTable(8.4, 4.4);
     scene.add(table);
     const tableY = 0.16;
 
-    // Digital balance in center
-    const balance = createDigitalBalance([0, tableY, 0], 'LAVOISIER 0,1 g');
+    // Warm wooden lab bench inlay
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    disposableTextures.push(woodTex);
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(8.16, 0.015, 4.16),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, tableY + 0.004, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
+
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(metalTex);
+
+    // Digital balance in center + soft contact shadow
+    const balance = createDigitalBalance([0, tableY, 0], 'LAVOISIER 0,1 g', metalTex);
     scene.add(balance.group);
+    const balShadow = createSoftContactShadow(1.38, 0.44);
+    balShadow.position.set(0, tableY + 0.014, 0.06);
+    scene.add(balShadow);
 
     const flaskBaseY = balance.panTopY;
     const flaskZ = -0.08;
+
+    const flaskShadow = createSoftContactShadow(0.62, 0.36);
+    flaskShadow.position.set(0, flaskBaseY + 0.004, flaskZ);
+    scene.add(flaskShadow);
 
     // Borosilicate Erlenmeyer flask (LatheGeometry)
     const flaskProfile = [
@@ -293,15 +344,47 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
       createGlassMaterial(1.52, 0xeef8ff, 0.28)
     );
     flaskGlass.position.set(0, flaskBaseY, flaskZ);
+    flaskGlass.castShadow = true;
+    flaskGlass.receiveShadow = true;
     scene.add(flaskGlass);
 
-    // Acid liquid inside Erlenmeyer (conical frustum)
-    const acidMat = createLiquidMaterial(0x7dd3fc, 0.72, 0.08);
+    // Photorealistic PBR acid liquid inside Erlenmeyer (IOR 1.333, clearcoat 1.0)
+    const acidMat = createRealisticWaterMaterial(0x38bdf8, 0.76);
     const acidGeo = new THREE.CylinderGeometry(0.36, 0.56, 0.52, 32);
     acidGeo.translate(0, 0.26, 0);
     const acidMesh = new THREE.Mesh(acidGeo, acidMat);
     acidMesh.position.set(0, flaskBaseY + 0.03, flaskZ);
+    acidMesh.receiveShadow = true;
     scene.add(acidMesh);
+
+    // Animated shimmering GLSL top water surface (mode: 2 gentle liquid slosh) + concave meniscus ring
+    const acidWaveMat = createWaterWaveShaderMaterial({
+      deepColor: 0x0284c7,
+      shallowColor: 0x7dd3fc,
+      opacity: 0.88,
+      mode: 2,
+    });
+    acidWaveMat.uniforms.uAmplitude.value = 0.018;
+    disposableShaders.push(acidWaveMat);
+    const acidTopSurface = new THREE.Mesh(new THREE.CircleGeometry(1, 32), acidWaveMat);
+    acidTopSurface.rotation.x = -Math.PI / 2;
+    acidTopSurface.position.set(0, flaskBaseY + 0.55, flaskZ);
+    scene.add(acidTopSurface);
+
+    const acidMeniscus = new THREE.Mesh(
+      new THREE.TorusGeometry(1, 0.042, 12, 36),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.65,
+        roughness: 0.05,
+        ior: 1.333,
+        clearcoat: 1.0,
+      })
+    );
+    acidMeniscus.rotation.x = Math.PI / 2;
+    acidMeniscus.position.set(0, flaskBaseY + 0.555, flaskZ);
+    scene.add(acidMeniscus);
 
     // White chalk chunks (CaCO3) at the bottom of the flask
     const chalkGroup = new THREE.Group();
@@ -318,6 +401,8 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
       const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075, 0), chalkMat);
       chunk.position.set(Math.cos(ang) * rad, (i % 2) * 0.03, Math.sin(ang) * rad);
       chunk.rotation.set(i * 0.7, i * 1.1, 0);
+      chunk.castShadow = true;
+      chunk.receiveShadow = true;
       chalkGroup.add(chunk);
       chalkChunks.push(chunk);
     }
@@ -343,6 +428,7 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
     const balloonBody = new THREE.Mesh(new THREE.SphereGeometry(0.45, 28, 24), balloonMat);
     balloonBody.position.y = 0.48;
     balloonBody.castShadow = true;
+    balloonBody.receiveShadow = true;
     balloonGroup.add(balloonNeck, balloonBody);
     scene.add(balloonGroup);
 
@@ -382,9 +468,10 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
         createGlassMaterial(1.5, 0xfef3c7, 0.36)
       );
       bottle.position.set(-2.4, tableY + 0.425, 0.2);
+      bottle.castShadow = true;
       const bottleLiq = new THREE.Mesh(
         new THREE.CylinderGeometry(0.25, 0.25, 0.55, 20),
-        createLiquidMaterial(0x7dd3fc, 0.7)
+        createRealisticWaterMaterial(0x7dd3fc, 0.74)
       );
       bottleLiq.position.set(-2.4, tableY + 0.3, 0.2);
       const cap = new THREE.Mesh(
@@ -392,7 +479,10 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
         new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
       );
       cap.position.set(-2.4, tableY + 0.92, 0.2);
-      scene.add(bottle, bottleLiq, cap);
+      cap.castShadow = true;
+      const bottleShadow = createSoftContactShadow(0.42, 0.38);
+      bottleShadow.position.set(-2.4, tableY + 0.014, 0.2);
+      scene.add(bottle, bottleLiq, cap, bottleShadow);
 
       const hclTag = createDynamicLabel('HCl (aq)', '#38bdf8');
       hclTag.sprite.scale.set(1.25, 0.3, 1);
@@ -405,7 +495,10 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
       );
       chalkBox.position.set(2.4, tableY + 0.21, 0.3);
       chalkBox.castShadow = true;
-      scene.add(chalkBox);
+      chalkBox.receiveShadow = true;
+      const boxShadow = createSoftContactShadow(0.55, 0.38);
+      boxShadow.position.set(2.4, tableY + 0.014, 0.3);
+      scene.add(chalkBox, boxShadow);
 
       const boxTag = createDynamicLabel('Craie CaCO₃', '#f8fafc');
       boxTag.sprite.scale.set(1.35, 0.3, 1);
@@ -443,9 +536,18 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
         const mFinal = isSealed ? mInit : mInit - mCO2;
         const deltaM = mFinal - mInit;
 
-        // Acid fill height scales with m2 (20..100 g)
+        // Acid fill height scales with m2 (20..100 g) + keep shimmering wave surface & meniscus synced
         const fillScale = 0.65 + ((m2 - 20) / 80) * 0.6;
         acidMesh.scale.set(1, fillScale, 1);
+        const topY = flaskBaseY + 0.03 + 0.52 * fillScale;
+        // Conical flask inner radius tapers linearly with height
+        const surfaceRad = THREE.MathUtils.clamp(0.54 - (topY - flaskBaseY) * 0.31, 0.25, 0.48);
+        acidTopSurface.position.y = topY;
+        acidTopSurface.scale.set(surfaceRad, surfaceRad, 1);
+        acidMeniscus.position.y = topY + 0.008;
+        acidMeniscus.scale.set(surfaceRad, surfaceRad, 1);
+        acidWaveMat.uniforms.uTime.value = elapsed;
+        acidWaveMat.uniforms.uAmplitude.value = 0.012 + (m1 / 50) * 0.022;
 
         // Chalk chunk scale scales with m1 (5..50 g)
         const chalkScale = 0.65 + ((m1 - 5) / 45) * 0.85;
@@ -496,7 +598,12 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
           isSealed ? '#38bdf8' : '#fbbf24'
         );
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        balance.disposeTextures();
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -504,16 +611,39 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
   // 2. ORGANIC-MOLECULES — Modèle 3D boules & bâtonnets + liaisons doubles C=O
   // ==========================================================================
   if (labId === 'organic-molecules') {
+    const disposableTextures: THREE.Texture[] = [];
     const table = createLabTable(8.0, 4.2);
     scene.add(table);
     const tableY = 0.16;
 
-    // Sleek circular display pedestal
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#cbd5e1');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(7.76, 0.015, 3.96),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, tableY + 0.004, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
+
+    // Sleek circular display pedestal + soft contact shadow
+    const pedShadow = createSoftContactShadow(2.15, 0.44);
+    pedShadow.position.set(0, tableY + 0.014, 0);
+    scene.add(pedShadow);
+
     const pedestal = new THREE.Mesh(
       new THREE.CylinderGeometry(1.7, 1.9, 0.16, 40),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 })
+      new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        map: metalTex,
+        roughness: 0.32,
+        metalness: 0.72,
+      })
     );
     pedestal.position.set(0, tableY + 0.08, 0);
+    pedestal.castShadow = true;
     pedestal.receiveShadow = true;
     scene.add(pedestal);
 
@@ -558,8 +688,9 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
     });
     const matBond = new THREE.MeshStandardMaterial({
       color: 0xcbd5e1,
-      roughness: 0.28,
-      metalness: 0.72,
+      map: metalTex,
+      roughness: 0.24,
+      metalness: 0.8,
     });
 
     // Pre-allocated pools (0 allocation per frame!)
@@ -718,7 +849,10 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
         molRoot.rotation.x = 0.16 * Math.sin(elapsed * 0.7);
         molRoot.position.y = 1.92 + 0.06 * Math.sin(elapsed * 1.4);
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
@@ -726,17 +860,38 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
   // 3. CHEMICAL-EQUILIBRIUM — Bécher PBR + pH-mètre LCD + 3 barres [HA]/[A⁻]/[H₃O⁺]
   // ==========================================================================
   if (labId === 'chemical-equilibrium') {
+    const disposableTextures: THREE.Texture[] = [];
+    const disposableShaders: THREE.ShaderMaterial[] = [];
+
     const table = createLabTable(9.0, 4.5);
     scene.add(table);
     const tableY = 0.16;
 
-    // 1. Borosilicate Beaker on the left
+    const woodTex = createLabWoodTexture('#443020', '#2b1c12');
+    const metalTex = createBrushedMetalTexture('#94a3b8');
+    disposableTextures.push(woodTex, metalTex);
+
+    const woodTop = new THREE.Mesh(
+      new THREE.BoxGeometry(8.76, 0.015, 4.26),
+      new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.56, metalness: 0.06 })
+    );
+    woodTop.position.set(0, tableY + 0.004, 0);
+    woodTop.receiveShadow = true;
+    scene.add(woodTop);
+
+    // 1. Borosilicate Beaker on the left + soft contact shadow
     const beakerX = -2.2;
+    const beakerShadow = createSoftContactShadow(1.02, 0.42);
+    beakerShadow.position.set(beakerX, tableY + 0.014, 0);
+    scene.add(beakerShadow);
+
     const beakerGlass = new THREE.Mesh(
       new THREE.CylinderGeometry(0.86, 0.82, 1.65, 36, 1, true),
       createGlassMaterial(1.52, 0xeef8ff, 0.28)
     );
     beakerGlass.position.set(beakerX, tableY + 0.84, 0);
+    beakerGlass.castShadow = true;
+    beakerGlass.receiveShadow = true;
     const beakerBottom = new THREE.Mesh(
       new THREE.CylinderGeometry(0.82, 0.82, 0.05, 32),
       createGlassMaterial(1.52, 0xdbeafe, 0.35)
@@ -750,13 +905,44 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
     beakerRim.position.set(beakerX, tableY + 1.66, 0);
     scene.add(beakerGlass, beakerBottom, beakerRim);
 
-    const solutionMat = createLiquidMaterial(0xfbbf24, 0.68, 0.08);
+    // Photorealistic PBR water solution (IOR 1.333, clearcoat 1.0)
+    const solutionMat = createRealisticWaterMaterial(0xfbbf24, 0.74);
     const solutionMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.79, 0.77, 1.15, 32),
       solutionMat
     );
     solutionMesh.position.set(beakerX, tableY + 0.62, 0);
+    solutionMesh.receiveShadow = true;
     scene.add(solutionMesh);
+
+    // Animated GLSL shimmering top surface (mode: 2) + concave meniscus ring
+    const eqWaveMat = createWaterWaveShaderMaterial({
+      deepColor: 0xd97706,
+      shallowColor: 0xfef08a,
+      opacity: 0.86,
+      mode: 2,
+    });
+    eqWaveMat.uniforms.uAmplitude.value = 0.015;
+    disposableShaders.push(eqWaveMat);
+    const eqTopSurface = new THREE.Mesh(new THREE.CircleGeometry(0.785, 36), eqWaveMat);
+    eqTopSurface.rotation.x = -Math.PI / 2;
+    eqTopSurface.position.set(beakerX, tableY + 1.195, 0);
+    scene.add(eqTopSurface);
+
+    const eqMeniscus = new THREE.Mesh(
+      new THREE.TorusGeometry(0.785, 0.024, 12, 36),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xfef3c7,
+        transparent: true,
+        opacity: 0.62,
+        roughness: 0.04,
+        ior: 1.333,
+        clearcoat: 1.0,
+      })
+    );
+    eqMeniscus.rotation.x = Math.PI / 2;
+    eqMeniscus.position.set(beakerX, tableY + 1.202, 0);
+    scene.add(eqMeniscus);
 
     // Floating microscopic species inside the beaker (HA, A-, H3O+)
     interface IonParticle {
@@ -798,12 +984,22 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
 
     // 2. Digital Benchtop pH-meter in the center + electrode dipping into beaker
     const phMeterX = -0.15;
+    const meterShadow = createSoftContactShadow(0.95, 0.4);
+    meterShadow.position.set(phMeterX, tableY + 0.014, 0);
+    scene.add(meterShadow);
+
     const meterBody = new THREE.Mesh(
       new THREE.BoxGeometry(1.45, 0.62, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35 })
+      new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        map: metalTex,
+        roughness: 0.38,
+        metalness: 0.45,
+      })
     );
     meterBody.position.set(phMeterX, tableY + 0.31, 0);
     meterBody.castShadow = true;
+    meterBody.receiveShadow = true;
     scene.add(meterBody);
 
     const phCanvas = document.createElement('canvas');
@@ -811,6 +1007,7 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
     phCanvas.height = 128;
     const phCtx = phCanvas.getContext('2d')!;
     const phTex = new THREE.CanvasTexture(phCanvas);
+    disposableTextures.push(phTex);
     const phLcd = new THREE.Mesh(
       new THREE.PlaneGeometry(1.2, 0.52),
       new THREE.MeshBasicMaterial({ map: phTex })
@@ -845,19 +1042,23 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
 
     // Stand & articulated arm holding glass electrode inside the beaker
     const metalMat = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
-      metalness: 0.8,
-      roughness: 0.25,
+      color: 0xcbd5e1,
+      map: metalTex,
+      metalness: 0.86,
+      roughness: 0.22,
     });
     const standPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.35, 16), metalMat);
     standPole.position.set(phMeterX - 0.55, tableY + 1.2, -0.35);
+    standPole.castShadow = true;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.06, 0.08), metalMat);
     arm.position.set(phMeterX - 1.32, tableY + 2.18, -0.15);
+    arm.castShadow = true;
     const probeBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.055, 0.055, 1.65, 16),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 })
     );
     probeBody.position.set(beakerX + 0.15, tableY + 1.4, 0);
+    probeBody.castShadow = true;
     const probeTip = new THREE.Mesh(
       new THREE.SphereGeometry(0.065, 14, 14),
       createGlassMaterial(1.52, 0x38bdf8, 0.65)
@@ -867,11 +1068,21 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
 
     // 3. Three 3D comparative concentration bars on the right: [HA], [A⁻], [H₃O⁺]
     const barBaseX = 2.45;
+    const podiumShadow = createSoftContactShadow(1.55, 0.42);
+    podiumShadow.position.set(barBaseX, tableY + 0.014, 0);
+    scene.add(podiumShadow);
+
     const barPodium = new THREE.Mesh(
       new THREE.BoxGeometry(2.65, 0.14, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.4 })
+      new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        map: metalTex,
+        roughness: 0.4,
+        metalness: 0.55,
+      })
     );
     barPodium.position.set(barBaseX, tableY + 0.07, 0);
+    barPodium.castShadow = true;
     barPodium.receiveShadow = true;
     scene.add(barPodium);
 
@@ -964,6 +1175,10 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
           tmpCol.copy(acidMidCol).lerp(acidHighCol, (phNorm - 0.5) * 2);
         }
         solutionMat.color.lerp(tmpCol, Math.min(1, dt * 6));
+        solutionMat.attenuationColor.copy(solutionMat.color);
+        eqWaveMat.uniforms.uTime.value = elapsed;
+        eqWaveMat.uniforms.uShallowColor.value.copy(solutionMat.color).lerp(new THREE.Color(0xffffff), 0.35);
+        eqWaveMat.uniforms.uDeepColor.value.copy(solutionMat.color).multiplyScalar(0.65);
 
         // Update 3D bar heights (with visible minimum floor so small tau stays readable)
         const maxBarH = 2.15;
@@ -1008,22 +1223,42 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
           );
         });
       },
-      dispose: () => disposeScene(scene),
+      dispose: () => {
+        disposableTextures.forEach((t) => t.dispose());
+        disposableShaders.forEach((s) => s.dispose());
+        disposeScene(scene);
+      },
     };
   }
 
   // ==========================================================================
   // 4. NUCLEAR-MASS-ENERGY — Noyaux 3D (p⁺ rouges / n⁰ bleus) + Fission/Fusion + Flash γ
   // ==========================================================================
+  const disposableNuclearTextures: THREE.Texture[] = [];
+  const disposableNuclearShaders: THREE.ShaderMaterial[] = [];
+
   scene.background = new THREE.Color(0x060b18);
   scene.fog = new THREE.Fog(0x060b18, 18, 44);
+
+  const chamberMetalTex = createBrushedMetalTexture('#475569');
+  disposableNuclearTextures.push(chamberMetalTex);
+
+  const chamberShadow = createSoftContactShadow(3.9, 0.55);
+  chamberShadow.position.set(0, 0.005, 0);
+  scene.add(chamberShadow);
 
   // Reactor containment ring platform
   const chamberBase = new THREE.Mesh(
     new THREE.CylinderGeometry(3.2, 3.5, 0.22, 48),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.72 })
+    new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      map: chamberMetalTex,
+      roughness: 0.34,
+      metalness: 0.78,
+    })
   );
   chamberBase.position.y = 0.11;
+  chamberBase.castShadow = true;
   chamberBase.receiveShadow = true;
   scene.add(chamberBase);
 
@@ -1111,6 +1346,28 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
   const gammaLight = new THREE.PointLight(0xfde047, 0, 12);
   gammaLight.position.set(0, centerY, 0.8);
   scene.add(gammaLight);
+
+  // Volumetric glowing gamma-ray energy beams radiating from the nuclear reaction core
+  const gammaBeamMat = createGlowingBeamMaterial(0xfef08a, 0.9);
+  disposableNuclearShaders.push(gammaBeamMat);
+  const gammaBeamGeo = new THREE.CylinderGeometry(0.035, 0.12, 3.4, 14, 1, true);
+  gammaBeamGeo.translate(0, 1.7, 0);
+  const gammaBeamDirs = [
+    new THREE.Vector3(1, 0.55, 0.2),
+    new THREE.Vector3(-1, 0.55, -0.2),
+    new THREE.Vector3(0.45, 0.95, 0.35),
+    new THREE.Vector3(-0.45, -0.85, 0.35),
+    new THREE.Vector3(0.85, -0.55, -0.35),
+    new THREE.Vector3(-0.85, 0.35, 0.55),
+  ];
+  const gammaBeams = gammaBeamDirs.map((dir) => {
+    const beam = new THREE.Mesh(gammaBeamGeo, gammaBeamMat);
+    beam.position.set(0, centerY, 0);
+    beam.quaternion.setFromUnitVectors(UP_VEC, dir.clone().normalize());
+    beam.visible = false;
+    scene.add(beam);
+    return beam;
+  });
 
   // Live dynamic labels (always scale.x >= 1.1)
   const rxEqLabel = createDynamicLabel('²³⁵U + ¹n → ¹⁴¹Ba + ⁹²Kr + 3 ¹n', '#38bdf8');
@@ -1304,6 +1561,17 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
       gammaLight.intensity = flashIntensity * 6.5 * powerBoost;
       gammaLight.color.setHex(rxIdx === 1 ? 0x38bdf8 : 0xfde047);
 
+      // Update volumetric glowing gamma-ray beams
+      gammaBeamMat.uniforms.uTime.value = elapsed;
+      gammaBeamMat.uniforms.uColor.value.setHex(rxIdx === 1 ? 0x38bdf8 : 0xfef08a);
+      gammaBeamMat.uniforms.uOpacity.value = THREE.MathUtils.clamp(flashIntensity * 1.15, 0, 0.95);
+      const beamScaleLen = 0.35 + (1 - flashIntensity) * 1.25 * powerBoost;
+      gammaBeams.forEach((beam, idx) => {
+        beam.visible = flashIntensity > 0.04;
+        beam.scale.set(0.8 + flashIntensity * 0.6, beamScaleLen, 0.8 + flashIntensity * 0.6);
+        beam.rotateY(dt * (idx % 2 === 0 ? 0.8 : -0.8));
+      });
+
       // Update live labels
       const unitE = rxIdx === 0 ? 200.0 : rxIdx === 1 ? 17.6 : 28.3;
       const totalE = unitE * nEvents;
@@ -1321,6 +1589,10 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
       reactorRingMat.color.setHex(rxIdx === 0 && totalE >= 1000 ? 0x10b981 : 0x38bdf8);
       reactorRingMat.emissive.setHex(rxIdx === 0 && totalE >= 1000 ? 0x10b981 : 0x0ea5e9);
     },
-    dispose: () => disposeScene(scene),
+    dispose: () => {
+      disposableNuclearTextures.forEach((t) => t.dispose());
+      disposableNuclearShaders.forEach((s) => s.dispose());
+      disposeScene(scene);
+    },
   };
 }

@@ -3,6 +3,11 @@ import { LabMode } from '../types/lab';
 import { stepLaplaceRail } from '../physics/electromagnetism';
 import { stepVerticalFall } from '../physics/mechanics';
 import {
+  createBrushedMetalTexture,
+  createGlowingBeamMaterial,
+  createSoftContactShadow,
+} from './realisticShaders';
+import {
   createBaseLabScene,
   createCurrentArrows,
   createDynamicLabel,
@@ -14,6 +19,37 @@ import {
   createWire,
   disposeScene,
 } from './sceneHelpers';
+
+const BEAM_UP = new THREE.Vector3(0, 1, 0);
+const BEAM_DIR = new THREE.Vector3();
+const BEAM_MID = new THREE.Vector3();
+
+function createVolumetricBeam(
+  colorHex: number,
+  radius = 0.032,
+  opacity = 0.94
+): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
+  const mat = createGlowingBeamMaterial(colorHex, opacity);
+  const geo = new THREE.CylinderGeometry(radius, radius, 1, 14, 1, true);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 4;
+  return { mesh, mat };
+}
+
+function positionVolumetricBeam(mesh: THREE.Mesh, start: THREE.Vector3, end: THREE.Vector3) {
+  BEAM_DIR.subVectors(end, start);
+  const len = BEAM_DIR.length();
+  if (len < 1e-4) {
+    mesh.visible = false;
+    return;
+  }
+  mesh.visible = true;
+  BEAM_MID.addVectors(start, end).multiplyScalar(0.5);
+  mesh.position.copy(BEAM_MID);
+  mesh.scale.set(1, len, 1);
+  BEAM_DIR.divideScalar(len);
+  mesh.quaternion.setFromUnitVectors(BEAM_UP, BEAM_DIR);
+}
 
 function createVerticalArrow(color: number, pointDown = true): THREE.Group {
   const group = new THREE.Group();
@@ -65,8 +101,14 @@ function createPrismGeometry(apexDeg: number): THREE.ExtrudeGeometry {
   shape.lineTo(halfBase, yBot);
   shape.closePath();
 
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 1.4, bevelEnabled: false });
-  geo.translate(0, 0, -0.7);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 1.36,
+    bevelEnabled: true,
+    bevelThickness: 0.032,
+    bevelSize: 0.022,
+    bevelSegments: 3,
+  });
+  geo.translate(0, 0, -0.68);
   return geo;
 }
 
@@ -475,116 +517,279 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     };
   }
 
-  // 3. PRISM DISPERSION — Dynamic Incidence i, Dynamic Apex Angle A, Real Snell-Descartes Angles
+  // 3. PRISM DISPERSION — Crystal Flint-Glass Prism on Brass Rotary Table, Volumetric White Beam & 7-Band Glowing Rainbow Fan
   if (labId === 'prism-dispersion') {
     scene.add(createLabTable(9.6, 4.4));
 
-    const yCenter = 1.15;
+    const brassTex = createBrushedMetalTexture('#d4a24c');
+    brassTex.repeat.set(3, 1);
+    const steelTex = createBrushedMetalTexture('#94a3b8');
+    steelTex.repeat.set(2, 1);
+
+    // Prism vertical placement: yBot rests flush on the brass optical rotary table (y = 0.51)
+    const yCenter = 1.245;
     let currentA = 60;
-    const prismMat = createGlassMaterial(1.62, 0xe8f6ff, 0.34);
-    const prismMesh = new THREE.Mesh(createPrismGeometry(currentA), prismMat);
+
+    // Precision brass optical rotary table (goniometer stage)
+    const rotaryGroup = new THREE.Group();
+    const darkBaseMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      metalness: 0.72,
+      roughness: 0.3,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      map: brassTex,
+      color: 0xe6be68,
+      metalness: 0.88,
+      roughness: 0.22,
+    });
+    const brassDarkMat = new THREE.MeshStandardMaterial({
+      map: brassTex,
+      color: 0xb8862d,
+      metalness: 0.85,
+      roughness: 0.28,
+    });
+
+    const stageShadow = createSoftContactShadow(1.38, 0.44);
+    stageShadow.position.set(0, 0.165, 0);
+    rotaryGroup.add(stageShadow);
+
+    const stageBase = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.24, 0.14, 40), darkBaseMat);
+    stageBase.position.y = 0.23;
+    stageBase.castShadow = true;
+    stageBase.receiveShadow = true;
+    rotaryGroup.add(stageBase);
+
+    const brassPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 1.04, 0.1, 40), brassDarkMat);
+    brassPedestal.position.y = 0.35;
+    brassPedestal.castShadow = true;
+    brassPedestal.receiveShadow = true;
+    rotaryGroup.add(brassPedestal);
+
+    const brassPlatter = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.08, 0.11, 44), brassMat);
+    brassPlatter.position.y = 0.455;
+    brassPlatter.castShadow = true;
+    brassPlatter.receiveShadow = true;
+    rotaryGroup.add(brassPlatter);
+
+    // Beveled brass rim ring & vernier micrometer knob
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.025, 12, 48), brassDarkMat);
+    rimRing.rotation.x = Math.PI / 2;
+    rimRing.position.y = 0.505;
+    rotaryGroup.add(rimRing);
+
+    const microKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.26, 16), brassMat);
+    microKnob.rotation.x = Math.PI / 2;
+    microKnob.position.set(0.35, 0.36, 1.08);
+    microKnob.castShadow = true;
+    rotaryGroup.add(microKnob);
+    scene.add(rotaryGroup);
+
+    // Crystal-clear triangular flint-glass prism (ior 1.62, high transmission, clearcoat, beveled edges)
+    const prismMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf4fbff,
+      transmission: 0.94,
+      ior: 1.62,
+      thickness: 1.35,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      roughness: 0.02,
+      metalness: 0.0,
+      reflectivity: 0.96,
+      transparent: true,
+      opacity: 1.0,
+      attenuationColor: new THREE.Color(0xdbeafe),
+      attenuationDistance: 4.5,
+    });
+    const prismGeo = createPrismGeometry(currentA);
+    const prismMesh = new THREE.Mesh(prismGeo, prismMat);
     prismMesh.position.set(0, yCenter, 0);
+    prismMesh.castShadow = true;
+    prismMesh.receiveShadow = true;
     scene.add(prismMesh);
 
-    // White light collimator source (moves & aims dynamically with angle i)
-    const sourceBox = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.18, 0.9, 16),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.25 })
-    );
-    scene.add(sourceBox);
+    // Subtle crisp glass edge highlights so prism facets read cleanly from every angle
+    const prismEdgeMat = new THREE.LineBasicMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.38,
+    });
+    const prismEdges = new THREE.LineSegments(new THREE.EdgesGeometry(prismGeo, 25), prismEdgeMat);
+    prismEdges.position.copy(prismMesh.position);
+    scene.add(prismEdges);
 
-    const incidentLine = new THREE.Line(
-      new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: 0xffffff })
+    // Machined white-light collimator source (moves & aims dynamically with angle i)
+    const sourceGroup = new THREE.Group();
+    const collimatorBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.19, 0.98, 22),
+      new THREE.MeshStandardMaterial({
+        map: steelTex,
+        color: 0x475569,
+        metalness: 0.84,
+        roughness: 0.22,
+      })
     );
-    scene.add(incidentLine);
+    collimatorBody.castShadow = true;
+    collimatorBody.receiveShadow = true;
+    sourceGroup.add(collimatorBody);
 
-    // 6 Spectral rays with realistic flint glass indices n(λ)
+    const collimatorBrassRing = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.022, 10, 24), brassMat);
+    collimatorBrassRing.rotation.x = Math.PI / 2;
+    collimatorBrassRing.position.y = 0.44;
+    sourceGroup.add(collimatorBrassRing);
+
+    const emitterGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.11, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    emitterGlow.rotation.x = -Math.PI / 2;
+    emitterGlow.position.y = 0.495;
+    sourceGroup.add(emitterGlow);
+    scene.add(sourceGroup);
+
+    // Volumetric glowing white incident light beam (bright core + soft outer halo)
+    const incidentCore = createVolumetricBeam(0xffffff, 0.04, 0.98);
+    const incidentHalo = createVolumetricBeam(0xe0f2fe, 0.095, 0.34);
+    scene.add(incidentCore.mesh, incidentHalo.mesh);
+
+    // Glowing white impact spot where the beam strikes the prism entry face
+    const entrySpot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 14, 14),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.88,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    scene.add(entrySpot);
+
+    // 7-band volumetric glowing rainbow fan (red -> orange -> yellow -> green -> cyan -> blue -> violet)
     const spectrum = [
-      { color: 0xef4444, n: 1.51 }, // Red 700nm
-      { color: 0xf97316, n: 1.515 }, // Orange
-      { color: 0xeab308, n: 1.52 }, // Yellow
-      { color: 0x22c55e, n: 1.526 }, // Green
-      { color: 0x3b82f6, n: 1.533 }, // Blue
-      { color: 0x8b5cf6, n: 1.542 }, // Violet 400nm
+      { color: 0xef4444, hex: '#ef4444', n: 1.608 }, // Red 700 nm
+      { color: 0xf97316, hex: '#f97316', n: 1.616 }, // Orange 620 nm
+      { color: 0xfacc15, hex: '#facc15', n: 1.624 }, // Yellow 580 nm
+      { color: 0x22c55e, hex: '#22c55e', n: 1.633 }, // Green 530 nm
+      { color: 0x06b6d4, hex: '#06b6d4', n: 1.643 }, // Cyan 490 nm
+      { color: 0x3b82f6, hex: '#3b82f6', n: 1.653 }, // Blue 455 nm
+      { color: 0x8b5cf6, hex: '#8b5cf6', n: 1.665 }, // Violet 405 nm
     ];
-    const rayLines = spectrum.map((sp) => {
-      const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: sp.color }));
-      scene.add(l);
-      return l;
+
+    const spectrumBeams = spectrum.map((sp) => {
+      const inner = createVolumetricBeam(sp.color, 0.024, 0.68);
+      const outer = createVolumetricBeam(sp.color, 0.032, 0.96);
+      const halo = createVolumetricBeam(sp.color, 0.072, 0.28);
+      scene.add(inner.mesh, outer.mesh, halo.mesh);
+      return { inner, outer, halo };
     });
 
-    // Vertical observation screen on the right capturing the dispersed spectrum (both lab & real modes)
+    // Crisp white projection screen on the right with dynamic glowing rainbow spectrum
     const scrCanvas = document.createElement('canvas');
-    scrCanvas.width = 64;
-    scrCanvas.height = 256;
+    scrCanvas.width = 128;
+    scrCanvas.height = 512;
     const sctx = scrCanvas.getContext('2d')!;
-    sctx.fillStyle = isReal ? '#0f172a' : '#f8fafc';
-    sctx.fillRect(0, 0, 64, 256);
-    const grad = sctx.createLinearGradient(0, 60, 0, 210);
-    grad.addColorStop(0, '#ef4444');
-    grad.addColorStop(0.2, '#f97316');
-    grad.addColorStop(0.4, '#eab308');
-    grad.addColorStop(0.6, '#22c55e');
-    grad.addColorStop(0.8, '#3b82f6');
-    grad.addColorStop(1, '#8b5cf6');
-    sctx.fillStyle = grad;
-    sctx.fillRect(10, 60, 44, 150);
     const scrTex = new THREE.CanvasTexture(scrCanvas);
+    scrTex.colorSpace = THREE.SRGBColorSpace;
 
     const screenSideMat = new THREE.MeshStandardMaterial({
-      color: isReal ? 0x1e293b : 0xf8fafc,
-      roughness: 0.78,
+      map: steelTex,
+      color: isReal ? 0x1e293b : 0x334155,
+      metalness: 0.68,
+      roughness: 0.3,
     });
-    const screenFaceMat = new THREE.MeshStandardMaterial({ map: scrTex, roughness: 0.7 });
-    const screen = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 2.5, 1.9),
-      [screenSideMat, screenFaceMat, screenSideMat, screenSideMat, screenSideMat, screenSideMat]
-    );
-    screen.position.set(4.1, 1.41, 0);
+    const screenFaceMat = new THREE.MeshStandardMaterial({
+      map: scrTex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveMap: scrTex,
+      emissiveIntensity: 0.55,
+      roughness: 0.68,
+      metalness: 0.02,
+    });
+    const screenHeight = 2.6;
+    const screenY = 1.46;
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.14, screenHeight, 2.0), [
+      screenSideMat,
+      screenFaceMat,
+      screenSideMat,
+      screenSideMat,
+      screenSideMat,
+      screenSideMat,
+    ]);
+    screen.position.set(4.1, screenY, 0);
     screen.rotation.y = -0.18;
     screen.castShadow = true;
     screen.receiveShadow = true;
     scene.add(screen);
 
     const screenFoot = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.12, 1.96),
-      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 })
+      new THREE.BoxGeometry(0.5, 0.12, 2.06),
+      new THREE.MeshStandardMaterial({
+        map: steelTex,
+        color: 0x334155,
+        metalness: 0.72,
+        roughness: 0.28,
+      })
     );
     screenFoot.position.set(4.1, 0.22, 0);
     screenFoot.rotation.y = -0.18;
+    screenFoot.castShadow = true;
+    screenFoot.receiveShadow = true;
     scene.add(screenFoot);
 
+    const screenShadow = createSoftContactShadow(1.15, 0.36);
+    screenShadow.position.set(4.1, 0.165, 0);
+    scene.add(screenShadow);
+
     const sLabel = createTextSprite(isReal ? 'Spectroscope / Écran' : 'Écran (Spectre)', '#fde68a');
-    sLabel.position.set(4.1, 2.95, 0);
+    sLabel.position.set(4.1, 3.05, 0);
     scene.add(sLabel);
 
-    const lbl = createTextSprite('Prisme (Snell-Descartes)', '#7dd3fc');
-    lbl.position.set(0, 2.95, 0);
+    const lbl = createTextSprite('Prisme Flint (n ≈ 1.62)', '#7dd3fc');
+    lbl.position.set(0, 3.05, 0);
     scene.add(lbl);
 
     const aLabel = createDynamicLabel('A = 60°', '#38bdf8');
     aLabel.sprite.scale.set(1.25, 0.34, 1);
-    aLabel.sprite.position.set(0, 2.48, 0);
+    aLabel.sprite.position.set(0, 2.58, 0);
     scene.add(aLabel.sprite);
 
     const iLabel = createDynamicLabel('i = 45°', '#fbbf24');
     iLabel.sprite.scale.set(1.25, 0.34, 1);
-    iLabel.sprite.position.set(-2.35, 2.15, 0);
+    iLabel.sprite.position.set(-2.35, 2.25, 0);
     scene.add(iLabel.sprite);
+
+    let lastDrawnKey = '';
 
     return {
       scene,
-      cameraPos: [0.35, 3.1, 9.4] as [number, number, number],
-      targetPos: [0.35, 1.25, 0] as [number, number, number],
-      update: (_dt: number, _e: number, params: Record<string, number>) => {
+      cameraPos: [0.35, 3.15, 9.4] as [number, number, number],
+      targetPos: [0.35, 1.3, 0] as [number, number, number],
+      update: (_dt: number, elapsed: number, params: Record<string, number>) => {
         aLabel.setText(`A = ${params.A}°`, '#38bdf8');
         iLabel.setText(`i = ${params.i}°`, '#fbbf24');
         if (params.A !== currentA) {
           currentA = params.A;
+          const nextGeo = createPrismGeometry(currentA);
           prismMesh.geometry.dispose();
-          prismMesh.geometry = createPrismGeometry(currentA);
+          prismMesh.geometry = nextGeo;
+          prismEdges.geometry.dispose();
+          prismEdges.geometry = new THREE.EdgesGeometry(nextGeo, 25);
         }
+
+        incidentCore.mat.uniforms.uTime.value = elapsed;
+        incidentHalo.mat.uniforms.uTime.value = elapsed;
+        spectrumBeams.forEach((sb) => {
+          sb.inner.mat.uniforms.uTime.value = elapsed;
+          sb.outer.mat.uniforms.uTime.value = elapsed;
+          sb.halo.mat.uniforms.uTime.value = elapsed;
+        });
 
         const ARad = (params.A * Math.PI) / 180;
         const halfA = ARad / 2;
@@ -596,38 +801,31 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
         const yBot = yTop - height;
         const halfBase = Math.tan(halfA) * height;
 
-        // Entry point on left face (midway up the left face)
+        // Entry point on left face
         const entryFrac = 0.52;
         const pEntry = new THREE.Vector3(-halfBase * entryFrac, yTop - height * entryFrac, 0);
-
-        // Left face outward normal angle: left face goes from (-halfBase, yBot) to (0, yTop),
-        // slope = height / halfBase = cot(halfA), so outward normal points at angle (PI - halfA)
-        const nLeftAngle = Math.PI - halfA;
-        // Incoming ray travels towards pEntry at angle (nLeftAngle + PI) + iRad? Let's be exact:
-        // Inward normal of left face is at angle -halfA (pointing right-down).
-        // Incidence angle i is measured from the outward normal (below the normal, coming from lower-left).
         const incDir = new THREE.Vector3(Math.cos(-halfA + iRad), Math.sin(-halfA + iRad), 0);
-        // Wait: if i = 0, ray travels along inward normal (-halfA), so source is at pEntry - incDir * dist
-        // With positive i coming from below the normal: incoming vector points UP-RIGHT -> angle = -halfA + iRad
-        const pSource = pEntry.clone().addScaledVector(incDir, -3.2);
+        const pSource = pEntry.clone().addScaledVector(incDir, -3.15);
 
-        incidentLine.geometry.setFromPoints([pSource, pEntry]);
-        sourceBox.position.copy(pEntry).addScaledVector(incDir, -3.45);
-        sourceBox.rotation.z = Math.atan2(incDir.y, incDir.x) - Math.PI / 2;
+        positionVolumetricBeam(incidentCore.mesh, pSource, pEntry);
+        positionVolumetricBeam(incidentHalo.mesh, pSource, pEntry);
+        entrySpot.position.copy(pEntry);
+
+        sourceGroup.position.copy(pEntry).addScaledVector(incDir, -3.45);
+        sourceGroup.rotation.z = Math.atan2(incDir.y, incDir.x) - Math.PI / 2;
 
         // Right face line passes through (0, yTop) and (halfBase, yBot)
-        // Right face inward normal points at angle (PI + halfA), outward normal points at angle (+halfA)
         const rTop = new THREE.Vector3(0, yTop, 0);
         const rBot = new THREE.Vector3(halfBase, yBot, 0);
         const rEdge = rBot.clone().sub(rTop);
 
+        const hitYs: (number | null)[] = [];
+
         spectrum.forEach((sp, idx) => {
           const r = Math.asin(Math.sin(iRad) / sp.n);
-          // Internal ray direction inside prism: rotated by r above the inward normal (-halfA)
           const intAngle = -halfA + r;
           const intDir = new THREE.Vector3(Math.cos(intAngle), Math.sin(intAngle), 0);
 
-          // Intersect pEntry + t * intDir with right face rTop + u * rEdge
           const denom = intDir.x * rEdge.y - intDir.y * rEdge.x;
           const diff = rTop.clone().sub(pEntry);
           const tHit = Math.abs(denom) > 1e-5 ? (diff.x * rEdge.y - diff.y * rEdge.x) / denom : 0.6;
@@ -635,24 +833,72 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
 
           const rp = ARad - r;
           const sinIp = sp.n * Math.sin(rp);
+          const sb = spectrumBeams[idx];
+
           if (Math.abs(sinIp) <= 1) {
             const ip = Math.asin(sinIp);
-            // Outward normal of right face is at angle +halfA; exiting ray bends downward by ip from outward normal -> angle = halfA - ip
             const outAngle = halfA - ip;
             const outDir = new THREE.Vector3(Math.cos(outAngle), Math.sin(outAngle), 0);
             const distOut = Math.max(0.5, (4.03 - pExit.x) / Math.max(0.15, outDir.x));
             const pEnd = pExit.clone().addScaledVector(outDir, distOut);
-            rayLines[idx].visible = true;
-            rayLines[idx].geometry.setFromPoints([pEntry, pExit, pEnd]);
+
+            positionVolumetricBeam(sb.inner.mesh, pEntry, pExit);
+            positionVolumetricBeam(sb.outer.mesh, pExit, pEnd);
+            positionVolumetricBeam(sb.halo.mesh, pExit, pEnd);
+            hitYs.push(pEnd.y);
           } else {
-            // Total internal reflection on exit face
-            rayLines[idx].visible = false;
+            sb.inner.mesh.visible = false;
+            sb.outer.mesh.visible = false;
+            sb.halo.mesh.visible = false;
+            hitYs.push(null);
           }
         });
-        void nLeftAngle;
+
+        // Redraw crisp white projection screen with glowing 7-band rainbow when angles change
+        const drawKey = `${params.A}|${params.i}`;
+        if (drawKey !== lastDrawnKey) {
+          lastDrawnKey = drawKey;
+          sctx.fillStyle = isReal ? '#e2e8f0' : '#f8fafc';
+          sctx.fillRect(0, 0, 128, 512);
+
+          // Subtle target reticle border on the crisp white screen
+          sctx.strokeStyle = 'rgba(100,116,139,0.28)';
+          sctx.lineWidth = 2;
+          sctx.strokeRect(8, 8, 112, 496);
+
+          const validHits = hitYs
+            .map((y, idx) => (y !== null ? { y, hex: spectrum[idx].hex } : null))
+            .filter((v): v is { y: number; hex: string } => v !== null);
+
+          if (validHits.length >= 2) {
+            const toCanvasY = (wy: number) => {
+              const frac = (screenY + screenHeight / 2 - wy) / screenHeight;
+              return Math.max(18, Math.min(494, frac * 512));
+            };
+            const yMin = Math.min(...validHits.map((h) => toCanvasY(h.y))) - 18;
+            const yMax = Math.max(...validHits.map((h) => toCanvasY(h.y))) + 18;
+
+            const grad = sctx.createLinearGradient(0, yMin, 0, yMax);
+            validHits.forEach((h, i) => {
+              const stop = validHits.length > 1 ? i / (validHits.length - 1) : 0.5;
+              grad.addColorStop(stop, h.hex);
+            });
+            sctx.save();
+            sctx.filter = 'blur(4px)';
+            sctx.fillStyle = grad;
+            sctx.fillRect(16, yMin, 96, Math.max(24, yMax - yMin));
+            sctx.restore();
+
+            sctx.fillStyle = grad;
+            sctx.fillRect(24, yMin + 4, 80, Math.max(18, yMax - yMin - 8));
+          }
+          scrTex.needsUpdate = true;
+        }
       },
       dispose: () => {
         scrTex.dispose();
+        brassTex.dispose();
+        steelTex.dispose();
         disposeScene(scene);
       },
     };
@@ -1086,19 +1332,56 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     };
   }
 
-  // 7. LAPLACE FORCE — Realistic Generator, Red/Black Wires, Current Arrows, U-Magnet, Live Labels
+  // 7. LAPLACE FORCE — Upgraded U-Magnet (Painted Red/Blue + Brushed Steel Core), Copper Rails & Glowing Current Indicators
   scene.add(createLabTable(10.4, 4.6));
 
+  const copperTex = createBrushedMetalTexture('#c26b2a');
+  copperTex.repeat.set(6, 1);
+  const steelCoreTex = createBrushedMetalTexture('#64748b');
+  steelCoreTex.repeat.set(2, 2);
+
   const gen = createRealisticGenerator([-3.75, 0.16, 0]);
+  gen.group.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
+  });
   scene.add(gen.group);
 
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 });
-  const rLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 14), railMat);
+  const genShadow = createSoftContactShadow(1.05, 0.36);
+  genShadow.position.set(-3.75, 0.165, 0);
+  scene.add(genShadow);
+
+  // Gleaming brushed copper Laplace rails mounted on insulated support blocks
+  const copperRailMat = new THREE.MeshStandardMaterial({
+    map: copperTex,
+    color: 0xe68a3e,
+    metalness: 0.9,
+    roughness: 0.2,
+  });
+  const rLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 5.2, 18), copperRailMat);
   rLeft.rotation.z = Math.PI / 2;
   rLeft.position.set(0.45, 0.55, -0.78);
+  rLeft.castShadow = true;
+  rLeft.receiveShadow = true;
   const rRight = rLeft.clone();
   rRight.position.set(0.45, 0.55, 0.78);
+  rRight.castShadow = true;
+  rRight.receiveShadow = true;
   scene.add(rLeft, rRight);
+
+  // Insulated phenolic rail support piers with soft shadows
+  const pierMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.3 });
+  [-1.95, 2.85].forEach((px) => {
+    [-0.78, 0.78].forEach((pz) => {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.26), pierMat);
+      pier.position.set(px, 0.34, pz);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
+      scene.add(pier);
+    });
+  });
 
   // Red (+) cable to back rail (z = -0.78) and Black (-) cable to front rail (z = +0.78)
   const redRailPts: [number, number, number][] = [
@@ -1113,52 +1396,96 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     [gen.negTerminal[0], 0.48, 1.15],
     gen.negTerminal,
   ];
-  scene.add(createWire(redRailPts, 0xef4444, 0.036), createWire(blackRailPts, 0x1e293b, 0.036));
+  const redWire = createWire(redRailPts, 0xef4444, 0.036);
+  redWire.castShadow = true;
+  const blackWire = createWire(blackRailPts, 0x1e293b, 0.036);
+  blackWire.castShadow = true;
+  scene.add(redWire, blackWire);
 
   if (isReal) {
     // Stylized linear motor / electromagnetic rail housing
     const casing = new THREE.Mesh(
       new THREE.BoxGeometry(5.4, 0.16, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.5 })
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.48, metalness: 0.55 })
     );
     casing.position.set(0.45, 0.24, 0);
+    casing.castShadow = true;
+    casing.receiveShadow = true;
     scene.add(casing);
   }
 
-  const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.11, 0.11, 2.0, 16),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.25 })
-  );
+  // Polished brushed-copper sliding conductor rod
+  const rodMat = new THREE.MeshStandardMaterial({
+    map: copperTex,
+    color: 0xf59e0b,
+    metalness: 0.92,
+    roughness: 0.16,
+  });
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.0, 20), rodMat);
   rod.rotation.x = Math.PI / 2;
   rod.position.set(0.45, 0.68, 0);
+  rod.castShadow = true;
+  rod.receiveShadow = true;
   scene.add(rod);
 
-  // Realistic U-Magnet straddling the rails (Red North pole on top, Blue South pole below, back yoke)
+  // Realistic U-Magnet straddling the rails: lacquered red North pole, blue South pole, brushed steel core yoke
   const magnetGroup = new THREE.Group();
-  const northPole = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 0.28, 1.45),
-    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.3 })
-  );
-  northPole.position.set(0.45, 1.48, -0.15);
-  const southPole = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 0.28, 1.45),
-    new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.35, metalness: 0.3 })
-  );
-  southPole.position.set(0.45, 0.26, -0.15);
-  const yoke = new THREE.Mesh(
-    new THREE.BoxGeometry(1.5, 1.5, 0.32),
-    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.6 })
-  );
-  yoke.position.set(0.45, 0.87, -1.02);
-  magnetGroup.add(northPole, southPole, yoke);
+  const northPoleMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdc2626,
+    roughness: 0.24,
+    metalness: 0.25,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.15,
+  });
+  const southPoleMat = new THREE.MeshPhysicalMaterial({
+    color: 0x2563eb,
+    roughness: 0.24,
+    metalness: 0.25,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.15,
+  });
+  const brushedSteelCoreMat = new THREE.MeshStandardMaterial({
+    map: steelCoreTex,
+    color: 0x94a3b8,
+    roughness: 0.24,
+    metalness: 0.88,
+  });
+
+  const northPole = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.3, 1.48), northPoleMat);
+  northPole.position.set(0.45, 1.49, -0.15);
+  northPole.castShadow = true;
+  northPole.receiveShadow = true;
+
+  const southPole = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.3, 1.48), southPoleMat);
+  southPole.position.set(0.45, 0.29, -0.15);
+  southPole.castShadow = true;
+  southPole.receiveShadow = true;
+
+  // Brushed steel central core yoke + machined pole transition collars
+  const yoke = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.34), brushedSteelCoreMat);
+  yoke.position.set(0.45, 0.89, -1.04);
+  yoke.castShadow = true;
+  yoke.receiveShadow = true;
+
+  const coreTopCap = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.08, 0.42), brushedSteelCoreMat);
+  coreTopCap.position.set(0.45, 1.49, -0.94);
+  coreTopCap.castShadow = true;
+  const coreBotCap = coreTopCap.clone();
+  coreBotCap.position.set(0.45, 0.29, -0.94);
+
+  magnetGroup.add(northPole, southPole, yoke, coreTopCap, coreBotCap);
   scene.add(magnetGroup);
+
+  const magnetShadow = createSoftContactShadow(1.3, 0.4);
+  magnetShadow.position.set(0.45, 0.165, -0.32);
+  scene.add(magnetShadow);
 
   const nLabel = createTextSprite('N', '#fca5a5', 'rgba(185,28,28,0.88)');
   nLabel.scale.set(1.25, 0.28, 1);
-  nLabel.position.set(0.45, 1.85, -0.15);
+  nLabel.position.set(0.45, 1.88, -0.15);
   const sLabel = createTextSprite('S', '#93c5fd', 'rgba(29,78,216,0.88)');
   sLabel.scale.set(1.25, 0.28, 1);
-  sLabel.position.set(0.45, 0.26, 0.85);
+  sLabel.position.set(0.45, 0.29, 0.88);
   scene.add(nLabel, sLabel);
 
   // Vertical magnetic field arrows B (from N down to S)
@@ -1170,6 +1497,12 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(ba);
     bArrows.push(ba);
   });
+
+  // Glowing volumetric current flow indicators along energized rails & sliding copper rod
+  const currGlowBack = createVolumetricBeam(0xfacc15, 0.042, 0.75);
+  const currGlowRod = createVolumetricBeam(0xfacc15, 0.052, 0.85);
+  const currGlowFront = createVolumetricBeam(0xfacc15, 0.042, 0.75);
+  scene.add(currGlowBack.mesh, currGlowRod.mesh, currGlowFront.mesh);
 
   // Current arrows along the red cable -> back rail -> copper rod -> front rail -> black cable
   const laplaceCurrCurve = new THREE.CatmullRomCurve3(
@@ -1205,10 +1538,17 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
   scene.add(bLabel.sprite);
 
   // Visible rubber/metal rail end-stoppers so the rod never teleports abruptly
-  const stopperMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 });
+  const stopperMat = new THREE.MeshStandardMaterial({
+    map: steelCoreTex,
+    color: 0x475569,
+    roughness: 0.45,
+    metalness: 0.58,
+  });
   [-1.95, 2.85].forEach((sx) => {
     const stop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 1.85), stopperMat);
     stop.position.set(sx, 0.65, 0);
+    stop.castShadow = true;
+    stop.receiveShadow = true;
     scene.add(stop);
   });
 
@@ -1220,7 +1560,7 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     scene,
     cameraPos: [-0.35, 4.6, 9.4] as [number, number, number],
     targetPos: [-0.35, 0.88, 0] as [number, number, number],
-    update: (dt: number, _e: number, params: Record<string, number>, playing: boolean) => {
+    update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
       gen.setVoltage(Math.abs(params.I), 'A');
       iLabel.setText(`I = ${params.I} A`, '#facc15');
       bLabel.setText(`B = ${params.B} mT`, '#7dd3fc');
@@ -1274,10 +1614,41 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
       rod.position.x = rodX;
       rod.scale.y = 0.75 + (params.L / 25) * 0.45;
 
+      const hasCurr = Math.abs(params.I) > 0.05;
+      const currOpacity = hasCurr ? Math.min(0.92, 0.28 + Math.abs(params.I) * 0.14) : 0;
+      currGlowBack.mat.uniforms.uTime.value = elapsed * (dir || 1);
+      currGlowRod.mat.uniforms.uTime.value = elapsed * (dir || 1);
+      currGlowFront.mat.uniforms.uTime.value = elapsed * (dir || 1);
+      currGlowBack.mat.uniforms.uOpacity.value = currOpacity * 0.78;
+      currGlowRod.mat.uniforms.uOpacity.value = currOpacity;
+      currGlowFront.mat.uniforms.uOpacity.value = currOpacity * 0.78;
+
+      if (hasCurr) {
+        positionVolumetricBeam(
+          currGlowBack.mesh,
+          new THREE.Vector3(-2.15, 0.56, -0.78),
+          new THREE.Vector3(rodX, 0.56, -0.78)
+        );
+        positionVolumetricBeam(
+          currGlowRod.mesh,
+          new THREE.Vector3(rodX, 0.68, -0.78),
+          new THREE.Vector3(rodX, 0.68, 0.78)
+        );
+        positionVolumetricBeam(
+          currGlowFront.mesh,
+          new THREE.Vector3(rodX, 0.56, 0.78),
+          new THREE.Vector3(-2.15, 0.56, 0.78)
+        );
+      } else {
+        currGlowBack.mesh.visible = false;
+        currGlowRod.mesh.visible = false;
+        currGlowFront.mesh.visible = false;
+      }
+
       laplaceCurrCurve.points[1].set(rodX, 0.62, -0.78);
       laplaceCurrCurve.points[2].set(rodX, 0.78, 0);
       laplaceCurrCurve.points[3].set(rodX, 0.62, 0.78);
-      laplaceCurrentArrows.update(currPhase, Math.abs(params.I) > 0.05, params.I < 0);
+      laplaceCurrentArrows.update(currPhase, hasCurr, params.I < 0);
 
       const bScale = 0.55 + (params.B / 200) * 0.35;
       bArrows.forEach((ba) => ba.scale.set(0.65, bScale, 0.65));
@@ -1296,10 +1667,14 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
         fLabel.sprite.position.set(rodX + dir * (arrowLen * 0.55 + 0.35), 1.12, 1.18);
       } else {
         fArrow.visible = false;
-        fLabel.sprite.visible = Math.abs(params.I) > 0.05;
+        fLabel.sprite.visible = hasCurr;
         fLabel.sprite.position.set(rodX, 1.12, 1.18);
       }
     },
-    dispose: () => disposeScene(scene),
+    dispose: () => {
+      copperTex.dispose();
+      steelCoreTex.dispose();
+      disposeScene(scene);
+    },
   };
 }

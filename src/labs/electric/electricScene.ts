@@ -15,6 +15,28 @@ import {
   createWire,
   disposeScene,
 } from '../sceneHelpers';
+import {
+  createBrushedMetalTexture,
+  createLabWoodTexture,
+  createSoftContactShadow,
+} from '../realisticShaders';
+
+/** Radial warm/optical glow sprite texture for incandescent filament & LED halo */
+function createHaloSpriteTexture(innerRgba: string, midRgba: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createRadialGradient(128, 128, 6, 128, 128, 124);
+  grad.addColorStop(0, innerRgba);
+  grad.addColorStop(0.32, midRgba);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 /** Realistic cylindrical blue electrolytic capacitor with brushed aluminum cap & 5 luminous charge bars */
 function createElectrolyticCapacitor(position: [number, number, number]): {
@@ -124,7 +146,13 @@ function createElectrolyticCapacitor(position: [number, number, number]): {
   group.add(body);
 
   // Brushed aluminum top cap + rolled rim bevel + stamped safety pressure-relief vent cross
-  const aluMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.85, roughness: 0.2 });
+  const capBrushedTex = createBrushedMetalTexture('#cbd5e1');
+  const aluMat = new THREE.MeshStandardMaterial({
+    map: capBrushedTex,
+    color: 0xdbeafe,
+    metalness: 0.88,
+    roughness: 0.18,
+  });
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.352, 0.022, 12, 32), aluMat);
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 1.08;
@@ -228,28 +256,55 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
   const isReal = labMode === 'real';
   const hasOscilloscope = labId === 'dipole-rc' || labId === 'dipole-rl' || labId === 'circuit-rlc';
 
-  // Deep epoxy laboratory benchtop positioned to solidly support rear oscilloscope & front montage
+  // Deep laboratory benchtop positioned to solidly support rear oscilloscope & front montage
   const labTable = createLabTable(9.2, 5.8);
   labTable.position.z = -0.68;
   scene.add(labTable);
 
+  // Warm laboratory wood bench surface framing the anti-static ESD work mat
+  const woodTex = createLabWoodTexture('#463223', '#291c12');
+  const woodTop = new THREE.Mesh(
+    new THREE.BoxGeometry(9.12, 0.016, 5.72),
+    new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.52, metalness: 0.08 })
+  );
+  woodTop.position.set(0, 0.164, -0.68);
+  woodTop.receiveShadow = true;
+  scene.add(woodTop);
+
   // Bench grounding: anti-static ESD work mat + brushed aluminum side & rear rail trim
   const esdMat = new THREE.Mesh(
-    new THREE.BoxGeometry(8.3, 0.014, 4.9),
+    new THREE.BoxGeometry(8.15, 0.014, 4.78),
     new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.84, metalness: 0.1 })
   );
-  esdMat.position.set(0, 0.167, -0.68);
+  esdMat.position.set(0, 0.174, -0.68);
   esdMat.receiveShadow = true;
   scene.add(esdMat);
 
-  const benchRailMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.24 });
+  const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
+  const benchRailMat = new THREE.MeshStandardMaterial({
+    map: brushedMetalTex,
+    color: 0xb8c4d4,
+    metalness: 0.86,
+    roughness: 0.22,
+  });
   [-4.58, 4.58].forEach((xEdge) => {
-    const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 5.82), benchRailMat);
-    sideTrim.position.set(xEdge, 0.16, -0.68);
+    const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 5.84), benchRailMat);
+    sideTrim.position.set(xEdge, 0.168, -0.68);
     sideTrim.castShadow = true;
     sideTrim.receiveShadow = true;
     scene.add(sideTrim);
   });
+  const rearTrim = new THREE.Mesh(new THREE.BoxGeometry(9.24, 0.07, 0.07), benchRailMat);
+  rearTrim.position.set(0, 0.168, -3.59);
+  rearTrim.castShadow = true;
+  rearTrim.receiveShadow = true;
+  scene.add(rearTrim);
+
+  const addBenchShadow = (x: number, z: number, radius: number, opacity = 0.42) => {
+    const sh = createSoftContactShadow(radius, opacity);
+    sh.position.set(x, 0.183, z);
+    scene.add(sh);
+  };
 
   const enableApparatusShadows = (group: THREE.Object3D) => {
     group.traverse((obj) => {
@@ -264,6 +319,14 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
   const generator = createRealisticGenerator([-2.7, 0.16, 0]);
   enableApparatusShadows(generator.group);
   scene.add(generator.group);
+  addBenchShadow(-2.7, 0, 1.38, 0.46);
+
+  // Brushed-aluminum top bezel trim on generator chassis
+  const genTopTrim = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.025, 1.24), benchRailMat);
+  genTopTrim.position.set(-2.7, 1.38, 0);
+  genTopTrim.castShadow = true;
+  genTopTrim.receiveShadow = true;
+  scene.add(genTopTrim);
 
   const genLabel = createTextSprite(
     isReal && labId === 'dipole-rc' ? 'Batterie Flash' : labId === 'circuit-rlc' ? 'Générateur E' : 'Générateur CC',
@@ -279,6 +342,7 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
   );
   enableApparatusShadows(resistor.group);
   scene.add(resistor.group);
+  addBenchShadow(0, -1.15, 1.02, 0.36);
 
   const resValueLabel = createDynamicLabel(
     labId === 'circuit-rlc' ? 'Rt = 40 Ω' : labId === 'dipole-rc' ? 'R = 1000 Ω' : labId === 'dipole-rl' ? 'R = 90 Ω' : 'R = 220 Ω',
@@ -301,6 +365,7 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
   switchBase.castShadow = true;
   switchBase.receiveShadow = true;
   scene.add(switchBase);
+  addBenchShadow(-1.35, 1.25, 0.78, 0.34);
 
   const termGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.22, 12);
   const termMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
@@ -374,6 +439,26 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
     multimeter.group.rotation.x = tilt;
     enableApparatusShadows(multimeter.group);
     scene.add(multimeter.group);
+    addBenchShadow(0.5, 0.32, 1.08, 0.44);
+
+    // Protective anti-glare glass sheen over multimeter LCD
+    const mmGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.68, 0.26),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x22c55e,
+        emissiveIntensity: 0.12,
+        transparent: true,
+        opacity: 0.16,
+        roughness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        depthWrite: false,
+      })
+    );
+    mmGlass.position.set(0, 0.285, -0.25);
+    mmGlass.rotation.x = -Math.PI / 2;
+    multimeter.group.add(mmGlass);
 
     // Subtle dark rubber rear kickstand beneath tilted multimeter
     const stand = new THREE.Mesh(
@@ -395,6 +480,36 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
     oscilloscope = createOscilloscope([0, 0.16, -2.55]);
     enableApparatusShadows(oscilloscope.group);
     scene.add(oscilloscope.group);
+    addBenchShadow(0, -2.55, 1.85, 0.48);
+
+    // Brushed-aluminum top bezel trim + crisp glowing CRT phosphor glass sheen on oscilloscope
+    const oscAccentHex = labId === 'dipole-rl' ? 0x34d399 : labId === 'circuit-rlc' ? 0xfb7185 : 0x38bdf8;
+    const oscTopTrim = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.03, 1.18), benchRailMat);
+    oscTopTrim.position.set(0, 1.54, -2.55);
+    oscTopTrim.castShadow = true;
+    oscTopTrim.receiveShadow = true;
+    scene.add(oscTopTrim);
+
+    const phosphorSheen = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.48, 0.96),
+      new THREE.MeshPhysicalMaterial({
+        color: oscAccentHex,
+        emissive: oscAccentHex,
+        emissiveIntensity: 0.26,
+        transparent: true,
+        opacity: 0.14,
+        roughness: 0.05,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        depthWrite: false,
+      })
+    );
+    phosphorSheen.position.set(-0.34, 0.92, -1.965);
+    scene.add(phosphorSheen);
+
+    const oscScreenGlow = new THREE.PointLight(oscAccentHex, 0.45, 3.2);
+    oscScreenGlow.position.set(-0.34, 0.92, -1.65);
+    scene.add(oscScreenGlow);
 
     // Metallic BNC CH1 & GND sockets on the lower front-right panel of the oscilloscope
     const bncMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
@@ -472,6 +587,8 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
   // Component on the right (Lamp/LED, Electrolytic Capacitor, or Solenoid Coil)
   let lampMat: THREE.MeshStandardMaterial | null = null;
   let lampLight: THREE.PointLight | null = null;
+  let lampHaloSprite: THREE.Sprite | null = null;
+  let lampInnerGlowMat: THREE.MeshBasicMaterial | null = null;
   let capacitor: ReturnType<typeof createElectrolyticCapacitor> | null = null;
   let coilMat: THREE.MeshStandardMaterial | null = null;
   let flashTubeMat: THREE.MeshStandardMaterial | null = null;
@@ -493,6 +610,7 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
       pcb.castShadow = true;
       pcb.receiveShadow = true;
       scene.add(pcb);
+      addBenchShadow(2.55, 0, 0.96, 0.42);
 
       [-0.48, 0.48].forEach((zOff) => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12), brassPostMat);
@@ -532,6 +650,31 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
       ledDome.receiveShadow = true;
       scene.add(ledCyl, ledDome);
 
+      // Crisp inner LED emitter die + volumetric red optical halo
+      lampInnerGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xfca5a5,
+        transparent: true,
+        opacity: 0.25,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const ledDie = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), lampInnerGlowMat);
+      ledDie.position.set(2.55, 0.84, 0);
+      scene.add(ledDie);
+
+      lampHaloSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createHaloSpriteTexture('rgba(254, 202, 202, 0.95)', 'rgba(239, 68, 68, 0.48)'),
+          transparent: true,
+          opacity: 0.15,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      lampHaloSprite.position.set(2.55, 0.92, 0);
+      lampHaloSprite.scale.set(0.95, 0.95, 1);
+      scene.add(lampHaloSprite);
+
       lampLight = new THREE.PointLight(0xef4444, 0, 5.5);
       lampLight.position.set(2.55, 1.05, 0);
       scene.add(lampLight);
@@ -548,6 +691,7 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
       lampBoard.castShadow = true;
       lampBoard.receiveShadow = true;
       scene.add(lampBoard);
+      addBenchShadow(2.55, 0, 0.96, 0.42);
 
       [-0.48, 0.48].forEach((zOff) => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.18, 12), brassPostMat);
@@ -591,20 +735,59 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
         scene.add(stem);
       });
 
-      // Luminous tungsten filament & glowing core inside the glass bulb
+      // Luminous coiled tungsten filament & volumetric warm halo inside the glass bulb
       lampMat = new THREE.MeshStandardMaterial({
-        color: 0xfff7ed,
-        emissive: 0xfbbf24,
+        color: 0xfffbeb,
+        emissive: 0xffb703,
         emissiveIntensity: 0.2,
-        roughness: 0.18,
+        roughness: 0.14,
       });
-      const filamentCoil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.022, 10, 24, Math.PI), lampMat);
-      filamentCoil.position.set(2.55, 0.86, 0);
-      const filamentCore = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), lampMat);
-      filamentCore.position.set(2.55, 0.92, 0);
+      const filamentPts: THREE.Vector3[] = [];
+      const coilSteps = 36;
+      for (let i = 0; i <= coilSteps; i++) {
+        const u = i / coilSteps;
+        const ang = Math.PI * (1 - u);
+        const cx = 2.55 + Math.cos(ang) * 0.1;
+        const cy = 0.85 + Math.sin(ang) * 0.11;
+        const micro = Math.sin(u * Math.PI * 16) * 0.018;
+        const microZ = Math.cos(u * Math.PI * 16) * 0.018;
+        filamentPts.push(new THREE.Vector3(cx, cy + micro, microZ));
+      }
+      const filamentCurve = new THREE.CatmullRomCurve3(filamentPts);
+      const filamentCoil = new THREE.Mesh(
+        new THREE.TubeGeometry(filamentCurve, 64, 0.013, 8, false),
+        lampMat
+      );
+      const filamentCore = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 16), lampMat);
+      filamentCore.position.set(2.55, 0.93, 0);
       scene.add(filamentCoil, filamentCore);
 
-      lampLight = new THREE.PointLight(0xfbbf24, 0, 5);
+      // Soft warm inner glow envelope + volumetric outer halo sprite
+      lampInnerGlowMat = new THREE.MeshBasicMaterial({
+        color: 0xfde68a,
+        transparent: true,
+        opacity: 0.08,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const innerGlowSphere = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 20), lampInnerGlowMat);
+      innerGlowSphere.position.set(2.55, 0.92, 0);
+      scene.add(innerGlowSphere);
+
+      lampHaloSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createHaloSpriteTexture('rgba(255, 251, 235, 0.96)', 'rgba(251, 191, 36, 0.44)'),
+          transparent: true,
+          opacity: 0.05,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      lampHaloSprite.position.set(2.55, 0.94, 0);
+      lampHaloSprite.scale.set(1.2, 1.2, 1);
+      scene.add(lampHaloSprite);
+
+      lampLight = new THREE.PointLight(0xfbbf24, 0, 5.5);
       lampLight.position.set(2.55, 0.96, 0);
       scene.add(lampLight);
 
@@ -615,6 +798,7 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
   } else if (labId === 'dipole-rc' || labId === 'circuit-rlc') {
     capacitor = createElectrolyticCapacitor([2.55, 0.16, 0]);
     scene.add(capacitor.group);
+    addBenchShadow(2.55, 0, 0.98, 0.44);
 
     capValueLabel = createDynamicLabel(labId === 'circuit-rlc' ? 'C = 40 µF' : 'C = 100 µF', '#38bdf8');
     if (isReal && labId === 'dipole-rc') {
@@ -706,6 +890,7 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
     coilBase.castShadow = true;
     coilBase.receiveShadow = true;
     scene.add(coilBase);
+    addBenchShadow(xPos, zPos, 1.08, 0.4);
 
     if (labId === 'dipole-rl') {
       [-0.48, 0.48].forEach((zOff) => {
@@ -948,8 +1133,18 @@ export function createElectricScene(labId: string, labMode: LabMode = 'lab') {
 
         if (lampMat && lampLight) {
           const brightness = Math.min((params.U * I) / 2.2, 1.8);
-          lampMat.emissiveIntensity = isClosed ? 0.15 + brightness * 1.4 : 0.02;
-          lampLight.intensity = isClosed ? brightness * 3.8 : 0;
+          const normB = Math.min(1, brightness / 1.4);
+          lampMat.emissiveIntensity = isClosed ? 0.18 + brightness * 1.85 : 0.02;
+          lampLight.intensity = isClosed ? brightness * 4.4 : 0;
+          if (lampInnerGlowMat) {
+            lampInnerGlowMat.opacity = isClosed && I > 1e-4 ? 0.08 + normB * 0.48 : 0.0;
+          }
+          if (lampHaloSprite) {
+            const haloOp = isClosed && I > 1e-4 ? 0.12 + normB * 0.78 : 0.0;
+            (lampHaloSprite.material as THREE.SpriteMaterial).opacity = haloOp;
+            const haloScale = (isReal ? 0.85 : 1.15) + normB * (isReal ? 0.85 : 1.35);
+            lampHaloSprite.scale.set(haloScale, haloScale, 1);
+          }
         }
       } else if (labId === 'dipole-rc') {
         generator.setVoltage(params.E);
