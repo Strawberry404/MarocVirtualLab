@@ -11,6 +11,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('pedagogicalCoach')) return 'data-coach';
           if (
             id.includes('Pedagogy') ||
             id.includes('courseSheetsData') ||

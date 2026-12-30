@@ -24,20 +24,22 @@ import {
   Share2,
   Sliders,
   Sun,
+  Target,
   Timer,
   Trophy,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
 import type { LabPedagogy } from './labs/pedagogyData';
 import { LabDefinition, LabMode, Lang } from './types/lab';
 import type { StudentProfile, UserRole } from './components/WelcomeScreen';
 import { BrandLogo } from './components/BrandLogo';
-import { isSoundEnabled, playClick, playVictory, setSoundEnabled } from './utils/soundFx';
+import type { CoachToastMessage, LabObjectivePlan } from './data/pedagogicalCoach';
+import { isSoundEnabled, playClick, playSuccess, playVictory, setSoundEnabled } from './utils/soundFx';
 
 // Lazy-loaded components
+const CoachingToast = lazy(() => import('./components/CoachingToast').then((m) => ({ default: m.CoachingToast })));
 const ChartPanel = lazy(() => import('./components/ChartPanel').then((m) => ({ default: m.ChartPanel })));
 const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 const ClassCoursesView = lazy(() => import('./components/ClassCoursesView').then((m) => ({ default: m.ClassCoursesView })));
@@ -68,10 +70,17 @@ type AppScreen = 'welcome' | 'courses' | 'lab' | 'overview';
 type InspectorTab = 'manipulate' | 'course' | 'notebook';
 type AppTheme = 'light' | 'dark';
 
+type PendingLabRoute = {
+  labId: string;
+  mode: LabMode;
+  hide?: boolean;
+  sharedParams?: Record<string, number>;
+};
+
 type ParsedRoute =
   | { screen: 'welcome'; invalid?: true }
   | { screen: 'courses'; level: string }
-  | { screen: 'lab'; lab: LabDefinition; mode: LabMode; hide?: boolean; sharedParams?: Record<string, number> }
+  | ({ screen: 'lab' } & PendingLabRoute)
   | { screen: 'overview' };
 
 function safeDecode(s: string): string {
@@ -111,8 +120,7 @@ function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
   }
   if (lower.startsWith('/lab/')) {
     const rawId = safeDecode(trimmed.slice('/lab/'.length).split('/')[0] || '');
-    const lab = ALL_LABS.find((l) => l.id === rawId || l.id.toLowerCase() === rawId.toLowerCase());
-    if (lab) {
+    if (rawId) {
       const qs = new URLSearchParams(search);
       const mode: LabMode = qs.get('mode') === 'real' ? 'real' : 'lab';
       const hide = qs.get('hide') === '1';
@@ -130,7 +138,7 @@ function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
           // ignore invalid shared params
         }
       }
-      return { screen: 'lab', lab, mode, hide, sharedParams };
+      return { screen: 'lab', labId: rawId, mode, hide, sharedParams };
     }
   }
   return { screen: 'welcome', invalid: true };
@@ -206,6 +214,41 @@ function inferCycle(level: string): 'Primaire' | 'Collège' | 'Lycée' {
   if (level.endsWith('AP')) return 'Primaire';
   if (level.endsWith('AC')) return 'Collège';
   return 'Lycée';
+}
+
+function getOfficialFileFallback(lab: LabDefinition): string {
+  const lv = lab.levels[lab.levels.length - 1]?.toLowerCase() || '2bac';
+  if (['1ap', '2ap', '3ap', '4ap', '5ap', '6ap'].includes(lv)) return `docs/curriculum/primaire/${lv}.md`;
+  if (['1ac', '2ac', '3ac'].includes(lv)) return `docs/curriculum/college/${lv}.md`;
+  return `docs/curriculum/lycee/${lv}.md`;
+}
+
+type LabsModule = typeof import('./labs');
+let labsModulePromise: Promise<LabsModule> | null = null;
+let cachedLabsModule: LabsModule | null = null;
+
+function loadLabsModule(): Promise<LabsModule> {
+  if (!labsModulePromise) {
+    labsModulePromise = import('./labs').then((mod) => {
+      cachedLabsModule = mod;
+      return mod;
+    });
+  }
+  return labsModulePromise;
+}
+
+type CoachModule = typeof import('./data/pedagogicalCoach');
+let coachModulePromise: Promise<CoachModule> | null = null;
+let cachedCoachModule: CoachModule | null = null;
+
+function loadCoachModule(): Promise<CoachModule> {
+  if (!coachModulePromise) {
+    coachModulePromise = import('./data/pedagogicalCoach').then((mod) => {
+      cachedCoachModule = mod;
+      return mod;
+    });
+  }
+  return coachModulePromise;
 }
 
 type PedagogyModule = typeof import('./labs/pedagogyData');
@@ -328,13 +371,11 @@ export default function App() {
   );
   const [projectorMode, setProjectorMode] = useState(false);
   const [pedagogyMod, setPedagogyMod] = useState<PedagogyModule | null>(() => cachedPedagogyModule);
+  const [coachMod, setCoachMod] = useState<CoachModule | null>(() => cachedCoachModule);
+  const [totalLabsCount, setTotalLabsCount] = useState<number>(() => cachedLabsModule?.ALL_LABS.length ?? 100);
   const [shareToast, setShareToast] = useState<{ text: string } | null>(null);
   const shareTimerRef = useRef<number | null>(null);
-  const pendingRealPresetRef = useRef<{ labId: string; sharedParams?: Record<string, number> } | null>(
-    initialRoute.screen === 'lab' && initialRoute.mode === 'real'
-      ? { labId: initialRoute.lab.id, sharedParams: initialRoute.sharedParams }
-      : null
-  );
+  const pendingRealPresetRef = useRef<{ labId: string; sharedParams?: Record<string, number> } | null>(null);
 
   const viewportBoxRef = useRef<HTMLDivElement>(null);
   const screenshotFnRef = useRef<(() => string | null) | null>(null);
@@ -359,7 +400,7 @@ export default function App() {
 
   const handleCapturePng = () => {
     const dataUrl = screenshotFnRef.current?.();
-    if (!dataUrl) return;
+    if (!dataUrl || !activeLab) return;
     playClick();
     const a = document.createElement('a');
     a.href = dataUrl;
@@ -385,18 +426,22 @@ export default function App() {
     if (next) playClick();
   };
 
-  const initialLab =
+  const [activeLab, setActiveLab] = useState<LabDefinition | null>(null);
+  const [pendingLabRoute, setPendingLabRoute] = useState<PendingLabRoute | null>(() =>
     initialRoute.screen === 'lab'
-      ? initialRoute.lab
-      : ALL_LABS.find((l) => l.id === 'dipole-rc') || ALL_LABS[0];
-  const [activeLab, setActiveLab] = useState<LabDefinition>(initialLab);
-  const [params, setParams] = useState<Record<string, number>>(() => {
-    const base = getDefaultParams(initialLab);
-    if (initialRoute.screen === 'lab' && initialRoute.sharedParams) {
-      return { ...base, ...initialRoute.sharedParams };
-    }
-    return base;
-  });
+      ? {
+          labId: initialRoute.labId,
+          mode: initialRoute.mode,
+          hide: initialRoute.hide,
+          sharedParams: initialRoute.sharedParams,
+        }
+      : null
+  );
+  const [params, setParams] = useState<Record<string, number>>(() =>
+    initialRoute.screen === 'lab' && initialRoute.sharedParams
+      ? { ...initialRoute.sharedParams }
+      : {}
+  );
   const [playing, setPlaying] = useState(true);
   const [resetSignal, setResetSignal] = useState(0);
   const [cameraResetSignal, setCameraResetSignal] = useState(0);
@@ -406,7 +451,7 @@ export default function App() {
   const currentLevel = profile?.level ?? '2BAC';
   const currentStream = profile?.stream ?? 'PC';
 
-  // True lazy-loading of 646 kB pedagogyData ONLY when entering a 3D lab
+  // True lazy-loading of pedagogyData & pedagogicalCoach ONLY when entering a 3D lab
   useEffect(() => {
     if (screen !== 'lab' || pedagogyMod) return;
     let cancelled = false;
@@ -418,9 +463,20 @@ export default function App() {
     };
   }, [screen, pedagogyMod]);
 
+  useEffect(() => {
+    if (screen !== 'lab' || coachMod) return;
+    let cancelled = false;
+    loadCoachModule().then((mod) => {
+      if (!cancelled) setCoachMod(mod);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [screen, coachMod]);
+
   // Apply realWorld presetParams once pedagogyData finishes loading on a direct real-mode lab open
   useEffect(() => {
-    if (!pedagogyMod || !pendingRealPresetRef.current) return;
+    if (!pedagogyMod || !pendingRealPresetRef.current || !activeLab) return;
     const pending = pendingRealPresetRef.current;
     pendingRealPresetRef.current = null;
     if (pending.labId !== activeLab.id || labMode !== 'real') return;
@@ -455,8 +511,8 @@ export default function App() {
     playClick();
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
     const shortText = isAr
-      ? 'المختبر الافتراضي 3D — 80 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
-      : 'Maroc VirtualLab 3D — 80 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
+      ? `المختبر الافتراضي 3D — ${totalLabsCount} تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)`
+      : `Maroc VirtualLab 3D — ${totalLabsCount} expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)`;
     const fullMessage = `${shortText} : ${shareUrl}`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -499,6 +555,7 @@ export default function App() {
       syncUrl: boolean,
       opts?: { hide?: boolean; sharedParams?: Record<string, number> }
     ) => {
+      setPendingLabRoute(null);
       setActiveLab(lab);
       setLabMode(mode);
       let baseParams = getDefaultParams(lab);
@@ -542,6 +599,35 @@ export default function App() {
     []
   );
 
+  // Lazily resolve direct /lab/:id visits or popstate lab routes without bundling ./labs on /home
+  useEffect(() => {
+    if (!pendingLabRoute) return;
+    let cancelled = false;
+    const target = pendingLabRoute;
+    loadLabsModule().then((mod) => {
+      if (cancelled) return;
+      setTotalLabsCount(mod.ALL_LABS.length);
+      const lab = mod.ALL_LABS.find(
+        (l) => l.id === target.labId || l.id.toLowerCase() === target.labId.toLowerCase()
+      );
+      if (lab) {
+        openLabInternal(lab, target.mode, false, {
+          hide: target.hide,
+          sharedParams: target.sharedParams,
+        });
+      } else {
+        setPendingLabRoute(null);
+        setActiveLab(null);
+        setHideResults(false);
+        setScreen('welcome');
+        pushBrowserUrl('/', true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingLabRoute, openLabInternal]);
+
   // Sync with Browser Back / Forward navigation
   useEffect(() => {
     const handlePopState = () => {
@@ -552,12 +638,15 @@ export default function App() {
       setShowSearchModal(false);
       setShowProgressModal(false);
       if (route.screen === 'welcome') {
+        setPendingLabRoute(null);
         setHideResults(false);
         setScreen('welcome');
       } else if (route.screen === 'overview') {
+        setPendingLabRoute(null);
         setHideResults(false);
         setScreen('overview');
       } else if (route.screen === 'courses') {
+        setPendingLabRoute(null);
         setHideResults(false);
         setProfile((prev) => {
           if (prev && prev.level === route.level) return prev;
@@ -577,7 +666,10 @@ export default function App() {
         });
         setScreen('courses');
       } else if (route.screen === 'lab') {
-        openLabInternal(route.lab, route.mode, false, {
+        setScreen('lab');
+        setPendingLabRoute({
+          labId: route.labId,
+          mode: route.mode,
           hide: route.hide,
           sharedParams: route.sharedParams,
         });
@@ -586,10 +678,11 @@ export default function App() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [openLabInternal]);
+  }, []);
 
   const handleStartFromWelcome = (nextProfile: StudentProfile) => {
     saveProfile(nextProfile);
+    setPendingLabRoute(null);
     setHideResults(false);
     setProjectorMode(false);
     setScreen('courses');
@@ -621,7 +714,8 @@ export default function App() {
     }
   };
 
-  const pedagogy = useMemo<LabPedagogy>(() => {
+  const pedagogy = useMemo<LabPedagogy | null>(() => {
+    if (!activeLab) return null;
     if (!pedagogyMod) return buildFallbackPedagogy(activeLab);
     return pedagogyMod.getLabPedagogy(
       activeLab.id,
@@ -642,6 +736,7 @@ export default function App() {
   };
 
   const switchLabMode = (mode: LabMode) => {
+    if (!activeLab || !pedagogy) return;
     setLabMode(mode);
     setResetSignal((n) => n + 1);
     setSimTime(0);
@@ -654,15 +749,206 @@ export default function App() {
   };
 
   const safeParams = useMemo(
-    () => ({ ...getDefaultParams(activeLab), ...params }),
+    () => (activeLab ? { ...getDefaultParams(activeLab), ...params } : {}),
     [activeLab, params]
   );
 
-  const computed = useMemo(() => activeLab.compute(safeParams, simTime), [activeLab, safeParams, simTime]);
-  const goalCheck = labMode === 'real' && pedagogy.realWorld.checkGoal ? pedagogy.realWorld.checkGoal(safeParams) : null;
+  const computed = useMemo(
+    () => (activeLab ? activeLab.compute(safeParams, simTime) : null),
+    [activeLab, safeParams, simTime]
+  );
+  const goalCheck =
+    labMode === 'real' && pedagogy?.realWorld.checkGoal ? pedagogy.realWorld.checkGoal(safeParams) : null;
+
+  // Guided Pedagogical Objectives & Non-Blocking Live Coaching Toasts
+  const coachScopeKey = activeLab ? `${activeLab.id}:${labMode}` : '';
+  const [activeCoachScope, setActiveCoachScope] = useState(coachScopeKey);
+  const [touchedKeys, setTouchedKeys] = useState<Set<string>>(() => new Set());
+  const [extremeHits, setExtremeHits] = useState<Set<string>>(() => new Set());
+  const [achievedStepIds, setAchievedStepIds] = useState<Set<string>>(() => new Set());
+  const [coachToast, setCoachToast] = useState<CoachToastMessage | null>(null);
+  const lastToastIdRef = useRef<string>('');
+  const toastTimerRef = useRef<number | null>(null);
+  const debounceCoachRef = useRef<number | null>(null);
+  const masteryCelebratedRef = useRef<string>('');
+
+  // Reset coaching discovery state when switching lab or mode
+  useEffect(() => {
+    setTouchedKeys(new Set());
+    setExtremeHits(new Set());
+    setAchievedStepIds(new Set());
+    setCoachToast(null);
+    lastToastIdRef.current = '';
+    masteryCelebratedRef.current = '';
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    if (debounceCoachRef.current) window.clearTimeout(debounceCoachRef.current);
+    setActiveCoachScope(coachScopeKey);
+  }, [coachScopeKey]);
+
+  const showCoachToast = useCallback((msg: CoachToastMessage) => {
+    if (lastToastIdRef.current === msg.id) return;
+    lastToastIdRef.current = msg.id;
+    setCoachToast(msg);
+    if (msg.kind === 'discovery') playSuccess();
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setCoachToast((curr) => (curr?.id === msg.id ? null : curr));
+      if (lastToastIdRef.current === msg.id) lastToastIdRef.current = '';
+    }, 4500);
+  }, []);
+
+  const handleParamChange = useCallback(
+    (key: string, value: number) => {
+      if (!activeLab) return;
+      const nextParams = { ...safeParams, [key]: value };
+      setParams((prev) => ({ ...prev, [key]: value }));
+
+      setTouchedKeys((prev) => {
+        if (prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+
+      const pDef = activeLab.params.find((p) => p.key === key);
+      if (pDef && pDef.type !== 'select' && pDef.max > pDef.min) {
+        const ratio = (value - pDef.min) / (pDef.max - pDef.min);
+        if (ratio <= 0.25 || ratio >= 0.75) {
+          const tag = ratio <= 0.25 ? `${key}:low` : `${key}:high`;
+          setExtremeHits((prev) => {
+            if (prev.has(tag)) return prev;
+            const next = new Set(prev);
+            next.add(tag);
+            return next;
+          });
+        }
+      }
+
+      if (debounceCoachRef.current) window.clearTimeout(debounceCoachRef.current);
+      if (pDef?.type === 'select') {
+        const coach = cachedCoachModule ?? coachMod;
+        const msg = coach?.evaluateCoachingToast(activeLab, key, value, nextParams);
+        if (msg) showCoachToast(msg);
+      } else {
+        debounceCoachRef.current = window.setTimeout(() => {
+          const coach = cachedCoachModule ?? coachMod;
+          const msg = coach?.evaluateCoachingToast(activeLab, key, value, nextParams);
+          if (msg) showCoachToast(msg);
+        }, 120);
+      }
+    },
+    [activeLab, safeParams, coachMod, showCoachToast]
+  );
+
+  const handleApplyScenario = useCallback(
+    (scenarioParams: Record<string, number>) => {
+      if (!activeLab) return;
+      const nextParams = { ...getDefaultParams(activeLab), ...scenarioParams };
+      setParams({ ...scenarioParams });
+      setResetSignal((n) => n + 1);
+      const keys = Object.keys(scenarioParams);
+      setTouchedKeys((prev) => {
+        const next = new Set(prev);
+        keys.forEach((k) => next.add(k));
+        return next;
+      });
+      const newExtremeTags: string[] = [];
+      for (const k of keys) {
+        const pDef = activeLab.params.find((p) => p.key === k);
+        if (pDef && pDef.type !== 'select' && pDef.max > pDef.min) {
+          const ratio = (scenarioParams[k] - pDef.min) / (pDef.max - pDef.min);
+          if (ratio <= 0.25 || ratio >= 0.75) {
+            newExtremeTags.push(ratio <= 0.25 ? `${k}:low` : `${k}:high`);
+          }
+        }
+      }
+      if (newExtremeTags.length > 0) {
+        setExtremeHits((prev) => {
+          let changed = false;
+          for (const tag of newExtremeTags) {
+            if (!prev.has(tag)) {
+              changed = true;
+              break;
+            }
+          }
+          if (!changed) return prev;
+          const next = new Set(prev);
+          newExtremeTags.forEach((tag) => next.add(tag));
+          return next;
+        });
+      }
+      const coach = cachedCoachModule ?? coachMod;
+      for (const k of keys) {
+        const msg = coach?.evaluateCoachingToast(activeLab, k, scenarioParams[k], nextParams);
+        if (msg) {
+          showCoachToast(msg);
+          break;
+        }
+      }
+    },
+    [activeLab, coachMod, showCoachToast]
+  );
+
+  const objectivePlan = useMemo<LabObjectivePlan | null>(
+    () => (activeLab && coachMod ? coachMod.getLabObjectivePlan(activeLab) : null),
+    [activeLab, coachMod]
+  );
+
+  // Persist discovery steps cumulatively so visiting -12°C then 110°C keeps both checked!
+  useEffect(() => {
+    if (!activeLab || activeCoachScope !== coachScopeKey || labMode !== 'lab' || !objectivePlan) return;
+    const newlyDone: string[] = [];
+    for (const s of objectivePlan.steps) {
+      if (!achievedStepIds.has(s.id) && s.check(safeParams, touchedKeys, extremeHits)) {
+        newlyDone.push(s.id);
+      }
+    }
+    if (newlyDone.length > 0) {
+      setAchievedStepIds((prev) => {
+        const next = new Set(prev);
+        newlyDone.forEach((id) => next.add(id));
+        return next;
+      });
+    }
+  }, [activeLab, activeCoachScope, coachScopeKey, labMode, objectivePlan, safeParams, touchedKeys, extremeHits, achievedStepIds]);
+
+  const stepStates = useMemo(
+    () =>
+      objectivePlan && activeCoachScope === coachScopeKey
+        ? objectivePlan.steps.map((s) => ({
+            ...s,
+            done: achievedStepIds.has(s.id) || s.check(safeParams, touchedKeys, extremeHits),
+          }))
+        : objectivePlan
+          ? objectivePlan.steps.map((s) => ({ ...s, done: false }))
+          : [],
+    [objectivePlan, activeCoachScope, coachScopeKey, safeParams, touchedKeys, extremeHits, achievedStepIds]
+  );
+  const doneStepsCount = stepStates.filter((s) => s.done).length;
 
   useEffect(() => {
-    if (goalCheck?.passed && !completedIds.includes(activeLab.id)) {
+    if (!activeLab || activeCoachScope !== coachScopeKey || labMode !== 'lab') return;
+    if (doneStepsCount === stepStates.length && stepStates.length > 0) {
+      if (masteryCelebratedRef.current !== coachScopeKey) {
+        masteryCelebratedRef.current = coachScopeKey;
+        showCoachToast({
+          id: `mastery-${activeLab.id}`,
+          kind: 'discovery',
+          title: {
+            fr: '🎯 Objectif du cours maîtrisé (3/3) !',
+            ar: '🎯 تم إتقان هدف الدرس (3/3)!',
+          },
+          body: {
+            fr: 'Bravo ! Tu as vérifié la loi de ce TP. Passe maintenant au mode « Application Réelle » pour relever le défi.',
+            ar: 'أحسنت! لقد تحققت من قانون هذه التجربة. انتقل الآن إلى وضع «تطبيق واقعي» لخوض التحدي.',
+          },
+        });
+      }
+    }
+  }, [activeLab, activeCoachScope, coachScopeKey, labMode, doneStepsCount, stepStates.length, showCoachToast]);
+
+  useEffect(() => {
+    if (activeLab && goalCheck?.passed && !completedIds.includes(activeLab.id)) {
       playVictory();
       const next = [...completedIds, activeLab.id];
       setCompletedIds(next);
@@ -672,7 +958,7 @@ export default function App() {
         // ignore
       }
     }
-  }, [goalCheck?.passed, activeLab.id, completedIds]);
+  }, [goalCheck?.passed, activeLab, completedIds]);
 
   if (screen === 'welcome') {
     return (
@@ -707,6 +993,7 @@ export default function App() {
           {screen === 'lab' || screen === 'overview' ? (
             <button
               onClick={() => {
+                setPendingLabRoute(null);
                 setProjectorMode(false);
                 setScreen('courses');
                 pushBrowserUrl(`/cours/${currentLevel.toLowerCase()}`);
@@ -720,6 +1007,7 @@ export default function App() {
 
           <button
             onClick={() => {
+              setPendingLabRoute(null);
               setScreen('welcome');
               pushBrowserUrl('/');
             }}
@@ -765,7 +1053,7 @@ export default function App() {
             title={isAr ? 'مساري العلمي والشهادة' : 'Mon Parcours & Attestation'}
           >
             <Trophy className="h-3.5 w-3.5 text-amber-500" />
-            <span className="hidden font-mono text-[11px] xl:inline">{completedIds.length}/{ALL_LABS.length}</span>
+            <span className="hidden font-mono text-[11px] xl:inline">{completedIds.length}/{totalLabsCount}</span>
           </button>
 
           {/* Mobile compact Role Toggle (< md) */}
@@ -932,7 +1220,11 @@ export default function App() {
           </div>
         )}
 
-        {screen === 'lab' && (
+        {screen === 'lab' && (!activeLab || !pedagogy || !computed || pendingLabRoute) && (
+          <PageLoader lang={lang} />
+        )}
+
+        {screen === 'lab' && activeLab && pedagogy && computed && !pendingLabRoute && (
           <div className="flex h-full flex-col md:flex-row">
             {/* Spacious 3D Viewport (~65–72% width even on scaled laptops!) */}
             <div className="relative flex min-h-[300px] min-w-0 flex-1 flex-col overflow-hidden">
@@ -1061,7 +1353,12 @@ export default function App() {
                     hideLabels={hideResults}
                     resetSignal={resetSignal}
                     cameraResetSignal={cameraResetSignal}
-                    createScene={() => createSceneForLab(activeLab, labMode)}
+                    createScene={() =>
+                      loadLabsModule().then((m) => {
+                        setTotalLabsCount(m.ALL_LABS.length);
+                        return m.createSceneForLab(activeLab, labMode);
+                      })
+                    }
                     onSimTime={setSimTime}
                     onScreenshotReady={(fn) => {
                       screenshotFnRef.current = fn;
@@ -1086,6 +1383,16 @@ export default function App() {
                   <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
                     {computed.statusNote[lang].replace(/\u20D7/g, '')}
                   </div>
+                )}
+
+                {coachToast && (
+                  <Suspense fallback={null}>
+                    <CoachingToast
+                      message={coachToast}
+                      lang={lang}
+                      onDismiss={() => setCoachToast(null)}
+                    />
+                  </Suspense>
                 )}
 
                 <div className="pointer-events-none absolute bottom-2.5 end-3 rounded-lg bg-white/85 px-2.5 py-1 text-[10px] font-medium text-slate-600 shadow-sm backdrop-blur dark:bg-[#0b1020]/75 dark:text-slate-400 dark:shadow-none">
@@ -1141,6 +1448,60 @@ export default function App() {
               <div className="flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden p-4">
                 {inspectorTab === 'manipulate' && (
                   <>
+                    {/* Guided Pedagogical Objective Card (Mode Labo) */}
+                    {labMode === 'lab' && objectivePlan && (
+                      <div className="space-y-2 rounded-xl border border-sky-200/90 bg-gradient-to-br from-sky-50/90 via-white to-emerald-50/60 p-3 text-xs shadow-sm dark:border-sky-500/30 dark:from-sky-500/10 dark:via-[#0d1426] dark:to-emerald-500/10">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="inline-flex items-center gap-1.5 font-bold text-sky-800 dark:text-sky-300">
+                            <Target className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                            <span>{isAr ? 'هدف التجربة في الدرس' : 'Objectif du cours'}</span>
+                          </div>
+                          <span
+                            dir="ltr"
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                              doneStepsCount === stepStates.length
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-300'
+                                : 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300'
+                            }`}
+                          >
+                            {doneStepsCount}/{stepStates.length}
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">
+                          {objectivePlan.mission[lang]}
+                        </p>
+                        <ul className="space-y-1">
+                          {stepStates.map((st) => (
+                            <li
+                              key={st.id}
+                              className={`flex items-start gap-1.5 text-[11px] transition-colors ${
+                                st.done
+                                  ? 'font-medium text-emerald-700 dark:text-emerald-300'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              <CheckCircle2
+                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                  st.done ? 'text-emerald-500' : 'text-slate-300 dark:text-slate-600'
+                                }`}
+                              />
+                              <span>{st.label[lang]}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {doneStepsCount === stepStates.length && (
+                          <button
+                            type="button"
+                            onClick={() => switchLabMode('real')}
+                            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                          >
+                            <Globe2 className="h-3.5 w-3.5" />
+                            {isAr ? 'ممتاز! جرّب الآن التطبيق الواقعي' : 'Bravo ! Passer au défi Application Réelle'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* Compact Real-World Challenge Banner (only in Application Réelle mode) */}
                     {labMode === 'real' && (
                       <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-500/40 dark:bg-amber-500/10">
@@ -1207,7 +1568,7 @@ export default function App() {
                               {p.options.map((opt) => (
                                 <button
                                   key={opt.value}
-                                  onClick={() => setParams((prev) => ({ ...prev, [p.key]: opt.value }))}
+                                  onClick={() => handleParamChange(p.key, opt.value)}
                                   className={`flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
                                     safeParams[p.key] === opt.value
                                       ? 'bg-sky-100 text-sky-800 ring-1 ring-sky-400/60 dark:bg-sky-500/25 dark:text-sky-200 dark:ring-sky-500/50'
@@ -1226,9 +1587,7 @@ export default function App() {
                               max={p.max}
                               step={p.step}
                               value={safeParams[p.key]}
-                              onChange={(e) =>
-                                setParams((prev) => ({ ...prev, [p.key]: parseFloat(e.target.value) }))
-                              }
+                              onChange={(e) => handleParamChange(p.key, parseFloat(e.target.value))}
                             />
                           )}
                         </div>
@@ -1240,10 +1599,7 @@ export default function App() {
                       {activeLab.scenarios.map((sc) => (
                         <button
                           key={sc.id}
-                          onClick={() => {
-                            setParams({ ...sc.params });
-                            setResetSignal((n) => n + 1);
-                          }}
+                          onClick={() => handleApplyScenario(sc.params)}
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm shadow-slate-200/40 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0d1426] dark:text-slate-300 dark:shadow-none dark:hover:border-sky-500/50 dark:hover:bg-[#0d1426] dark:hover:text-sky-300"
                         >
                           {sc.label[lang]}
@@ -1350,7 +1706,7 @@ export default function App() {
         )}
       </main>
 
-      {showCourseModal && (
+      {showCourseModal && activeLab && pedagogy && (
         <div className="light-adaptive-panel contents">
           <Suspense fallback={null}>
             <CourseModal

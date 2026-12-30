@@ -919,7 +919,7 @@ export const WAVE6_COLLEGE_LABS: LabDefinition[] = [
             accent: 'sky',
           },
           {
-            label: { fr: 'Vitesse passager en km/h', ar: 'سرعة المسافر بـ km/h' },
+            label: { fr: 'Vitesse (km/h)', ar: 'سرعة المسافر بـ km/h' },
             symbol: 'v_km/h',
             value: (vPassSelected * 3.6).toFixed(1),
             unit: 'km/h',

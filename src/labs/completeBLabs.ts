@@ -179,7 +179,7 @@ export const COMPLETE_B_LABS: LabDefinition[] = [
     curriculumId: '2ac-chim-lois-reaction-chimique',
     batch: 4,
     cycle: 'Collège',
-    levels: ['2AC'],
+    levels: ['6AP', '2AC'],
     streams: ['Commun'],
     semester: 'S1',
     domain: 'Chimie',

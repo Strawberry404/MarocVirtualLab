@@ -255,7 +255,7 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
     // Borosilicate glass beaker on pan
     const beakerR = 0.64;
     const beakerH = 1.65;
-    const glassMat = createGlassMaterial(0xdbeafe, 0.24);
+    const glassMat = createGlassMaterial(1.52, 0xdbeafe, 0.24);
     const beakerWall = new THREE.Mesh(
       new THREE.CylinderGeometry(beakerR, beakerR * 0.96, beakerH, 36, 1, true),
       glassMat
@@ -974,7 +974,7 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
     });
 
     const tubeXs = [-2.1, -0.7, 0.7, 2.1];
-    const glassMat = createGlassMaterial(0xdbeafe, 0.24);
+    const glassMat = createGlassMaterial(1.52, 0xdbeafe, 0.24);
     const cleanIronColor = new THREE.Color(0xcbd5e1);
     const rustColor = new THREE.Color(0x9a3412);
     const deepRustColor = new THREE.Color(0x7c2d12);
@@ -1123,15 +1123,15 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
     // Top status label below HUD pill
     const lblStatus = createDynamicLabel('Air humide · 10 jours · 42% rouille', '#f59e0b');
     lblStatus.sprite.scale.set(2.4, 0.4, 1);
-    lblStatus.sprite.position.set(0, tableY + 3.72, 0);
+    lblStatus.sprite.position.set(0, tableY + 3.55, 0);
     scene.add(lblStatus.sprite);
 
     const RATES = [0, 0, 0.055, 0.135];
 
     return {
       scene,
-      cameraPos: [0, 2.55, 6.8] as [number, number, number],
-      targetPos: [0, 1.55, 0] as [number, number, number],
+      cameraPos: [0, 2.7, 7.6] as [number, number, number],
+      targetPos: [0, 1.65, 0] as [number, number, number],
       update: (_dt: number, elapsed: number, params: Record<string, number>) => {
         const envIdx = Math.round(params.environment ?? 2);
         const days = Math.max(0, Math.min(30, params.days ?? 10));
@@ -1270,7 +1270,7 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
   const hullWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.3, metalness: 0.25 });
   const stripeRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.2 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 });
-  const windowGlass = createGlassMaterial(0xbae6fd, 0.22);
+  const windowGlass = createGlassMaterial(1.52, 0xbae6fd, 0.22);
 
   // Chassis & floor
   const floor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 1.38), darkMetal);

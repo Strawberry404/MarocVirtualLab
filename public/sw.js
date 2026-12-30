@@ -1,5 +1,5 @@
-const CACHE_NAME = 'maroc-virtuallab-v2';
-const APP_SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.json'];
+const CACHE_NAME = 'maroc-virtuallab-v3';
+const APP_SHELL = ['/', '/index.html', '/favicon.svg', '/icon-192.png', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -106,7 +106,13 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+        const contentType = response.headers.get('content-type') || '';
+        if (
+          response &&
+          response.status === 200 &&
+          response.type === 'basic' &&
+          !contentType.includes('text/html')
+        ) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
         }
