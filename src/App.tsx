@@ -24,6 +24,7 @@ import {
   Share2,
   Sliders,
   Sun,
+  Target,
   Timer,
   Trophy,
   Volume2,
@@ -35,7 +36,9 @@ import type { LabPedagogy } from './labs/pedagogyData';
 import { LabDefinition, LabMode, Lang } from './types/lab';
 import type { StudentProfile, UserRole } from './components/WelcomeScreen';
 import { BrandLogo } from './components/BrandLogo';
-import { isSoundEnabled, playClick, playVictory, setSoundEnabled } from './utils/soundFx';
+import { CoachingToast } from './components/CoachingToast';
+import { CoachToastMessage, evaluateCoachingToast, getLabObjectivePlan } from './data/pedagogicalCoach';
+import { isSoundEnabled, playClick, playSuccess, playVictory, setSoundEnabled } from './utils/soundFx';
 
 // Lazy-loaded components
 const ChartPanel = lazy(() => import('./components/ChartPanel').then((m) => ({ default: m.ChartPanel })));
@@ -661,6 +664,150 @@ export default function App() {
   const computed = useMemo(() => activeLab.compute(safeParams, simTime), [activeLab, safeParams, simTime]);
   const goalCheck = labMode === 'real' && pedagogy.realWorld.checkGoal ? pedagogy.realWorld.checkGoal(safeParams) : null;
 
+  // Guided Pedagogical Objectives & Non-Blocking Live Coaching Toasts
+  const [touchedKeys, setTouchedKeys] = useState<Set<string>>(() => new Set());
+  const [extremeHits, setExtremeHits] = useState<Set<string>>(() => new Set());
+  const [achievedStepIds, setAchievedStepIds] = useState<Set<string>>(() => new Set());
+  const [coachToast, setCoachToast] = useState<CoachToastMessage | null>(null);
+  const lastToastIdRef = useRef<string>('');
+  const toastTimerRef = useRef<number | null>(null);
+  const debounceCoachRef = useRef<number | null>(null);
+  const masteryCelebratedRef = useRef<string>('');
+
+  // Reset coaching discovery state when switching lab
+  useEffect(() => {
+    setTouchedKeys(new Set());
+    setExtremeHits(new Set());
+    setAchievedStepIds(new Set());
+    setCoachToast(null);
+    lastToastIdRef.current = '';
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    if (debounceCoachRef.current) window.clearTimeout(debounceCoachRef.current);
+  }, [activeLab.id, labMode]);
+
+  const showCoachToast = useCallback((msg: CoachToastMessage) => {
+    if (lastToastIdRef.current === msg.id) return;
+    lastToastIdRef.current = msg.id;
+    setCoachToast(msg);
+    if (msg.kind === 'discovery') playSuccess();
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setCoachToast((curr) => (curr?.id === msg.id ? null : curr));
+      if (lastToastIdRef.current === msg.id) lastToastIdRef.current = '';
+    }, 4500);
+  }, []);
+
+  const handleParamChange = useCallback(
+    (key: string, value: number) => {
+      const nextParams = { ...safeParams, [key]: value };
+      setParams((prev) => ({ ...prev, [key]: value }));
+
+      setTouchedKeys((prev) => {
+        if (prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
+
+      const pDef = activeLab.params.find((p) => p.key === key);
+      if (pDef && pDef.type !== 'select' && pDef.max > pDef.min) {
+        const ratio = (value - pDef.min) / (pDef.max - pDef.min);
+        if (ratio <= 0.25 || ratio >= 0.75) {
+          const tag = ratio <= 0.25 ? `${key}:low` : `${key}:high`;
+          setExtremeHits((prev) => {
+            if (prev.has(tag)) return prev;
+            const next = new Set(prev);
+            next.add(tag);
+            return next;
+          });
+        }
+      }
+
+      if (debounceCoachRef.current) window.clearTimeout(debounceCoachRef.current);
+      if (pDef?.type === 'select') {
+        const msg = evaluateCoachingToast(activeLab, key, value, nextParams);
+        if (msg) showCoachToast(msg);
+      } else {
+        debounceCoachRef.current = window.setTimeout(() => {
+          const msg = evaluateCoachingToast(activeLab, key, value, nextParams);
+          if (msg) showCoachToast(msg);
+        }, 120);
+      }
+    },
+    [activeLab, safeParams, showCoachToast]
+  );
+
+  const handleApplyScenario = useCallback(
+    (scenarioParams: Record<string, number>) => {
+      const nextParams = { ...safeParams, ...scenarioParams };
+      setParams({ ...scenarioParams });
+      setResetSignal((n) => n + 1);
+      const keys = Object.keys(scenarioParams);
+      setTouchedKeys((prev) => {
+        const next = new Set(prev);
+        keys.forEach((k) => next.add(k));
+        return next;
+      });
+      for (const k of keys) {
+        const msg = evaluateCoachingToast(activeLab, k, scenarioParams[k], nextParams);
+        if (msg) {
+          showCoachToast(msg);
+          break;
+        }
+      }
+    },
+    [activeLab, safeParams, showCoachToast]
+  );
+
+  const objectivePlan = useMemo(() => getLabObjectivePlan(activeLab), [activeLab]);
+
+  // Persist discovery steps cumulatively so visiting -12°C then 110°C keeps both checked!
+  useEffect(() => {
+    const newlyDone: string[] = [];
+    for (const s of objectivePlan.steps) {
+      if (!achievedStepIds.has(s.id) && s.check(safeParams, touchedKeys, extremeHits)) {
+        newlyDone.push(s.id);
+      }
+    }
+    if (newlyDone.length > 0) {
+      setAchievedStepIds((prev) => {
+        const next = new Set(prev);
+        newlyDone.forEach((id) => next.add(id));
+        return next;
+      });
+    }
+  }, [objectivePlan, safeParams, touchedKeys, extremeHits, achievedStepIds]);
+
+  const stepStates = useMemo(
+    () =>
+      objectivePlan.steps.map((s) => ({
+        ...s,
+        done: achievedStepIds.has(s.id) || s.check(safeParams, touchedKeys, extremeHits),
+      })),
+    [objectivePlan, safeParams, touchedKeys, extremeHits, achievedStepIds]
+  );
+  const doneStepsCount = stepStates.filter((s) => s.done).length;
+
+  useEffect(() => {
+    if (labMode === 'lab' && doneStepsCount === stepStates.length && stepStates.length > 0) {
+      if (masteryCelebratedRef.current !== activeLab.id) {
+        masteryCelebratedRef.current = activeLab.id;
+        showCoachToast({
+          id: `mastery-${activeLab.id}`,
+          kind: 'discovery',
+          title: {
+            fr: '🎯 Objectif du cours maîtrisé (3/3) !',
+            ar: '🎯 تم إتقان هدف الدرس (3/3)!',
+          },
+          body: {
+            fr: 'Bravo ! Tu as vérifié la loi de ce TP. Passe maintenant au mode « Application Réelle » pour relever le défi.',
+            ar: 'أحسنت! لقد تحققت من قانون هذه التجربة. انتقل الآن إلى وضع «تطبيق واقعي» لخوض التحدي.',
+          },
+        });
+      }
+    }
+  }, [labMode, doneStepsCount, stepStates.length, activeLab.id, showCoachToast]);
+
   useEffect(() => {
     if (goalCheck?.passed && !completedIds.includes(activeLab.id)) {
       playVictory();
@@ -1088,6 +1235,12 @@ export default function App() {
                   </div>
                 )}
 
+                <CoachingToast
+                  message={coachToast}
+                  lang={lang}
+                  onDismiss={() => setCoachToast(null)}
+                />
+
                 <div className="pointer-events-none absolute bottom-2.5 end-3 rounded-lg bg-white/85 px-2.5 py-1 text-[10px] font-medium text-slate-600 shadow-sm backdrop-blur dark:bg-[#0b1020]/75 dark:text-slate-400 dark:shadow-none">
                   {isAr ? 'اسحب للدوران • عجلة الفأرة للتكبير' : 'Glisser : orbite • Molette : zoom'}
                 </div>
@@ -1141,6 +1294,60 @@ export default function App() {
               <div className="flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden p-4">
                 {inspectorTab === 'manipulate' && (
                   <>
+                    {/* Guided Pedagogical Objective Card (Mode Labo) */}
+                    {labMode === 'lab' && (
+                      <div className="space-y-2 rounded-xl border border-sky-200/90 bg-gradient-to-br from-sky-50/90 via-white to-emerald-50/60 p-3 text-xs shadow-sm dark:border-sky-500/30 dark:from-sky-500/10 dark:via-[#0d1426] dark:to-emerald-500/10">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="inline-flex items-center gap-1.5 font-bold text-sky-800 dark:text-sky-300">
+                            <Target className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                            <span>{isAr ? 'هدف التجربة في الدرس' : 'Objectif du cours'}</span>
+                          </div>
+                          <span
+                            dir="ltr"
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                              doneStepsCount === stepStates.length
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-300'
+                                : 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300'
+                            }`}
+                          >
+                            {doneStepsCount}/{stepStates.length}
+                          </span>
+                        </div>
+                        <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">
+                          {objectivePlan.mission[lang]}
+                        </p>
+                        <ul className="space-y-1">
+                          {stepStates.map((st) => (
+                            <li
+                              key={st.id}
+                              className={`flex items-start gap-1.5 text-[11px] transition-colors ${
+                                st.done
+                                  ? 'font-medium text-emerald-700 dark:text-emerald-300'
+                                  : 'text-slate-600 dark:text-slate-400'
+                              }`}
+                            >
+                              <CheckCircle2
+                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                  st.done ? 'text-emerald-500' : 'text-slate-300 dark:text-slate-600'
+                                }`}
+                              />
+                              <span>{st.label[lang]}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {doneStepsCount === stepStates.length && (
+                          <button
+                            type="button"
+                            onClick={() => switchLabMode('real')}
+                            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                          >
+                            <Globe2 className="h-3.5 w-3.5" />
+                            {isAr ? 'ممتاز! جرّب الآن التطبيق الواقعي' : 'Bravo ! Passer au défi Application Réelle'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     {/* Compact Real-World Challenge Banner (only in Application Réelle mode) */}
                     {labMode === 'real' && (
                       <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs dark:border-amber-500/40 dark:bg-amber-500/10">
@@ -1207,7 +1414,7 @@ export default function App() {
                               {p.options.map((opt) => (
                                 <button
                                   key={opt.value}
-                                  onClick={() => setParams((prev) => ({ ...prev, [p.key]: opt.value }))}
+                                  onClick={() => handleParamChange(p.key, opt.value)}
                                   className={`flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
                                     safeParams[p.key] === opt.value
                                       ? 'bg-sky-100 text-sky-800 ring-1 ring-sky-400/60 dark:bg-sky-500/25 dark:text-sky-200 dark:ring-sky-500/50'
@@ -1226,9 +1433,7 @@ export default function App() {
                               max={p.max}
                               step={p.step}
                               value={safeParams[p.key]}
-                              onChange={(e) =>
-                                setParams((prev) => ({ ...prev, [p.key]: parseFloat(e.target.value) }))
-                              }
+                              onChange={(e) => handleParamChange(p.key, parseFloat(e.target.value))}
                             />
                           )}
                         </div>
@@ -1240,10 +1445,7 @@ export default function App() {
                       {activeLab.scenarios.map((sc) => (
                         <button
                           key={sc.id}
-                          onClick={() => {
-                            setParams({ ...sc.params });
-                            setResetSignal((n) => n + 1);
-                          }}
+                          onClick={() => handleApplyScenario(sc.params)}
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-sm shadow-slate-200/40 transition hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700 dark:border-slate-700/80 dark:bg-[#0d1426] dark:text-slate-300 dark:shadow-none dark:hover:border-sky-500/50 dark:hover:bg-[#0d1426] dark:hover:text-sky-300"
                         >
                           {sc.label[lang]}

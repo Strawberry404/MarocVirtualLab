@@ -749,8 +749,8 @@ export const WAVE6_BAC_LABS: LabDefinition[] = [
             },
           ],
           markers: [
-            { x: ni, label: `nᵢ=${ni} (${Ei.toFixed(2)} eV)`, color: '#fbbf24' },
-            { x: nf, label: `n_f=${nf} (${Ef.toFixed(2)} eV)`, color: '#34d399' },
+            { x: ni, label: `n${['₀', '₁', '₂', '₃', '₄', '₅', '₆'][ni] ?? ni} = ${Ei.toFixed(1)} eV`, color: '#fbbf24' },
+            { x: nf, label: `n${['₀', '₁', '₂', '₃', '₄', '₅', '₆'][nf] ?? nf} = ${Ef.toFixed(1)} eV`, color: '#34d399' },
           ],
         },
         statusNote: !hasTransition
@@ -888,7 +888,7 @@ export const WAVE6_BAC_LABS: LabDefinition[] = [
             accent: 'sky',
           },
           {
-            label: { fr: 'Amplitude magnétique (B₀ = E₀/c)', ar: 'وسع المجال المغنطيسي (B₀ = E₀/c)' },
+            label: { fr: 'Champ magnétique B₀', ar: 'وسع المجال المغنطيسي (B₀ = E₀/c)' },
             symbol: 'B₀',
             value: B0_nT.toFixed(1),
             unit: 'nT',
