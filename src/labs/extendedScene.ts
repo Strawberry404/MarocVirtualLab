@@ -11,6 +11,7 @@ import {
   createWaterWaveShaderMaterial,
 } from './realisticShaders';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createCurrentArrows,
   createDynamicLabel,
@@ -105,6 +106,7 @@ function createVectorArrow(
   const head = new THREE.Mesh(headGeo, mat);
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number) => {
@@ -1261,7 +1263,8 @@ export function createExtendedScene(labId: string, labMode: LabMode = 'lab') {
   // ============================================================================
   if (labId === 'work-kinetic-energy') {
     const scene = createBaseLabScene();
-    scene.add(createLabTable(10.2, 4.6));
+    // Translucent bench: near point B the weight vector P goes through it
+    scene.add(createLabTable(10.2, 4.6, 0.4));
 
     const brushedMetalTex = createBrushedMetalTexture('#94a3b8');
     const brushedDarkTex = createBrushedMetalTexture('#475569');

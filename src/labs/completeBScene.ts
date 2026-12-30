@@ -509,12 +509,12 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
     // Dynamic live labels (always scale.x >= 1.1)
     const statusLabel = createDynamicLabel('Système FERMÉ · Δm = 0,0 g', '#34d399');
     statusLabel.sprite.scale.set(2.4, 0.42, 1);
-    statusLabel.sprite.position.set(0, flaskBaseY + 3.15, flaskZ);
+    statusLabel.sprite.position.set(0, flaskBaseY + 3.4, flaskZ);
     scene.add(statusLabel.sprite);
 
     const massLabel = createDynamicLabel('m_init = 70,0 g → m_fin = 70,0 g', '#38bdf8');
     massLabel.sprite.scale.set(2.35, 0.4, 1);
-    massLabel.sprite.position.set(0, flaskBaseY + 2.65, flaskZ);
+    massLabel.sprite.position.set(0, flaskBaseY + 2.95, flaskZ);
     scene.add(massLabel.sprite);
 
     const eqLabel = createDynamicLabel('CaCO₃ + 2 HCl → CaCl₂ + H₂O + CO₂↑', '#e2e8f0');
@@ -524,8 +524,8 @@ export function createCompleteBScene(labId: string, labMode: LabMode = 'lab') {
 
     return {
       scene,
-      cameraPos: [0.3, 2.75, 5.4] as [number, number, number],
-      targetPos: [0, 1.55, 0] as [number, number, number],
+      cameraPos: [0.3, 2.9, 6.2] as [number, number, number],
+      targetPos: [0, 1.8, 0] as [number, number, number],
       update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const m1 = Math.max(5, Number.isFinite(params.mReact1) ? params.mReact1 : 20);
         const m2 = Math.max(20, Number.isFinite(params.mReact2) ? params.mReact2 : 50);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createGlassMaterial,
@@ -51,6 +52,7 @@ function createVectorArrow(
   head.castShadow = true;
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number) => {
@@ -1005,7 +1007,8 @@ export function createWave5LyceeBScene(labId: string, labMode: LabMode = 'lab') 
   // 4. NEWTON'S SECOND LAW CART — Plan incliné, photogates & vecteurs forces
   // ==========================================================================
   const scene = createBaseLabScene();
-  const table = createLabTable(9.6, 4.8);
+  // Translucent bench: at the bottom of the rail the weight vector P goes through it
+  const table = createLabTable(9.6, 4.8, 0.4);
   scene.add(table);
 
   const tableY = 0.16;
@@ -1112,7 +1115,7 @@ export function createWave5LyceeBScene(labId: string, labMode: LabMode = 'lab') 
   // Crisp labels (scale.x >= 1.1)
   const lblMain = createDynamicLabel('a = 2.76 m/s² · α = 20°', '#38bdf8');
   lblMain.sprite.scale.set(2.35, 0.4, 1);
-  lblMain.sprite.position.set(0, 3.85, 0);
+  lblMain.sprite.position.set(1.9, 4.9, 0);
 
   const lblP = createDynamicLabel('P', '#fbbf24');
   lblP.sprite.scale.set(1.15, 0.3, 1);
@@ -1134,8 +1137,8 @@ export function createWave5LyceeBScene(labId: string, labMode: LabMode = 'lab') 
 
   return {
     scene,
-    cameraPos: [0.2, 2.95, 7.6] as [number, number, number],
-    targetPos: [0.1, 1.55, 0] as [number, number, number],
+    cameraPos: [0.2, 3.6, 9.3] as [number, number, number],
+    targetPos: [0.1, 2.4, 0] as [number, number, number],
     update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
       const alphaDeg = Math.max(5, params.angle ?? 20);
       const m = Math.max(0.2, params.mass ?? 0.5);
@@ -1185,14 +1188,16 @@ export function createWave5LyceeBScene(labId: string, labMode: LabMode = 'lab') 
       // Compute world-space cart center & update 3D vectors
       cartGroup.updateWorldMatrix(true, false);
       cartGroup.getWorldPosition(cartWorldPos);
+      // Drawn in front of the cart, the rail and the photogate posts, never inside them
+      cartWorldPos.z = 0.52;
 
       normalDir.set(Math.sin(alphaRad), Math.cos(alphaRad), 0).normalize();
       slopeDownDir.set(Math.cos(alphaRad), -Math.sin(alphaRad), 0).normalize();
       slopeUpDir.copy(slopeDownDir).negate();
 
-      const forceScale = 0.16;
+      const forceScale = 0.11; // up to 20 N: P and R_N keep their true ratio and stay in view
       const lenP = Math.min(2.1, Math.max(0.55, P * forceScale));
-      const lenRn = Math.min(2.0, Math.max(0.5, Rn * forceScale));
+      const lenRn = lenP * Math.cos(alphaRad);
       const lenF = f > 0.02 ? Math.min(1.6, Math.max(0.35, f * 0.65)) : 0;
       const lenA = a > 0.02 ? Math.min(1.85, Math.max(0.4, a * 0.3)) : 0;
 

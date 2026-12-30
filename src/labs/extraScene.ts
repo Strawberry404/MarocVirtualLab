@@ -8,6 +8,7 @@ import {
   createSoftContactShadow,
 } from './realisticShaders';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createCurrentArrows,
   createDynamicLabel,
@@ -66,7 +67,18 @@ function createVerticalArrow(color: number, pointDown = true): THREE.Group {
   tip.rotation.x = pointDown ? Math.PI : 0;
   tip.position.y = dir * 1.12;
   group.add(shaft, tip);
+  addHiddenArrowGhost(group);
   return group;
+}
+
+/** Sets the length of a downward createVerticalArrow without squashing its cone head */
+function setVerticalArrowLength(arrow: THREE.Group, length: number): void {
+  const [shaft, tip] = arrow.children;
+  const headLen = 0.28;
+  const shaftLen = Math.max(0.04, length - headLen);
+  shaft.scale.y = shaftLen;
+  shaft.position.y = -shaftLen / 2;
+  tip.position.y = -(shaftLen + headLen / 2);
 }
 
 function createHorizontalArrow(color: number): THREE.Group {
@@ -84,6 +96,7 @@ function createHorizontalArrow(color: number): THREE.Group {
   tip.rotation.z = -Math.PI / 2;
   tip.position.x = 1.14;
   group.add(shaft, tip);
+  addHiddenArrowGhost(group);
   return group;
 }
 
@@ -1042,17 +1055,73 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
 
   // 5. WEIGHT & MASS — Graduated Dynamometer, Weight Vector P, Planet-Tinted Ground
   if (labId === 'weight-mass') {
-    // Planet ground disc under the apparatus (changes color with g!)
+    // Translucent planet ground (changes color with g!) so the P vector stays visible when it goes below
+    // the surface. Its top is a fine polar mesh that caves in when a heavy load presses on it.
+    const groundY = 0.13;
     const planetGroundMat = new THREE.MeshStandardMaterial({
       color: 0x1e4d3b,
       roughness: 0.85,
       metalness: 0.05,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
-    const planetDisc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.14, 36), planetGroundMat);
-    planetDisc.position.set(0, 0.06, 0);
-    planetDisc.receiveShadow = true;
-    scene.add(planetDisc);
+    const groundGeo = new THREE.RingGeometry(0.001, 4.2, 56, 64);
+    groundGeo.rotateX(-Math.PI / 2);
+    const groundTop = new THREE.Mesh(groundGeo, planetGroundMat);
+    groundTop.position.y = groundY;
+    groundTop.receiveShadow = true;
+    groundTop.renderOrder = -5;
+    const groundRim = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.4, 0.14, 56, 1, true),
+      planetGroundMat
+    );
+    groundRim.position.y = groundY - 0.07;
+    groundRim.renderOrder = -6;
+    scene.add(groundTop, groundRim);
 
+    // Concentric relief lines: flat at rest, they follow the crater when the load presses the ground
+    const reliefMat = new THREE.LineBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.22 });
+    const reliefLines = Array.from({ length: 9 }, (_, i) => {
+      const r = 0.55 + i * 0.2;
+      const pts = Array.from({ length: 65 }, (_, k) => {
+        const a = (k / 64) * Math.PI * 2;
+        return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
+      });
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), reliefMat);
+      line.position.y = groundY + 0.006;
+      line.userData.radius = r;
+      scene.add(line);
+      return line;
+    });
+
+    /** Ground height at distance r from the load axis: flat crater floor, then a raised rim of pushed-out soil */
+    const craterY = (r: number, depth: number, loadR: number) => {
+      const edge = loadR + 0.06;
+      const bowl = r <= edge ? 1 : Math.exp(-Math.pow((r - edge) / 0.2, 2));
+      const rim = Math.exp(-Math.pow((r - edge - 0.42) / 0.2, 2));
+      return depth * (0.38 * rim - bowl);
+    };
+    let shapedDepth = 0;
+    let shapedR = 0;
+    const shapeGround = (depth: number, loadR: number) => {
+      if (Math.abs(depth - shapedDepth) < 5e-4 && (depth < 5e-4 || Math.abs(loadR - shapedR) < 5e-4)) return;
+      shapedDepth = depth;
+      shapedR = loadR;
+      const pos = groundGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        pos.setY(i, craterY(Math.hypot(pos.getX(i), pos.getZ(i)), depth, loadR));
+      }
+      pos.needsUpdate = true;
+      groundGeo.computeVertexNormals();
+      reliefLines.forEach((line) => {
+        line.position.y = groundY + 0.006 + craterY(line.userData.radius as number, depth, loadR);
+      });
+    };
+
+    // The gantry is tall enough for 10 kg on Earth (98 N) to hang with its P vector clear of the ground
+    const LIFT = 1.2;
     const standMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 });
     const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.5 });
 
@@ -1064,23 +1133,23 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(standBase);
 
     // Vertical support post connecting the base up to the top crossbar
-    const standPost = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 4.02, 16), standMat);
-    standPost.position.set(-1.55, 2.22, 0);
+    const standPost = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 4.02 + LIFT, 16), standMat);
+    standPost.position.set(-1.55, 2.22 + LIFT / 2, 0);
     standPost.castShadow = true;
     scene.add(standPost);
 
     // Boss clamp joining vertical post and horizontal arm + diagonal stiffening brace
     const standClamp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.36), baseMat);
-    standClamp.position.set(-1.55, 4.15, 0);
+    standClamp.position.set(-1.55, 4.15 + LIFT, 0);
     scene.add(standClamp);
 
     const standBrace = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.09, 0.14), standMat);
-    standBrace.position.set(-1.28, 3.88, 0);
+    standBrace.position.set(-1.28, 3.88 + LIFT, 0);
     standBrace.rotation.z = Math.PI / 4;
     scene.add(standBrace);
 
     const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 0.3), standMat);
-    topBar.position.set(-0.55, 4.15, 0);
+    topBar.position.set(-0.55, 4.15 + LIFT, 0);
     topBar.castShadow = true;
     scene.add(topBar);
 
@@ -1108,14 +1177,14 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
       new THREE.BoxGeometry(0.62, 1.6, 0.38),
       new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 })
     );
-    body.position.set(0, 3.25, 0);
+    body.position.set(0, 3.25 + LIFT, 0);
     scene.add(body);
 
     const scaleFace = new THREE.Mesh(
       new THREE.PlaneGeometry(0.54, 1.48),
       new THREE.MeshBasicMaterial({ map: scaleTex })
     );
-    scaleFace.position.set(0, 3.25, 0.2);
+    scaleFace.position.set(0, 3.25 + LIFT, 0.2);
     scene.add(scaleFace);
 
     // Moving red pointer on the dynamometer scale
@@ -1123,14 +1192,13 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
       new THREE.BoxGeometry(0.58, 0.05, 0.04),
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
-    pointer.position.set(0, 3.8, 0.22);
+    pointer.position.set(0, 3.8 + LIFT, 0.22);
     scene.add(pointer);
 
     const hook = new THREE.Mesh(
       new THREE.CylinderGeometry(0.03, 0.03, 1.0, 8),
       new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8 })
     );
-    hook.position.set(0, 2.0, 0);
     scene.add(hook);
 
     const weight = new THREE.Mesh(
@@ -1141,7 +1209,6 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
         roughness: isReal ? 0.6 : 0.25,
       })
     );
-    weight.position.set(0, 1.4, 0);
     scene.add(weight);
 
     // Weight vector P (red arrow pointing downward)
@@ -1156,37 +1223,61 @@ export function createExtraScene(labId: string, labMode: LabMode = 'lab') {
     mLabel.sprite.scale.set(1.3, 0.34, 1);
     scene.add(mLabel.sprite);
 
-    const astroLabel = createTextSprite(isReal ? 'Peson / Balance' : 'Dynamomètre (N)', '#fde68a');
-    astroLabel.position.set(0, 4.35, 0);
-    scene.add(astroLabel);
+    const deviceName = isReal ? 'Peson / Balance' : 'Dynamomètre (N)';
+    const astroLabel = createDynamicLabel(deviceName, '#fde68a');
+    astroLabel.sprite.position.set(0, 4.35 + LIFT, 0);
+    scene.add(astroLabel.sprite);
+
+    const DYNAMO_BOTTOM = 2.45 + LIFT;
+    const DYNAMO_MAX = 100; // N, last graduation of the scale
+    let rodLen = -1;
+    let press = 0;
 
     return {
       scene,
-      cameraPos: [0, 2.7, 6.8] as [number, number, number],
-      targetPos: [0, 2.15, 0] as [number, number, number],
-      update: (_dt: number, _e: number, params: Record<string, number>) => {
+      cameraPos: [0, 2.9, 9.8] as [number, number, number],
+      targetPos: [0, 2.0, 0] as [number, number, number],
+      update: (dt: number, _e: number, params: Record<string, number>) => {
         const P = params.m * params.g;
+        const overload = P > DYNAMO_MAX;
         mLabel.setText(`m = ${params.m} kg`, '#fde68a');
         pLabel.setText(`P = ${P.toFixed(1)} N`, '#fca5a5');
-        const stretch = Math.min(1.45, P / 65);
-        hook.scale.y = 0.55 + stretch;
-        hook.position.y = 2.45 - 0.5 * hook.scale.y;
-        const weightY = 2.45 - hook.scale.y - 0.34;
-        weight.position.y = weightY;
+        astroLabel.setText(overload ? `Saturé (> ${DYNAMO_MAX} N)` : deviceName, overload ? '#fb7185' : '#fde68a');
 
         const ws = 0.72 + params.m * 0.065;
+        const halfH = 0.325 * ws;
+        const loadR = (isReal ? 0.41 : 0.48) * ws;
         weight.scale.set(ws, ws, ws);
 
-        // Move red pointer on dynamometer face
-        const pNorm = Math.min(1, P / 100);
-        pointer.position.y = 3.86 - pNorm * 1.24;
+        // Within its range the spring stretches with P. Past the last graduation it gives way: the load
+        // comes down until it touches the ground, then presses into it, deeper and deeper with P.
+        const groundRod = DYNAMO_BOTTOM - 2 * halfH - groundY;
+        const inRange = 0.45 + 0.85 * Math.min(1, P / DYNAMO_MAX);
+        const over = THREE.MathUtils.clamp((P - DYNAMO_MAX) / 40, 0, 1);
+        const pressTarget = P > DYNAMO_MAX + 40 ? 0.1 + 0.24 * Math.min(1, (P - DYNAMO_MAX - 40) / 108) : 0;
+        const rodTarget = THREE.MathUtils.lerp(inRange, groundRod, over) + pressTarget;
+        rodLen = rodLen < 0 ? rodTarget : rodLen + (rodTarget - rodLen) * Math.min(1, dt * 7);
 
-        // Update red weight vector P arrow
-        const arrowLen = Math.min(1.55, Math.max(0.22, P / 40));
-        weightArrow.position.set(0, weightY - 0.25, 0.42);
-        weightArrow.scale.set(1, arrowLen, 1);
-        pLabel.sprite.position.set(1.05, weightY - 0.25 - arrowLen * 0.6, 0.42);
-        mLabel.sprite.position.set(-0.92, weightY, 0.42);
+        // The rod always ends exactly on top of the load, so nothing ever comes detached
+        hook.scale.y = rodLen;
+        hook.position.y = DYNAMO_BOTTOM - rodLen / 2;
+        const weightY = DYNAMO_BOTTOM - rodLen - halfH;
+        weight.position.y = weightY;
+        press = Math.max(0, groundY - (weightY - halfH));
+        shapeGround(press, loadR);
+        reliefMat.opacity = 0.22 + Math.min(0.5, press * 1.6);
+
+        // Move red pointer on dynamometer face
+        const pNorm = Math.min(1, P / DYNAMO_MAX);
+        pointer.position.y = 3.86 + LIFT - pNorm * 1.24;
+
+        // Weight vector P: starts at the centre of the load, drawn just in front of it
+        const arrowLen = Math.min(1.7, 0.45 + (P / DYNAMO_MAX) * 1.15);
+        const arrowZ = loadR + 0.08;
+        weightArrow.position.set(0, weightY, arrowZ);
+        setVerticalArrowLength(weightArrow, arrowLen);
+        pLabel.sprite.position.set(1.15, weightY - arrowLen * 0.72, arrowZ);
+        mLabel.sprite.position.set(-loadR - 0.7, weightY, arrowZ);
 
         // Change planet ground tint according to g
         if (params.g < 2.2) {

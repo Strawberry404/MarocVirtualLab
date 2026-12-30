@@ -31,8 +31,11 @@ export function createBaseLabScene(): THREE.Scene {
     color: 0x0e1629,
     roughness: 0.92,
     metalness: 0.06,
+    // Drawn first without writing depth, so vectors, rays or loads going below y = 0 stay visible
+    depthWrite: false,
   });
   const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.renderOrder = -10;
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.02;
   floor.receiveShadow = true;
@@ -46,7 +49,7 @@ export function createBaseLabScene(): THREE.Scene {
 }
 
 /** Realistic laboratory epoxy benchtop with brushed aluminum trim, front cm ruler and legs */
-export function createLabTable(width = 9, depth = 4.6): THREE.Group {
+export function createLabTable(width = 9, depth = 4.6, opacity = 1): THREE.Group {
   const group = new THREE.Group();
 
   // Procedural subtle slate texture + front cm graduation strip
@@ -109,7 +112,52 @@ export function createLabTable(width = 9, depth = 4.6): THREE.Group {
   trim.position.set(0, 0.08, depth / 2 + 0.01);
   group.add(trim);
 
+  if (opacity < 1) makeSeeThrough(group, opacity);
   return group;
+}
+
+/** Turns a support (bench, base plate, ground) translucent so vectors passing behind or through it stay readable */
+export function makeSeeThrough(object: THREE.Object3D, opacity = 0.42): void {
+  object.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const mats: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
+    mats.forEach((m) => {
+      m.transparent = true;
+      m.opacity = opacity;
+      m.depthWrite = false;
+    });
+    // Before the other transparent items (contact shadows, glass, labels) that rest on it
+    obj.renderOrder = -5;
+  });
+}
+
+/**
+ * Adds a faint "x-ray" copy to each mesh of a vector arrow, drawn only where the arrow is hidden by
+ * something solid, so a force never disappears inside a table, a cart or a crate.
+ */
+export function addHiddenArrowGhost(arrow: THREE.Object3D, opacity = 0.42): void {
+  const meshes: THREE.Mesh[] = [];
+  arrow.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) meshes.push(obj);
+  });
+  meshes.forEach((mesh) => {
+    const source = mesh.material as THREE.MeshStandardMaterial;
+    const ghostMat = new THREE.MeshBasicMaterial({
+      color: source.color,
+      transparent: true,
+      opacity,
+      depthWrite: false,
+      depthFunc: THREE.GreaterDepth,
+    });
+    const ghost = new THREE.Mesh(mesh.geometry, ghostMat);
+    ghost.renderOrder = 6;
+    ghost.userData.isArrowGhost = true;
+    // Some arrows change colour live (motor / resistant work, ...)
+    ghost.onBeforeRender = () => {
+      ghostMat.color.copy(source.color);
+    };
+    mesh.add(ghost);
+  });
 }
 
 export function createTextSprite(text: string, color = '#e2e8f0', bg = 'rgba(15,23,42,0.88)'): THREE.Sprite {

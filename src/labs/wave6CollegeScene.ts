@@ -1380,7 +1380,8 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
       const visualScale = 0.14;
       if (playing) {
         trainWorldX += vTrain * visualScale * dt;
-        if (trainWorldX > 6.5) trainWorldX -= 13.0;
+        // The loop is short enough for the wagon and its passenger to stay in view (9.5 = 10 sleepers)
+        if (trainWorldX > 4.75) trainWorldX -= 9.5;
 
         if (vWalker > 0) {
           walkerLocalX += vWalker * 0.45 * dt;
@@ -1408,7 +1409,7 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
       } else {
         // Train frame: train centered, platform & sleepers scroll backward!
         trainGroup.position.x = 0;
-        const wrappedPlatform = ((-trainWorldX + 6.5) % 13 + 13) % 13 - 6.5;
+        const wrappedPlatform = ((-trainWorldX + 4.75) % 9.5 + 9.5) % 9.5 - 4.75;
         platformGroup.position.x = wrappedPlatform;
         const sleeperOffset = ((-trainWorldX) % 0.95 + 0.95) % 0.95;
         sleepers.forEach((sl, idx) => {
@@ -1438,7 +1439,7 @@ export function createWave6CollegeScene(labId: string, labMode: LabMode = 'lab')
           : `Passager : ${isAtRest ? 'Au repos' : 'En mouvement'} (${vPass.toFixed(1)} m/s)`,
         isAtRest ? '#34d399' : '#fbbf24'
       );
-      lblPass.sprite.position.x = trainGroup.position.x + walkerLocalX;
+      lblPass.sprite.position.x = THREE.MathUtils.clamp(trainGroup.position.x + walkerLocalX, -3.6, 3.6);
     },
     dispose: () => {
       textures.forEach((t) => t.dispose());

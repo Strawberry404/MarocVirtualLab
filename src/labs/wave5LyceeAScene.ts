@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createCurrentArrows,
   createDynamicLabel,
@@ -50,6 +51,7 @@ function createVectorArrow(
   head.castShadow = true;
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number) => {
@@ -1029,8 +1031,8 @@ export function createWave5LyceeAScene(labId: string, labMode: LabMode = 'lab') 
 
     return {
       scene,
-      cameraPos: [0.3, 3.2, 6.2] as [number, number, number],
-      targetPos: [0.3, 1.25, 0] as [number, number, number],
+      cameraPos: [0.3, 3.3, 6.8] as [number, number, number],
+      targetPos: [0.3, 1.5, 0] as [number, number, number],
       update: (_dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const C = Math.max(1, params.conc ?? 10);
         const elIdx = Math.max(0, Math.min(2, Math.round(params.electrolyte ?? 0)));

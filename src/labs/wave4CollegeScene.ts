@@ -360,8 +360,8 @@ export function createWave4CollegeScene(labId: string, labMode: LabMode = 'lab')
 
     return {
       scene,
-      cameraPos: [0.6, 3.0, 6.4] as [number, number, number],
-      targetPos: [-0.2, 2.1, 0] as [number, number, number],
+      cameraPos: [0.6, 3.2, 7.1] as [number, number, number],
+      targetPos: [-0.2, 2.4, 0] as [number, number, number],
       update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const v1 = Math.max(20, Math.min(60, params.v1 ?? 40));
         const vSolid = Math.max(5, Math.min(35, params.solidVolume ?? 18));

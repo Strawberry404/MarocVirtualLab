@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createGlassMaterial,
@@ -8,6 +9,7 @@ import {
   createTextSprite,
   createWire,
   disposeScene,
+  makeSeeThrough,
 } from './sceneHelpers';
 import {
   createBrushedMetalTexture,
@@ -18,8 +20,8 @@ import {
 } from './realisticShaders';
 
 /** Adds laboratory bench with warm wood surface overlay and brushed-aluminum trim */
-function addRealisticLabBench(scene: THREE.Scene, width: number, depth: number): void {
-  scene.add(createLabTable(width, depth));
+function addRealisticLabBench(scene: THREE.Scene, width: number, depth: number, opacity = 1): void {
+  scene.add(createLabTable(width, depth, opacity));
   const woodTex = createLabWoodTexture('#463223', '#291c12');
   const woodTop = new THREE.Mesh(
     new THREE.BoxGeometry(width - 0.08, 0.014, depth - 0.08),
@@ -27,6 +29,7 @@ function addRealisticLabBench(scene: THREE.Scene, width: number, depth: number):
   );
   woodTop.position.y = 0.165;
   woodTop.receiveShadow = true;
+  if (opacity < 1) makeSeeThrough(woodTop, opacity);
   scene.add(woodTop);
 
   const brushedTex = createBrushedMetalTexture('#94a3b8');
@@ -152,6 +155,7 @@ function createVectorArrow(
   const head = new THREE.Mesh(headGeo, mat);
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number) => {
@@ -1368,7 +1372,7 @@ export function createWave2Scene(labId: string, labMode: LabMode = 'lab') {
   // 2. DENSITY-BUOYANCY — Éprouvette graduée, flottaison, volume déplacé & balance
   // --------------------------------------------------------------------------
   if (labId === 'density-buoyancy') {
-    addRealisticLabBench(scene, 8.8, 4.4);
+    addRealisticLabBench(scene, 8.8, 4.4, 0.4);
 
     const cylX = -1.25;
     const cylBaseY = 0.24;
@@ -1504,9 +1508,10 @@ export function createWave2Scene(labId: string, labMode: LabMode = 'lab') {
     panSpecimen.position.set(2.05, balance.panTopY + 0.24, 0.04);
     scene.add(panSpecimen);
 
-    // Small buoyancy & weight arrows inside cylinder to clarify float vs sink
-    const weightArrow = createVectorArrow(0xf43f5e, 0.025, 0.075, 0.16);
-    const buoyArrow = createVectorArrow(0x38bdf8, 0.025, 0.075, 0.16);
+    // Buoyancy & weight arrows, drawn just in front of the glass: inside, the water made them unreadable
+    const arrowZ = cylRadius + 0.12;
+    const weightArrow = createVectorArrow(0xf43f5e, 0.032, 0.09, 0.18);
+    const buoyArrow = createVectorArrow(0x34d399, 0.032, 0.09, 0.18);
     scene.add(weightArrow.group, buoyArrow.group);
 
     // Live labels
@@ -1537,8 +1542,8 @@ export function createWave2Scene(labId: string, labMode: LabMode = 'lab') {
 
     return {
       scene,
-      cameraPos: [0.35, 3.1, 7.6] as [number, number, number],
-      targetPos: [0.25, 1.8, 0] as [number, number, number],
+      cameraPos: [0.35, 3.3, 8.2] as [number, number, number],
+      targetPos: [0.25, 1.95, 0] as [number, number, number],
       update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const matSpec = resolveDensityMaterial(params.material ?? 2);
         const vol = Math.max(5, params.vol ?? 40); // cm³ (= mL)
@@ -1600,9 +1605,9 @@ export function createWave2Scene(labId: string, labMode: LabMode = 'lab') {
         const baseLen = 0.55;
         const pLen = THREE.MathUtils.clamp(baseLen * Math.min(2.2, Math.sqrt(rho)), 0.32, 1.05);
         const faLen = floats ? pLen : THREE.MathUtils.clamp(baseLen * 0.72, 0.32, pLen * 0.8);
-        tmpOrigin.set(cylX + 0.42, currentSpecY, 0.28);
+        tmpOrigin.set(cylX + 0.16, currentSpecY, arrowZ);
         weightArrow.setVector(tmpOrigin, downDir, pLen);
-        tmpOrigin.set(cylX - 0.42, currentSpecY, 0.28);
+        tmpOrigin.set(cylX - 0.16, currentSpecY, arrowZ);
         buoyArrow.setVector(tmpOrigin, UP_VEC, faLen);
 
         // Balance & live labels
@@ -2050,7 +2055,7 @@ export function createWave2Scene(labId: string, labMode: LabMode = 'lab') {
   // 4. HOOKE-EQUILIBRIUM — Potence, règle cm, ressort 3D, masse laiton, P & T
   // --------------------------------------------------------------------------
   if (labId === 'hooke-equilibrium') {
-    addRealisticLabBench(scene, 8.4, 4.2);
+    addRealisticLabBench(scene, 8.4, 4.2, 0.4);
     addContactShadow(scene, -0.65, 0, 1.48, 0.44);
 
     const anchorX = 0.15;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createGlassMaterial,
@@ -48,6 +49,7 @@ function createVectorArrow(
   head.castShadow = true;
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number, hexColor?: number) => {
@@ -276,14 +278,16 @@ export function createWave6BacScene(labId: string, labMode: LabMode = 'lab') {
         const textColor = Math.abs(W) < 0.05 ? '#fbbf24' : W > 0 ? '#34d399' : '#fb7185';
         const nature = Math.abs(W) < 0.05 ? 'NUL' : W > 0 ? 'MOTEUR' : 'RÉSISTANT';
 
-        forceOrigin.set(curX + 0.58, tableY + 0.12 + 0.38, 0);
+        // Pulling backwards (α > 90°), the vectors would run inside the cart: draw them in front of it
+        const vecZ = alphaDeg > 90 ? 0.5 : 0;
+        forceOrigin.set(curX + 0.58, tableY + 0.12 + 0.38, vecZ);
         forceDir.set(Math.cos(alphaRad), Math.sin(alphaRad), 0);
         const lenF = 0.85 + ((F - 5) / 45) * 1.45;
         vecF.setVector(forceOrigin, forceDir, lenF, hexColor);
 
         const lenFx = Math.abs(lenF * cosA);
         vecFx.setVector(
-          new THREE.Vector3(forceOrigin.x, forceOrigin.y - 0.14, 0.08),
+          new THREE.Vector3(forceOrigin.x, forceOrigin.y - 0.14, vecZ + 0.08),
           new THREE.Vector3(cosA >= 0 ? 1 : -1, 0, 0),
           lenFx > 0.08 ? lenFx : 0,
           0x38bdf8
@@ -294,8 +298,8 @@ export function createWave6BacScene(labId: string, labMode: LabMode = 'lab') {
         lblForce.setText(`F⃗ = ${F.toFixed(0)} N (α=${alphaDeg}°)`, textColor);
         lblForce.sprite.position.set(
           forceOrigin.x + forceDir.x * (lenF + 0.28),
-          Math.min(2.65, forceOrigin.y + forceDir.y * (lenF + 0.28)),
-          0.12
+          Math.min(2.65, forceOrigin.y + forceDir.y * (lenF + 0.28) + (alphaDeg > 150 ? 0.4 : 0)),
+          vecZ + 0.12
         );
 
         lblFx.sprite.visible = lenFx > 0.15;

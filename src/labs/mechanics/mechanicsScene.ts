@@ -7,7 +7,14 @@ import {
   createLabWoodTexture,
   createSoftContactShadow,
 } from '../realisticShaders';
-import { createBaseLabScene, createDynamicLabel, createLabTable, createTextSprite, disposeScene } from '../sceneHelpers';
+import {
+  addHiddenArrowGhost,
+  createBaseLabScene,
+  createDynamicLabel,
+  createLabTable,
+  createTextSprite,
+  disposeScene,
+} from '../sceneHelpers';
 
 function createArrow3D(color: number): THREE.Group {
   const group = new THREE.Group();
@@ -25,6 +32,7 @@ function createArrow3D(color: number): THREE.Group {
   tip.rotation.z = -Math.PI / 2;
   tip.position.x = 1.12;
   group.add(shaft, tip);
+  addHiddenArrowGhost(group);
   return group;
 }
 
@@ -361,6 +369,13 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
     launcherLabel.sprite.position.set(-4.1, 1.35, 0);
     scene.add(launcherLabel.sprite);
 
+    // Distance reached, under the target (the drawing scale changes with the range)
+    const rangeLabel = createDynamicLabel('x = 0.0 m', '#fbbf24');
+    rangeLabel.sprite.scale.set(1.5, 0.36, 1);
+    rangeLabel.sprite.position.set(2.0, -0.35, 1.2);
+    rangeLabel.sprite.visible = !isReal;
+    scene.add(rangeLabel.sprite);
+
     const ball = new THREE.Mesh(
       new THREE.SphereGeometry(isReal ? 0.26 : 0.22, 28, 28),
       new THREE.MeshPhysicalMaterial({
@@ -558,11 +573,16 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
         const y14 = t14 > 0 ? params.h0 + vy0 * t14 - 0.5 * params.g * t14 * t14 : -10;
         const scored = isReal && Math.abs(y14 - 3.05) <= 0.45 && t14 > 0 && t14 < tFlight;
 
+        // Lab mode: long or high shots (v₀ up to 30 m/s, Moon gravity) are drawn at a smaller scale, so the
+        // whole flight stays in view. Real mode keeps its scale: the hoop stands at 14 m.
+        const apex = params.h0 + (vy0 * vy0) / (2 * params.g);
+        const view = isReal ? scale : Math.min(scale, 9 / Math.max(vx0 * tFlight, 1), 5.4 / Math.max(apex, 1));
+
         // Animate glowing beam shimmer
         beamMat.uniforms.uTime.value = elapsed;
 
         // Orient cannon barrel and adjust pedestal height to match h0 & alpha
-        const launchY = 0.22 + params.h0 * scale;
+        const launchY = 0.22 + params.h0 * view;
         launcherPivot.position.set(-4.5, launchY, 0);
         barrelGroup.rotation.z = a;
         const colH = Math.max(0.08, launchY - 0.2);
@@ -600,8 +620,8 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
             const ti = (i / 48) * tTrailEnd;
             pts.push(
               new THREE.Vector3(
-                -4.5 + vx0 * ti * scale,
-                0.22 + Math.max(0, params.h0 + vy0 * ti - 0.5 * params.g * ti * ti) * scale,
+                -4.5 + vx0 * ti * view,
+                0.22 + Math.max(0, params.h0 + vy0 * ti - 0.5 * params.g * ti * ti) * view,
                 0
               )
             );
@@ -629,8 +649,10 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
 
           // Place concentric ground target rings at theoretical landing point in lab mode
           if (targetGroup) {
-            const impactX = -4.5 + vx0 * tFlight * scale;
+            const impactX = -4.5 + vx0 * tFlight * view;
             targetGroup.position.x = THREE.MathUtils.clamp(impactX, -3.2, 6.8);
+            rangeLabel.setText(`x = ${(vx0 * tFlight).toFixed(1)} m`, '#fbbf24');
+            rangeLabel.sprite.position.x = targetGroup.position.x;
           }
         }
         lastElapsed = elapsed;
@@ -675,8 +697,8 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
           }
         }
 
-        const ballX = -4.5 + px * scale;
-        const ballY = 0.22 + Math.max(0, py) * scale;
+        const ballX = -4.5 + px * view;
+        const ballY = 0.22 + Math.max(0, py) * view;
         ball.position.set(ballX, ballY, 0);
 
         // Update dynamic ground contact shadow beneath the projectile
@@ -703,7 +725,7 @@ export function createMechanicsScene(labId: string, labMode: LabMode = 'lab') {
         }
 
         launcherLabel.setText(`v₀ = ${params.v0} m/s, α = ${params.alpha}°`, isReal ? '#fb923c' : '#38bdf8');
-        launcherLabel.sprite.position.y = Math.max(1.35, 0.95 + params.h0 * scale);
+        launcherLabel.sprite.position.y = Math.max(1.35, 0.95 + params.h0 * view);
 
         if (rimMat && rimLight) {
           if (scored) {
