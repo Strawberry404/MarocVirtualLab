@@ -196,7 +196,7 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
       const tankD = 4.0;
       const tankH = 0.9;
       const tankBaseY = 0.24;
-      const waterY = tankBaseY + 0.56;
+      const waterY = tankBaseY + 0.62;
 
       // Wooden trim cradle under the glass tank
       const cradleWoodTex = createLabWoodTexture('#5c3d28', '#382214');
@@ -217,15 +217,18 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
       const causticFloor = new THREE.Mesh(new THREE.PlaneGeometry(tankW - 0.12, tankD - 0.12), causticMat);
       causticFloor.rotation.x = -Math.PI / 2;
       causticFloor.position.set(0, tankBaseY + 0.03, 0);
+      causticFloor.renderOrder = 0;
       scene.add(causticFloor);
 
-      // Translucent underwater body beneath the animated GLSL water surface
-      const waterBodyMat = createRealisticWaterMaterial(0x0369a1, 0.34);
+      // Continuous translucent volumetric water body right beneath the animated GLSL top surface
+      const waterBodyMat = createRealisticWaterMaterial(0x0ea5e9, 0.34);
+      waterBodyMat.depthWrite = false;
       const waterBody = new THREE.Mesh(
-        new THREE.BoxGeometry(tankW - 0.16, 0.5, tankD - 0.16),
+        new THREE.BoxGeometry(6.16, 0.44, 3.76),
         waterBodyMat
       );
-      waterBody.position.set(0, tankBaseY + 0.29, 0);
+      waterBody.position.set(0, tankBaseY + 0.36, 0);
+      waterBody.renderOrder = 1;
       scene.add(waterBody);
 
       // High-resolution animated GLSL water surface (circular ripples from dipper at x = -2.15)
@@ -236,12 +239,13 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
         source: [sourceX, -sourceZ],
         deepColor: 0x0369a1,
         shallowColor: 0x38bdf8,
-        opacity: 0.88,
+        opacity: 0.74,
       });
       const waterGeo = new THREE.PlaneGeometry(6.2, 3.8, 96, 64);
       const waterSurface = new THREE.Mesh(waterGeo, waterMat);
       waterSurface.rotation.x = -Math.PI / 2;
       waterSurface.position.set(0, waterY, 0);
+      waterSurface.renderOrder = 2;
       scene.add(waterSurface);
 
       // Borosilicate glass walls (6.4 x 4.0 x 0.9)
@@ -412,9 +416,9 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
         const dx = x - sourceX;
         const dy = -z - -sourceZ;
         const r = Math.hypot(dx, dy);
-        const atten = 1.0 / (1.0 + 0.22 * r);
+        const atten = 1.0 / (1.0 + 0.28 * r + 0.025 * r * r);
         const primary = Math.sin(k * r - w * t) * amp * atten;
-        const capillary = Math.sin(k * 2.1 * r - w * 1.45 * t + 0.8) * (amp * 0.18) * atten;
+        const capillary = Math.sin(k * 1.85 * r - w * 1.3 * t + 0.8) * (amp * 0.09) * atten;
         return primary + capillary;
       };
 
@@ -429,7 +433,8 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
           const lambda = v / Math.max(0.1, N);
           lambdaLabel.setText(`λ = ${lambda.toFixed(2)} m`, '#38bdf8');
 
-          const uAmp = Math.max(0.04, (A / 100) * 0.48);
+          const ampNorm = Math.max(0, Math.min(1, A / 100));
+          const uAmp = 0.03 + ampNorm * 0.075;
           const uWl = Math.max(0.55, Math.min(3.2, lambda * 0.52));
           const uFreq = Math.max(0.25, N * 0.42);
 
@@ -446,7 +451,7 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
           // Cork floats bob vertically on the exact water surface
           corks.forEach((c) => {
             const hc = evalWaveHeight(c.x, c.z, elapsed, uAmp, uWl, uFreq);
-            c.group.position.y = waterY + hc + 0.02;
+            c.group.position.y = waterY + hc;
             const hRight = evalWaveHeight(c.x + 0.08, c.z, elapsed, uAmp, uWl, uFreq);
             c.group.rotation.z = Math.atan2(hRight - hc, 0.08) * 0.45;
           });
@@ -479,11 +484,14 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
     scene.add(oceanFloor);
 
     // Deep ocean translucent water column
+    const deepWaterBodyMat = createRealisticWaterMaterial(0x075985, 0.42);
+    deepWaterBodyMat.depthWrite = false;
     const deepWaterBody = new THREE.Mesh(
       new THREE.BoxGeometry(basinW - 0.14, oceanY - basinBaseY - 0.04, basinD - 0.14),
-      createRealisticWaterMaterial(0x075985, 0.48)
+      deepWaterBodyMat
     );
     deepWaterBody.position.set(0, basinBaseY + (oceanY - basinBaseY) / 2, 0);
+    deepWaterBody.renderOrder = 1;
     scene.add(deepWaterBody);
 
     // High-resolution animated ocean plane-wave surface (mode 1)
@@ -491,11 +499,12 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
       mode: 1,
       deepColor: 0x082f49,
       shallowColor: 0x0284c7,
-      opacity: 0.92,
+      opacity: 0.78,
     });
     const oceanSurface = new THREE.Mesh(new THREE.PlaneGeometry(basinW - 0.16, basinD - 0.16, 96, 64), oceanMat);
     oceanSurface.rotation.x = -Math.PI / 2;
     oceanSurface.position.set(0, oceanY, 0);
+    oceanSurface.renderOrder = 2;
     scene.add(oceanSurface);
 
     // Glass containment walls around the ocean tank
@@ -598,7 +607,7 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
       const w = Math.PI * 2 * freq;
       const py = -z;
       const primary = Math.sin(k * x - w * t) * amp;
-      const secondary = Math.sin(k * 1.7 * x + 1.3 * py - w * 1.2 * t) * (amp * 0.14);
+      const secondary = Math.sin(k * 1.55 * x + 1.15 * py - w * 1.15 * t) * (amp * 0.08);
       return primary + secondary;
     };
 
@@ -613,7 +622,8 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
         const lambda = v / Math.max(0.1, N);
         lambdaRealLabel.setText(`λ = ${lambda.toFixed(2)} m`, '#fbbf24');
 
-        const uAmp = Math.max(0.05, (A / 100) * 0.56);
+        const ampNorm = Math.max(0, Math.min(1, A / 100));
+        const uAmp = 0.04 + ampNorm * 0.09;
         const uWl = Math.max(0.65, Math.min(3.6, lambda * 0.58));
         const uFreq = Math.max(0.25, N * 0.38);
 
@@ -1500,6 +1510,7 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
 
   const liquidHeightMax = 1.24;
   const liquidColMat = createRealisticWaterMaterial(0x0ea5e9, 0.52);
+  liquidColMat.depthWrite = false;
   const liquidColumn = new THREE.Mesh(
     new THREE.CylinderGeometry(1.33, 1.29, liquidHeightMax, 44),
     liquidColMat
@@ -1507,16 +1518,17 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
   liquidColumn.position.set(0, beakerBaseY + 0.06 + liquidHeightMax / 2, 0);
   liquidGroup.add(liquidColumn);
 
-  // High-resolution circular GLSL water surface (RingGeometry with radial segments for smooth 3D slosh)
+  // Seamless continuous circular GLSL water surface (zero inner hole)
   const beakerWaterMat = createWaterWaveShaderMaterial({
     mode: 2,
     deepColor: 0x0284c7,
     shallowColor: 0x7dd3fc,
-    opacity: 0.84,
+    opacity: 0.78,
   });
-  const waterTopGeo = new THREE.RingGeometry(0.001, 1.33, 48, 12);
+  const waterTopGeo = new THREE.CircleGeometry(0.95, 48);
   const waterTopSurface = new THREE.Mesh(waterTopGeo, beakerWaterMat);
   waterTopSurface.rotation.x = -Math.PI / 2;
+  waterTopSurface.scale.set(1.33 / 0.95, 1.33 / 0.95, 1);
   waterTopSurface.position.set(0, beakerBaseY + 0.06 + liquidHeightMax, 0);
   liquidGroup.add(waterTopSurface);
 
@@ -1796,7 +1808,7 @@ export function createWavesNuclearScene(labId: string, labMode: LabMode = 'lab')
         const boilIntensity = T < 55 ? 0 : Math.min(1, (T - 55) / 50);
         beakerWaterMat.uniforms.uTime.value = elapsed * (1 + boilIntensity * 1.8);
         beakerWaterMat.uniforms.uAmplitude.value = 0.018 + boilIntensity * 0.058;
-        beakerWaterMat.uniforms.uOpacity.value = 0.84 * Math.min(1, liqFrac * 1.4);
+        beakerWaterMat.uniforms.uOpacity.value = 0.78 * Math.min(1, liqFrac * 1.4);
 
         // Animate rising bubbles
         const activeBubbles = Math.floor(boilIntensity * bubbleCount);

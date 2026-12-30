@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpenCheck,
@@ -6,9 +6,12 @@ import {
   Check,
   GraduationCap,
   Languages,
+  MessageCircle,
   Moon,
+  Share2,
   Sun,
   User,
+  X,
 } from 'lucide-react';
 import { Cycle, Lang } from '../types/lab';
 import { BrandLogo } from './BrandLogo';
@@ -337,6 +340,46 @@ export function WelcomeScreen({
   const [cycle, setCycle] = useState<Cycle>(initialSelection.cycle);
   const [level, setLevel] = useState<string>(initialSelection.level);
   const [stream, setStream] = useState<string>(initialSelection.stream);
+  const [shareToast, setShareToast] = useState<{ text: string } | null>(null);
+  const shareTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleShare = async () => {
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const shortText = isAr
+      ? 'المختبر الافتراضي 3D — 80 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
+      : 'Maroc VirtualLab 3D — 80 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
+    const fullMessage = `${shortText} : ${shareUrl}`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'Maroc VirtualLab 3D',
+          text: shortText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(fullMessage);
+    } catch {
+      // ignore clipboard restrictions
+    }
+    setShareToast({ text: fullMessage });
+    if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = window.setTimeout(() => setShareToast(null), 5500);
+  };
 
   const handleSelectClass = (nextCycle: Cycle, nextLevel: string) => {
     setCycle(nextCycle);
@@ -397,8 +440,19 @@ export function WelcomeScreen({
             </div>
           </div>
 
-          {/* Controls: Theme Switcher + Language Switcher */}
+          {/* Controls: 1-Click Share + Theme Switcher + Language Switcher */}
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShare}
+              aria-label={isAr ? 'مشاركة' : 'Partager'}
+              title={isAr ? 'مشاركة المختبر الافتراضي' : 'Partager Maroc VirtualLab 3D'}
+              className="group inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/90 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-100 hover:shadow-md active:scale-95 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/60 dark:hover:bg-emerald-500/20"
+            >
+              <Share2 className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110" />
+              <span className="hidden sm:inline">{isAr ? 'مشاركة' : 'Partager'}</span>
+            </button>
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -758,6 +812,36 @@ export function WelcomeScreen({
           </div>
         </form>
       </main>
+
+      {shareToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 end-4 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border border-emerald-300/90 bg-white/95 px-3.5 py-2.5 text-xs font-semibold text-slate-800 shadow-xl shadow-slate-900/15 backdrop-blur-md dark:border-emerald-500/40 dark:bg-[#0f172a]/95 dark:text-slate-100 dark:shadow-black/50"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <Check className="h-3.5 w-3.5" />
+          </span>
+          <span className="truncate">{isAr ? 'تم نسخ الرابط!' : 'Lien copié !'}</span>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(shareToast.text)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#25D366] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#1ebe5d]"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>WhatsApp</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => setShareToast(null)}
+            className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            aria-label={isAr ? 'إغلاق' : 'Fermer'}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

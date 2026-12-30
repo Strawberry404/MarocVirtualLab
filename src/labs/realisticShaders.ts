@@ -34,21 +34,21 @@ export function createWaterWaveShaderMaterial(options?: {
 }): THREE.ShaderMaterial {
   const uniforms: WaterWaveUniforms = {
     uTime: { value: 0 },
-    uAmplitude: { value: 0.12 },
+    uAmplitude: { value: 0.06 },
     uWavelength: { value: 1.4 },
     uFrequency: { value: 2.0 },
     uMode: { value: options?.mode ?? 0 },
     uSource: { value: new THREE.Vector2(options?.source?.[0] ?? 0, options?.source?.[1] ?? 0) },
     uDeepColor: { value: new THREE.Color(options?.deepColor ?? 0x0369a1) },
     uShallowColor: { value: new THREE.Color(options?.shallowColor ?? 0x38bdf8) },
-    uOpacity: { value: options?.opacity ?? 0.86 },
+    uOpacity: { value: options?.opacity ?? 0.72 },
   };
 
   return new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
     side: THREE.DoubleSide,
-    depthWrite: false,
+    depthWrite: true,
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uAmplitude;
@@ -66,21 +66,21 @@ export function createWaterWaveShaderMaterial(options?: {
         float k = 6.2831853 / max(0.25, uWavelength);
         float w = 6.2831853 * uFrequency;
         if (uMode < 0.5) {
-          // Circular ripple from source with realistic radial attenuation + subtle secondary capillary ripple
+          // Circular ripple from source with smooth radial attenuation + gentle capillary harmonic
           float r = length(p - uSource);
-          float atten = 1.0 / (1.0 + 0.22 * r);
+          float atten = 1.0 / (1.0 + 0.28 * r + 0.025 * r * r);
           float primary = sin(k * r - w * uTime) * uAmplitude * atten;
-          float capillary = sin(k * 2.1 * r - w * 1.45 * uTime + 0.8) * (uAmplitude * 0.18) * atten;
+          float capillary = sin(k * 1.85 * r - w * 1.3 * uTime + 0.8) * (uAmplitude * 0.09) * atten;
           return primary + capillary;
         } else if (uMode < 1.5) {
-          // Plane wave propagating along +X with gentle cross-tank harmonic
+          // Plane wave propagating along +X with soft cross-tank harmonic
           float primary = sin(k * p.x - w * uTime) * uAmplitude;
-          float secondary = sin(k * 1.7 * p.x + 1.3 * p.y - w * 1.2 * uTime) * (uAmplitude * 0.14);
+          float secondary = sin(k * 1.55 * p.x + 1.15 * p.y - w * 1.15 * uTime) * (uAmplitude * 0.08);
           return primary + secondary;
         } else {
-          // Gentle sloshing / boiling beaker liquid surface
-          float h1 = sin(p.x * 3.8 + uTime * 2.4) * cos(p.y * 3.5 - uTime * 1.9);
-          float h2 = sin((p.x - p.y) * 6.2 - uTime * 3.6) * 0.45;
+          // Gentle sloshing / simmering beaker liquid surface
+          float h1 = sin(p.x * 3.4 + uTime * 2.1) * cos(p.y * 3.1 - uTime * 1.7);
+          float h2 = sin((p.x - p.y) * 5.2 - uTime * 3.0) * 0.28;
           return (h1 + h2) * uAmplitude;
         }
       }
@@ -88,12 +88,12 @@ export function createWaterWaveShaderMaterial(options?: {
       void main() {
         vUv = uv;
         vec3 pos = position;
-        // PlaneGeometry lies in XY before rotation or XZ after rotation; sample local XY
+        // PlaneGeometry / CircleGeometry lies in XY before rotation; sample local XY
         float h = waveHeight(pos.xy);
         pos.z += h;
         vElevation = h;
 
-        // Finite-difference analytical normal for crisp Fresnel & specular glints
+        // Finite-difference analytical normal for smooth Fresnel & studio specular glints
         float eps = 0.04;
         float hx = waveHeight(pos.xy + vec2(eps, 0.0));
         float hy = waveHeight(pos.xy + vec2(0.0, eps));
@@ -119,31 +119,36 @@ export function createWaterWaveShaderMaterial(options?: {
 
       void main() {
         vec3 N = normalize(vNormalDir);
+        if (!gl_FrontFacing) N = -N;
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L1 = normalize(vec3(5.0, 9.0, 6.0));
         vec3 L2 = normalize(vec3(-6.0, 6.0, -4.0));
 
-        // Fresnel effect: grazing angles reflect bright studio sky, steep angles show translucent depth
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        // Smooth Fresnel sky/studio reflection: grazing angles reflect bright studio light,
+        // steep angles remain crystal-clear so underwater caustics shine through
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.6);
 
-        // Elevation-based subsurface scattering tint
-        float crest = clamp((vElevation / max(0.03, uAmplitude)) * 0.5 + 0.5, 0.0, 1.0);
-        vec3 waterCol = mix(uDeepColor, uShallowColor, 0.35 + 0.55 * crest);
+        // Subtle translucent aqua-blue depth tint from troughs to crests
+        float crest = smoothstep(-1.0, 1.0, vElevation / max(0.025, uAmplitude));
+        vec3 waterCol = mix(uDeepColor, uShallowColor, 0.28 + 0.58 * crest);
 
-        // Dual studio specular highlights
+        // Crisp twin studio specular highlights
         vec3 H1 = normalize(L1 + V);
         vec3 H2 = normalize(L2 + V);
-        float spec1 = pow(max(dot(N, H1), 0.0), 96.0) * 1.15;
-        float spec2 = pow(max(dot(N, H2), 0.0), 48.0) * 0.45;
+        float spec1 = pow(max(dot(N, H1), 0.0), 128.0) * 1.15;
+        float spec2 = pow(max(dot(N, H2), 0.0), 56.0) * 0.42;
 
-        // Sky/studio reflection tint + subtle white foam highlight on high crests
-        vec3 skyReflect = vec3(0.76, 0.92, 1.0);
-        vec3 finalCol = mix(waterCol, skyReflect, fresnel * 0.62);
-        finalCol += vec3(1.0, 0.99, 0.96) * (spec1 + spec2);
-        float foam = smoothstep(0.78, 0.98, crest) * clamp(uAmplitude * 3.5, 0.0, 0.45);
-        finalCol = mix(finalCol, vec3(0.95, 0.99, 1.0), foam);
+        // Sky/studio reflection tint + soft sunlit crest luminance
+        vec3 skyReflect = vec3(0.84, 0.95, 1.0);
+        vec3 finalCol = mix(waterCol, skyReflect, fresnel * 0.58);
+        finalCol += vec3(1.0, 0.99, 0.97) * (spec1 + spec2);
+        float crestGlint = smoothstep(0.65, 1.0, crest) * clamp(uAmplitude * 1.8, 0.0, 0.16);
+        finalCol = mix(finalCol, vec3(0.92, 0.98, 1.0), crestGlint);
 
-        float alpha = clamp(uOpacity + fresnel * 0.14 + spec1 * 0.2, 0.35, 0.96);
+        // Realistic gentle opacity (0.58-0.84) preserving underwater caustics in troughs
+        // while allowing smooth fade-out when uOpacity approaches 0
+        float targetAlpha = clamp(uOpacity * (0.82 + 0.18 * crest) + fresnel * 0.16 + spec1 * 0.12, 0.58, 0.84);
+        float alpha = min(targetAlpha, uOpacity * 1.45);
         gl_FragColor = vec4(finalCol, alpha);
       }
     `,

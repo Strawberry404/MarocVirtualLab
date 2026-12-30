@@ -11,8 +11,8 @@ export function createBaseLabScene(): THREE.Scene {
   const key = new THREE.DirectionalLight(0xfff7ed, 1.45);
   key.position.set(6, 12, 7.5);
   key.castShadow = true;
-  key.shadow.mapSize.width = 2048;
-  key.shadow.mapSize.height = 2048;
+  key.shadow.mapSize.width = 1024;
+  key.shadow.mapSize.height = 1024;
   key.shadow.bias = -0.0004;
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 32;

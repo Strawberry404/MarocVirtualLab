@@ -105,7 +105,16 @@ export function LabViewport({
     let controls: OrbitControls | null = null;
     let envRT: THREE.WebGLRenderTarget | null = null;
     let renderer: THREE.WebGLRenderer | null = null;
+    let sceneRef: THREE.Scene | null = null;
     let disposeFn: (() => void) | undefined;
+    let lastTime = performance.now();
+
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        lastTime = performance.now();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     setLoading(true);
     onScreenshotReadyRef.current?.(null);
@@ -119,6 +128,7 @@ export function LabViewport({
       }
 
       const { scene, cameraPos, targetPos = [0, 0.8, 0], update, dispose } = created;
+      sceneRef = scene;
       disposeFn = dispose;
       initCamRef.current = { pos: cameraPos, target: targetPos };
 
@@ -128,7 +138,7 @@ export function LabViewport({
 
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
       renderer.setSize(width, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -167,8 +177,9 @@ export function LabViewport({
       controlsRef.current = controls;
 
       elapsedRef.current = 0;
-      let lastTime = performance.now();
+      lastTime = performance.now();
       let lastReported = 0;
+      let lastAppliedHide: boolean | null = null;
 
       const activeRenderer = renderer;
       const activeControls = controls;
@@ -176,6 +187,7 @@ export function LabViewport({
       const animate = (now: number) => {
         if (cancelled) return;
         rafId = requestAnimationFrame(animate);
+        if (document.hidden) return;
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
 
@@ -189,23 +201,27 @@ export function LabViewport({
           // Resilient against transient parameter switches
         }
 
-        // Teacher Mode "Masquer résultats": hide 3D floating measurement labels cleanly
-        scene.traverse((obj) => {
-          if (obj instanceof THREE.Sprite && obj.userData.isLabLabel) {
-            if (hideLabelsRef.current) {
-              if (obj.userData.prevVis === undefined) obj.userData.prevVis = obj.visible;
-              obj.visible = false;
-            } else if (obj.userData.prevVis !== undefined) {
-              obj.visible = Boolean(obj.userData.prevVis);
-              delete obj.userData.prevVis;
+        // Teacher Mode "Masquer résultats": hide 3D floating measurement labels cleanly (only on toggle)
+        const wantHide = hideLabelsRef.current;
+        if (wantHide !== lastAppliedHide) {
+          lastAppliedHide = wantHide;
+          scene.traverse((obj) => {
+            if (obj instanceof THREE.Sprite && obj.userData.isLabLabel) {
+              if (wantHide) {
+                if (obj.userData.prevVis === undefined) obj.userData.prevVis = obj.visible;
+                obj.visible = false;
+              } else if (obj.userData.prevVis !== undefined) {
+                obj.visible = Boolean(obj.userData.prevVis);
+                delete obj.userData.prevVis;
+              }
             }
-          }
-        });
+          });
+        }
 
         activeControls.update();
         activeRenderer.render(scene, camera);
 
-        if (onSimTime && now - lastReported > 100) {
+        if (onSimTime && playingRef.current && now - lastReported > 150) {
           lastReported = now;
           onSimTime(elapsedRef.current);
         }
@@ -238,13 +254,17 @@ export function LabViewport({
 
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
       onScreenshotReadyRef.current?.(null);
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
-      controls?.dispose();
+      if (sceneRef) sceneRef.environment = null;
       envRT?.dispose();
+      controls?.dispose();
       disposeFn?.();
+      renderer?.renderLists?.dispose();
       renderer?.dispose();
+      container.innerHTML = '';
       cameraRef.current = null;
       controlsRef.current = null;
     };

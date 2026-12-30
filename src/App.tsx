@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   Calculator,
   Camera,
+  Check,
   CheckCircle2,
   ClipboardList,
   Download,
@@ -13,21 +14,24 @@ import {
   GraduationCap,
   Languages,
   Maximize2,
+  MessageCircle,
   Minimize2,
   Moon,
   Pause,
   Play,
   RotateCcw,
   Search,
+  Share2,
   Sliders,
   Sun,
   Timer,
   Trophy,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { ALL_LABS, createSceneForLab, getOfficialFileFallback } from './labs';
-import { getLabPedagogy } from './labs/pedagogyData';
+import type { LabPedagogy } from './labs/pedagogyData';
 import { LabDefinition, LabMode, Lang } from './types/lab';
 import type { StudentProfile, UserRole } from './components/WelcomeScreen';
 import { BrandLogo } from './components/BrandLogo';
@@ -204,6 +208,57 @@ function inferCycle(level: string): 'Primaire' | 'Collège' | 'Lycée' {
   return 'Lycée';
 }
 
+type PedagogyModule = typeof import('./labs/pedagogyData');
+let pedagogyModulePromise: Promise<PedagogyModule> | null = null;
+let cachedPedagogyModule: PedagogyModule | null = null;
+
+function loadPedagogyModule(): Promise<PedagogyModule> {
+  if (!pedagogyModulePromise) {
+    pedagogyModulePromise = import('./labs/pedagogyData').then((mod) => {
+      cachedPedagogyModule = mod;
+      return mod;
+    });
+  }
+  return pedagogyModulePromise;
+}
+
+function buildFallbackPedagogy(lab: LabDefinition): LabPedagogy {
+  return {
+    courseSheet: {
+      officialFile: getOfficialFileFallback(lab),
+      stream: lab.levels.join(' / '),
+      objectives: [{ fr: lab.hypothesis.fr, ar: lab.hypothesis.ar }],
+      summary: {
+        fr: `Fiche officielle du cours « ${lab.title.fr} » (${lab.curriculumId}). ${lab.hypothesis.fr}`,
+        ar: `البطاقة الرسمية لدرس « ${lab.title.ar} » (${lab.curriculumId}). ${lab.hypothesis.ar}`,
+      },
+      keyPoints: lab.equations.map((eq) => ({ fr: eq, ar: eq })),
+      observations: [
+        {
+          fr: 'Observer la variation des grandeurs mesurables en modifiant un seul paramètre à la fois.',
+          ar: 'ملاحظة تغير المقادير الفيزيائية بتغيير متغير واحد في كل مرة.',
+        },
+      ],
+      interpretations: [{ fr: lab.hypothesis.fr, ar: lab.hypothesis.ar }],
+      toTest: [
+        {
+          fr: 'Tester les scénarios préconfigurés et vérifier les lois en unités SI.',
+          ar: 'اختبار السيناريوهات الجاهزة والتحقق من القوانين بالوحدات العالمية.',
+        },
+      ],
+    },
+    realWorld: {
+      title: { fr: `Application réelle : ${lab.title.fr}`, ar: `تطبيق واقعي : ${lab.title.ar}` },
+      context: { fr: lab.hypothesis.fr, ar: lab.hypothesis.ar },
+      challenge: {
+        fr: 'Ajustez les paramètres pour tester le comportement en conditions réelles.',
+        ar: 'اضبط المتغيرات لاختبار السلوك في ظروف واقعية.',
+      },
+      presetParams: getDefaultParams(lab),
+    },
+  };
+}
+
 export default function App() {
   const initialRoute = useMemo<ParsedRoute>(
     () =>
@@ -272,6 +327,14 @@ export default function App() {
     initialRoute.screen === 'lab' ? Boolean(initialRoute.hide) : false
   );
   const [projectorMode, setProjectorMode] = useState(false);
+  const [pedagogyMod, setPedagogyMod] = useState<PedagogyModule | null>(() => cachedPedagogyModule);
+  const [shareToast, setShareToast] = useState<{ text: string } | null>(null);
+  const shareTimerRef = useRef<number | null>(null);
+  const pendingRealPresetRef = useRef<{ labId: string; sharedParams?: Record<string, number> } | null>(
+    initialRoute.screen === 'lab' && initialRoute.mode === 'real'
+      ? { labId: initialRoute.lab.id, sharedParams: initialRoute.sharedParams }
+      : null
+  );
 
   const viewportBoxRef = useRef<HTMLDivElement>(null);
   const screenshotFnRef = useRef<(() => string | null) | null>(null);
@@ -328,23 +391,7 @@ export default function App() {
       : ALL_LABS.find((l) => l.id === 'dipole-rc') || ALL_LABS[0];
   const [activeLab, setActiveLab] = useState<LabDefinition>(initialLab);
   const [params, setParams] = useState<Record<string, number>>(() => {
-    const base =
-      initialRoute.screen === 'lab' && initialRoute.mode === 'real'
-        ? {
-            ...getLabPedagogy(
-              initialLab.id,
-              initialLab.curriculumId,
-              initialLab.title.fr,
-              initialLab.title.ar,
-              initialLab.hypothesis.fr,
-              initialLab.hypothesis.ar,
-              getOfficialFileFallback(initialLab),
-              initialLab.levels,
-              initialLab.equations,
-              getDefaultParams(initialLab)
-            ).realWorld.presetParams,
-          }
-        : getDefaultParams(initialLab);
+    const base = getDefaultParams(initialLab);
     if (initialRoute.screen === 'lab' && initialRoute.sharedParams) {
       return { ...base, ...initialRoute.sharedParams };
     }
@@ -358,6 +405,82 @@ export default function App() {
   const isAr = lang === 'ar';
   const currentLevel = profile?.level ?? '2BAC';
   const currentStream = profile?.stream ?? 'PC';
+
+  // True lazy-loading of 646 kB pedagogyData ONLY when entering a 3D lab
+  useEffect(() => {
+    if (screen !== 'lab' || pedagogyMod) return;
+    let cancelled = false;
+    loadPedagogyModule().then((mod) => {
+      if (!cancelled) setPedagogyMod(mod);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [screen, pedagogyMod]);
+
+  // Apply realWorld presetParams once pedagogyData finishes loading on a direct real-mode lab open
+  useEffect(() => {
+    if (!pedagogyMod || !pendingRealPresetRef.current) return;
+    const pending = pendingRealPresetRef.current;
+    pendingRealPresetRef.current = null;
+    if (pending.labId !== activeLab.id || labMode !== 'real') return;
+    const ped = pedagogyMod.getLabPedagogy(
+      activeLab.id,
+      activeLab.curriculumId,
+      activeLab.title.fr,
+      activeLab.title.ar,
+      activeLab.hypothesis.fr,
+      activeLab.hypothesis.ar,
+      getOfficialFileFallback(activeLab),
+      activeLab.levels,
+      activeLab.equations,
+      getDefaultParams(activeLab)
+    );
+    setParams(
+      pending.sharedParams
+        ? { ...ped.realWorld.presetParams, ...pending.sharedParams }
+        : { ...ped.realWorld.presetParams }
+    );
+  }, [pedagogyMod, activeLab, labMode]);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSharePlatform = async () => {
+    playClick();
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+    const shortText = isAr
+      ? 'المختبر الافتراضي 3D — 80 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
+      : 'Maroc VirtualLab 3D — 80 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
+    const fullMessage = `${shortText} : ${shareUrl}`;
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'Maroc VirtualLab 3D',
+          text: shortText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard?.writeText(fullMessage);
+    } catch {
+      // ignore clipboard restrictions
+    }
+    setShareToast({ text: fullMessage });
+    if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = window.setTimeout(() => setShareToast(null), 5500);
+  };
 
   const saveProfile = useCallback((next: StudentProfile) => {
     setProfile(next);
@@ -378,19 +501,29 @@ export default function App() {
     ) => {
       setActiveLab(lab);
       setLabMode(mode);
-      const ped = getLabPedagogy(
-        lab.id,
-        lab.curriculumId,
-        lab.title.fr,
-        lab.title.ar,
-        lab.hypothesis.fr,
-        lab.hypothesis.ar,
-        getOfficialFileFallback(lab),
-        lab.levels,
-        lab.equations,
-        getDefaultParams(lab)
-      );
-      const baseParams = mode === 'real' ? { ...ped.realWorld.presetParams } : getDefaultParams(lab);
+      let baseParams = getDefaultParams(lab);
+      if (mode === 'real') {
+        if (cachedPedagogyModule) {
+          const ped = cachedPedagogyModule.getLabPedagogy(
+            lab.id,
+            lab.curriculumId,
+            lab.title.fr,
+            lab.title.ar,
+            lab.hypothesis.fr,
+            lab.hypothesis.ar,
+            getOfficialFileFallback(lab),
+            lab.levels,
+            lab.equations,
+            baseParams
+          );
+          baseParams = { ...ped.realWorld.presetParams };
+          pendingRealPresetRef.current = null;
+        } else {
+          pendingRealPresetRef.current = { labId: lab.id, sharedParams: opts?.sharedParams };
+        }
+      } else {
+        pendingRealPresetRef.current = null;
+      }
       setParams(opts?.sharedParams ? { ...baseParams, ...opts.sharedParams } : baseParams);
       setHideResults(Boolean(opts?.hide));
       setInspectorTab('manipulate');
@@ -488,22 +621,21 @@ export default function App() {
     }
   };
 
-  const pedagogy = useMemo(
-    () =>
-      getLabPedagogy(
-        activeLab.id,
-        activeLab.curriculumId,
-        activeLab.title.fr,
-        activeLab.title.ar,
-        activeLab.hypothesis.fr,
-        activeLab.hypothesis.ar,
-        getOfficialFileFallback(activeLab),
-        activeLab.levels,
-        activeLab.equations,
-        getDefaultParams(activeLab)
-      ),
-    [activeLab]
-  );
+  const pedagogy = useMemo<LabPedagogy>(() => {
+    if (!pedagogyMod) return buildFallbackPedagogy(activeLab);
+    return pedagogyMod.getLabPedagogy(
+      activeLab.id,
+      activeLab.curriculumId,
+      activeLab.title.fr,
+      activeLab.title.ar,
+      activeLab.hypothesis.fr,
+      activeLab.hypothesis.ar,
+      getOfficialFileFallback(activeLab),
+      activeLab.levels,
+      activeLab.equations,
+      getDefaultParams(activeLab)
+    );
+  }, [activeLab, pedagogyMod]);
 
   const launchLab = (lab: LabDefinition, mode: LabMode = 'lab') => {
     openLabInternal(lab, mode, true);
@@ -702,6 +834,17 @@ export default function App() {
             aria-label={soundOn ? (isAr ? 'كتم الصوت' : 'Couper les sons') : isAr ? 'تفعيل الصوت' : 'Activer les sons'}
           >
             {soundOn ? <Volume2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> : <VolumeX className="h-3.5 w-3.5" />}
+          </button>
+
+          {/* 1-Click Share Button */}
+          <button
+            onClick={handleSharePlatform}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200/90 bg-emerald-50/80 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:border-emerald-400 hover:bg-emerald-100 active:scale-95 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/60 dark:hover:bg-emerald-500/20"
+            title={isAr ? 'مشاركة المختبر الافتراضي' : 'Partager Maroc VirtualLab 3D'}
+            aria-label={isAr ? 'مشاركة' : 'Partager'}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">{isAr ? 'مشاركة' : 'Partager'}</span>
           </button>
 
           {/* Animated Light / Dark Theme Toggle */}
@@ -1273,6 +1416,35 @@ export default function App() {
             }}
           />
         </Suspense>
+      )}
+      {shareToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 end-4 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border border-emerald-300/90 bg-white/95 px-3.5 py-2.5 text-xs font-semibold text-slate-800 shadow-xl shadow-slate-900/15 backdrop-blur-md dark:border-emerald-500/40 dark:bg-[#0f172a]/95 dark:text-slate-100 dark:shadow-black/50"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+            <Check className="h-3.5 w-3.5" />
+          </span>
+          <span className="truncate">{isAr ? 'تم نسخ الرابط!' : 'Lien copié !'}</span>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(shareToast.text)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#25D366] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#1ebe5d]"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>WhatsApp</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => setShareToast(null)}
+            className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            aria-label={isAr ? 'إغلاق' : 'Fermer'}
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       )}
     </div>
   );
