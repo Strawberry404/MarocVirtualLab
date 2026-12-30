@@ -408,7 +408,10 @@ const FLAGSHIP_PLANS: Record<string, LabObjectivePlan> = {
           fr: 'Règle n_final = 2 avec n_initial > 2 pour observer une raie visible (série de Balmer).',
           ar: 'اضبط n_final = 2 مع n_initial > 2 لملاحظة طيف مرئي (متسلسلة بالمر).',
         },
-        check: (p) => (p.nFinal ?? 0) === 2 && (p.nInit ?? 0) > 2,
+        check: (p, touched) =>
+          (touched.has('nInit') || touched.has('nFinal')) &&
+          (p.nFinal ?? 0) === 2 &&
+          (p.nInit ?? 0) > 2,
       },
       {
         id: 'bohr-step-3',
@@ -575,7 +578,7 @@ const FLAGSHIP_PLANS: Record<string, LabObjectivePlan> = {
           fr: 'Affiche les doublets non liants pour comprendre pourquoi H₂O est coudée et NH₃ pyramidale.',
           ar: 'أظهر الأزواج غير الرابطة لفهم سبب كون H₂O مرفقية و NH₃ هرمية.',
         },
-        check: (p) => p.showLonePairs === 1,
+        check: (p, touched) => touched.has('showLonePairs') && p.showLonePairs === 1,
       },
       {
         id: 'vsepr-step-3',
@@ -799,7 +802,7 @@ const FLAGSHIP_PLANS: Record<string, LabObjectivePlan> = {
           fr: 'Monte la température vers 100 °C pour vaporiser l’eau et entraîner l’huile essentielle.',
           ar: 'ارفع درجة الحرارة نحو 100 °C لتبخير الماء واستخلاص الزيت العطري.',
         },
-        check: (p) => (p.heaterTemp ?? 40) >= 95,
+        check: (p, touched) => touched.has('heaterTemp') && (p.heaterTemp ?? 40) >= 95,
       },
       {
         id: 'hyd-step-2',
@@ -913,8 +916,8 @@ function buildGeneratedObjectivePlan(lab: LabDefinition): LabObjectivePlan {
             fr: `Explore un régime faible de « ${p0.label.fr} » (proche du minimum).`,
             ar: `استكشف نظاماً منخفضاً لـ « ${p0.label.ar} » (قرب القيمة الدنيا).`,
           },
-          check: (p, _t, extremes) =>
-            isLowRegime(p0, p[p0.key]) || extremes.has(`${p0.key}:low`),
+          check: (p, touched, extremes) =>
+            (touched.has(p0.key) && isLowRegime(p0, p[p0.key])) || extremes.has(`${p0.key}:low`),
         },
         {
           id: `${lab.id}-s3`,
@@ -922,8 +925,8 @@ function buildGeneratedObjectivePlan(lab: LabDefinition): LabObjectivePlan {
             fr: `Compare avec un régime élevé de « ${p0.label.fr} » (proche du maximum).`,
             ar: `قارن مع نظام مرتفع لـ « ${p0.label.ar} » (قرب القيمة القصوى).`,
           },
-          check: (p, _t, extremes) =>
-            isHighRegime(p0, p[p0.key]) || extremes.has(`${p0.key}:high`),
+          check: (p, touched, extremes) =>
+            (touched.has(p0.key) && isHighRegime(p0, p[p0.key])) || extremes.has(`${p0.key}:high`),
         },
       ],
     };
@@ -945,7 +948,7 @@ function buildGeneratedObjectivePlan(lab: LabDefinition): LabObjectivePlan {
         check: (p, touched, extremes) =>
           touched.has(p2.key) ||
           extremes.size > 0 ||
-          (rangeParam ? isNearExtreme(rangeParam, p[rangeParam.key]) : false),
+          (rangeParam ? touched.has(rangeParam.key) && isNearExtreme(rangeParam, p[rangeParam.key]) : false),
       }
     : rangeParam
       ? {
@@ -954,10 +957,10 @@ function buildGeneratedObjectivePlan(lab: LabDefinition): LabObjectivePlan {
             fr: `Compare un régime faible et un régime élevé de « ${rangeParam.label.fr} » pour conclure.`,
             ar: `قارن بين قيمة منخفضة وأخرى مرتفعة لـ « ${rangeParam.label.ar} » للاستنتاج.`,
           },
-          check: (p, _t, extremes) =>
+          check: (p, touched, extremes) =>
             hasExtreme(extremes, rangeParam.key) ||
             extremes.size > 0 ||
-            isNearExtreme(rangeParam, p[rangeParam.key]),
+            (touched.has(rangeParam.key) && isNearExtreme(rangeParam, p[rangeParam.key])),
         }
       : {
           id: `${lab.id}-s3`,
@@ -1441,7 +1444,11 @@ export function evaluateCoachingToast(
 
   // 2. Temperature rules
   if (TEMP_KEYS.has(changedKey)) {
-    if (value <= 0) {
+    const isWaterPhaseLab =
+      lab.id === 'states-of-matter' ||
+      lab.id === 'hot-cold-states' ||
+      lab.id === 'extraction-hydrodistillation';
+    if (isWaterPhaseLab && value <= 0) {
       return makeToast(
         lab.id,
         changedKey,
@@ -1454,7 +1461,7 @@ export function evaluateCoachingToast(
         }
       );
     }
-    if (value >= 100) {
+    if (isWaterPhaseLab && value >= 100) {
       return makeToast(
         lab.id,
         changedKey,
@@ -1690,6 +1697,19 @@ export function evaluateCoachingToast(
 
   // 4. Damping / Friction / Resistance rules
   if (DAMPING_RESISTANCE_KEYS.has(changedKey)) {
+    if (lab.id === 'dipole-rl' && changedKey === 'r' && value === 0) {
+      return makeToast(
+        lab.id,
+        changedKey,
+        'discovery',
+        value,
+        { fr: 'Bobine idéale (r = 0 Ω)', ar: 'وشيعة مثالية (r = 0 Ω)' },
+        {
+          fr: '🧲 Bobine idéale (r = 0 Ω) : τ = L / R et I_p = E / R — la résistance externe R dissipe toujours par effet Joule.',
+          ar: '🧲 وشيعة مثالية (r = 0 Ω): τ = L / R و I_p = E / R — المقاومة الخارجية R تبقى تبدد الطاقة بمفعول جول.',
+        }
+      );
+    }
     if (value === 0 && paramDef.min === 0) {
       return makeToast(
         lab.id,

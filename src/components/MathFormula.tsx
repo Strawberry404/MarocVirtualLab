@@ -762,7 +762,7 @@ function convertClause(clause: string): string {
 }
 
 /**
- * Pure helper that converts plain-text physics/chemistry equations from the 62 Maroc VirtualLab
+ * Pure helper that converts plain-text physics/chemistry equations from the 100 Maroc VirtualLab
  * labs into clean, publication-grade LaTeX suitable for KaTeX.
  */
 export function toScientificLatex(raw: string): string {

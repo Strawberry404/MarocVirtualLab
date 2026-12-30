@@ -354,8 +354,8 @@ export function WelcomeScreen({
   const handleShare = async () => {
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
     const shortText = isAr
-      ? 'المختبر الافتراضي 3D — 80 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
-      : 'Maroc VirtualLab 3D — 80 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
+      ? 'المختبر الافتراضي 3D — 100 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
+      : 'Maroc VirtualLab 3D — 100 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
     const fullMessage = `${shortText} : ${shareUrl}`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {

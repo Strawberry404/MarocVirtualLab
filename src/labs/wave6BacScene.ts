@@ -596,7 +596,7 @@ export function createWave6BacScene(labId: string, labMode: LabMode = 'lab') {
       metalness: 0.65,
       roughness: 0.35,
     });
-    const glassMat = createGlassMaterial(0x7dd3fc);
+    const glassMat = createGlassMaterial(1.52, 0x7dd3fc, 0.3);
 
     // Microscope optical bench / horseshoe base (horizontal optical axis for ultra-clear ray tracing!)
     const opticalY = 1.65;
@@ -1124,6 +1124,12 @@ export function createWave6BacScene(labId: string, labMode: LabMode = 'lab') {
   scene.add(lblMain.sprite, lblE.sprite, lblB.sprite, lblAnt.sprite);
 
   let phase = 0;
+  let lastWaveKey = '';
+  const tmpOrigin = new THREE.Vector3();
+  const dirPosY = new THREE.Vector3(0, 1, 0);
+  const dirNegY = new THREE.Vector3(0, -1, 0);
+  const dirPosZ = new THREE.Vector3(0, 0, 1);
+  const dirNegZ = new THREE.Vector3(0, 0, -1);
 
   return {
     scene,
@@ -1159,51 +1165,55 @@ export function createWave6BacScene(labId: string, labMode: LabMode = 'lab') {
       rxDipoleLower.scale.y = armLen;
       rxDipoleLower.position.set(rxX, waveAxisY - armLen / 2 - 0.08, 0);
 
-      // Update E and B wave ribbons + crisp envelope lines
-      for (let i = 0; i <= waveSegs; i++) {
-        const u = i / waveSegs;
-        const x = waveStartX + u * waveLen;
-        const val = Math.sin(2 * Math.PI * visCycles * u - phase) * visAmp;
+      // Update E and B wave ribbons + crisp envelope lines + vector arrows only when wave state changes
+      const waveKey = `${visCycles.toFixed(4)}|${visAmp.toFixed(4)}|${phase.toFixed(4)}`;
+      if (waveKey !== lastWaveKey) {
+        lastWaveKey = waveKey;
+        for (let i = 0; i <= waveSegs; i++) {
+          const u = i / waveSegs;
+          const x = waveStartX + u * waveLen;
+          const val = Math.sin(2 * Math.PI * visCycles * u - phase) * visAmp;
 
-        // Vertical E ribbon (XY plane)
-        const baseIdx = i * 6;
-        ribbonE.positions[baseIdx] = x;
-        ribbonE.positions[baseIdx + 1] = waveAxisY;
-        ribbonE.positions[baseIdx + 2] = 0;
-        ribbonE.positions[baseIdx + 3] = x;
-        ribbonE.positions[baseIdx + 4] = waveAxisY + val;
-        ribbonE.positions[baseIdx + 5] = 0;
+          // Vertical E ribbon (XY plane)
+          const baseIdx = i * 6;
+          ribbonE.positions[baseIdx] = x;
+          ribbonE.positions[baseIdx + 1] = waveAxisY;
+          ribbonE.positions[baseIdx + 2] = 0;
+          ribbonE.positions[baseIdx + 3] = x;
+          ribbonE.positions[baseIdx + 4] = waveAxisY + val;
+          ribbonE.positions[baseIdx + 5] = 0;
 
-        eLinePos[i * 3] = x;
-        eLinePos[i * 3 + 1] = waveAxisY + val;
-        eLinePos[i * 3 + 2] = 0;
+          eLinePos[i * 3] = x;
+          eLinePos[i * 3 + 1] = waveAxisY + val;
+          eLinePos[i * 3 + 2] = 0;
 
-        // Horizontal B ribbon (XZ plane)
-        ribbonB.positions[baseIdx] = x;
-        ribbonB.positions[baseIdx + 1] = waveAxisY;
-        ribbonB.positions[baseIdx + 2] = 0;
-        ribbonB.positions[baseIdx + 3] = x;
-        ribbonB.positions[baseIdx + 4] = waveAxisY;
-        ribbonB.positions[baseIdx + 5] = val;
+          // Horizontal B ribbon (XZ plane)
+          ribbonB.positions[baseIdx] = x;
+          ribbonB.positions[baseIdx + 1] = waveAxisY;
+          ribbonB.positions[baseIdx + 2] = 0;
+          ribbonB.positions[baseIdx + 3] = x;
+          ribbonB.positions[baseIdx + 4] = waveAxisY;
+          ribbonB.positions[baseIdx + 5] = val;
 
-        bLinePos[i * 3] = x;
-        bLinePos[i * 3 + 1] = waveAxisY;
-        bLinePos[i * 3 + 2] = val;
-      }
-      ribbonE.geo.attributes.position.needsUpdate = true;
-      ribbonB.geo.attributes.position.needsUpdate = true;
-      eLineGeo.attributes.position.needsUpdate = true;
-      bLineGeo.attributes.position.needsUpdate = true;
+          bLinePos[i * 3] = x;
+          bLinePos[i * 3 + 1] = waveAxisY;
+          bLinePos[i * 3 + 2] = val;
+        }
+        ribbonE.geo.attributes.position.needsUpdate = true;
+        ribbonB.geo.attributes.position.needsUpdate = true;
+        eLineGeo.attributes.position.needsUpdate = true;
+        bLineGeo.attributes.position.needsUpdate = true;
 
-      // Update discrete orthogonal vector arrows
-      for (let k = 0; k < arrowCount; k++) {
-        const u = (k + 0.5) / arrowCount;
-        const x = waveStartX + u * waveLen;
-        const val = Math.sin(2 * Math.PI * visCycles * u - phase) * visAmp;
-        const origin = new THREE.Vector3(x, waveAxisY, 0);
-        const absV = Math.abs(val);
-        eArrows[k].setVector(origin, new THREE.Vector3(0, val >= 0 ? 1 : -1, 0), absV > 0.08 ? absV : 0);
-        bArrows[k].setVector(origin, new THREE.Vector3(0, 0, val >= 0 ? 1 : -1), absV > 0.08 ? absV : 0);
+        // Update discrete orthogonal vector arrows
+        for (let k = 0; k < arrowCount; k++) {
+          const u = (k + 0.5) / arrowCount;
+          const x = waveStartX + u * waveLen;
+          const val = Math.sin(2 * Math.PI * visCycles * u - phase) * visAmp;
+          tmpOrigin.set(x, waveAxisY, 0);
+          const absV = Math.abs(val);
+          eArrows[k].setVector(tmpOrigin, val >= 0 ? dirPosY : dirNegY, absV > 0.08 ? absV : 0);
+          bArrows[k].setVector(tmpOrigin, val >= 0 ? dirPosZ : dirNegZ, absV > 0.08 ? absV : 0);
+        }
       }
 
       const inGoal = isReal && Math.abs(fMHz - 100) <= 1 && E0 >= 7.0;

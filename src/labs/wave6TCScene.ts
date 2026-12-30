@@ -831,7 +831,7 @@ export function createWave6TCScene(labId: string, labMode: LabMode = 'lab') {
       scene,
       cameraPos: [0, 3.2, 6.9] as [number, number, number],
       targetPos: [-0.2, 1.25, 0] as [number, number, number],
-      update: (_dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
+      update: (_dt: number, elapsed: number, params: Record<string, number>, _playing: boolean) => {
         const temp = params.heaterTemp ?? 100;
         const cooling = Math.round(params.coolingWater ?? 1) === 1;
         const plantIdx = Math.round(params.plant ?? 0);
@@ -863,7 +863,7 @@ export function createWave6TCScene(labId: string, labMode: LabMode = 'lab') {
         oilMesh.position.y = benchY + 1.05 + yieldScale * 0.36;
 
         // Animate petals simmering & steam/drops
-        const tAnim = playing ? elapsed : 0;
+        const tAnim = elapsed;
         petals.forEach((p, idx) => {
           const jitter = boilFactor > 0.05 ? Math.sin(tAnim * 6 + idx) * 0.05 * boilFactor : 0;
           p.position.y = benchY + 0.94 + jitter;
@@ -1062,7 +1062,7 @@ export function createWave6TCScene(labId: string, labMode: LabMode = 'lab') {
       scene,
       cameraPos: [0.3, 4.4, 6.6] as [number, number, number],
       targetPos: [0.3, 0.9, 0.15] as [number, number, number],
-      update: (_dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
+      update: (_dt: number, elapsed: number, params: Record<string, number>, _playing: boolean) => {
         const z = Math.max(1, Math.min(18, Math.round(params.atomicZ ?? 11)));
         const el = PERIODIC_ELEMENTS_18[z];
 
@@ -1080,7 +1080,7 @@ export function createWave6TCScene(labId: string, labMode: LabMode = 'lab') {
         nucleus.scale.setScalar(0.85 + (z / 18) * 0.45);
 
         // Update K, L, M shells & orbiting electrons
-        const tAnim = playing ? elapsed : 0;
+        const tAnim = elapsed;
         el.shells.forEach((count, sIdx) => {
           shellRings[sIdx].visible = count > 0;
           const r = shellRadii[sIdx];
@@ -1224,7 +1224,7 @@ export function createWave6TCScene(labId: string, labMode: LabMode = 'lab') {
     scene,
     cameraPos: [0.1, 3.6, 6.6] as [number, number, number],
     targetPos: [0.1, 1.05, 0] as [number, number, number],
-    update: (_dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
+    update: (_dt: number, elapsed: number, params: Record<string, number>, _playing: boolean) => {
       const nA = params.nA ?? 2.0;
       const nB = params.nB ?? 3.0;
       const xMax = Math.min(nA, nB / 2);
@@ -1250,7 +1250,7 @@ export function createWave6TCScene(labId: string, labMode: LabMode = 'lab') {
       const c2 = c1 + Math.round((nfO2 / totalMoles) * molParticles.length);
       const c3 = c2 + Math.round((nfCO2 / totalMoles) * molParticles.length);
 
-      const tAnim = playing ? elapsed : 0;
+      const tAnim = elapsed;
       molParticles.forEach((p, idx) => {
         const spIdx = idx < c1 ? 0 : idx < c2 ? 1 : idx < c3 ? 2 : 3;
         p.mat.color.setHex(speciesColors[spIdx]);

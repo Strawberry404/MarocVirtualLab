@@ -145,7 +145,7 @@ export function createWave6PrimaireScene(labId: string, labMode: LabMode = 'lab'
       roughness: 0.34,
       metalness: 0.78,
     });
-    const glassMat = createGlassMaterial(0xdbeafe, 0.28);
+    const glassMat = createGlassMaterial(1.52, 0xdbeafe, 0.28);
     const waterBodyMat = createRealisticWaterMaterial(0x0284c7, 0.74);
     const waterSurfMat = createWaterWaveShaderMaterial({
       deepColor: 0x0369a1,
@@ -370,7 +370,7 @@ export function createWave6PrimaireScene(labId: string, labMode: LabMode = 'lab'
       roughness: 0.25,
       metalness: 0.88,
     });
-    const glassMat = createGlassMaterial(0xe0f2fe, 0.24);
+    const glassMat = createGlassMaterial(1.52, 0xe0f2fe, 0.24);
     const waterMat = createRealisticWaterMaterial(0x0284c7, 0.65);
 
     const shadowL = createSoftContactShadow(0.95, 0.45);
@@ -473,13 +473,15 @@ export function createWave6PrimaireScene(labId: string, labMode: LabMode = 'lab'
 
     // Animated sound wavefront rings travelling left -> right
     const waveRings: THREE.Mesh[] = [];
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.75,
-    });
     for (let i = 0; i < 6; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.032, 12, 32), ringMat.clone());
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.45, 0.032, 12, 32),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.75,
+        })
+      );
       ring.rotation.y = Math.PI / 2;
       ring.position.set(-2.2, tableY + 0.88, 0);
       scene.add(ring);
@@ -896,8 +898,8 @@ export function createWave6PrimaireScene(labId: string, labMode: LabMode = 'lab'
 
     return {
       scene,
-      cameraPos: [0.3, 2.85, 7.2] as [number, number, number],
-      targetPos: [0.2, 1.55, 0] as [number, number, number],
+      cameraPos: [0.3, 2.95, 7.8] as [number, number, number],
+      targetPos: [0.2, 1.65, 0] as [number, number, number],
       update: (dt: number, elapsed: number, params: Record<string, number>, playing: boolean) => {
         const source = Math.round(params.source ?? 0) === 1 ? 1 : 0;
         const v = Math.max(1, Math.min(15, params.flowSpeed ?? 8));
@@ -960,7 +962,7 @@ export function createWave6PrimaireScene(labId: string, labMode: LabMode = 'lab'
     roughness: 0.32,
     metalness: 0.8,
   });
-  const glassMat = createGlassMaterial(0xe0f2fe, 0.28);
+  const glassMat = createGlassMaterial(1.52, 0xe0f2fe, 0.28);
 
   const shadowSyr = createSoftContactShadow(1.35, 0.45);
   shadowSyr.position.set(-1.6, tableY + 0.004, 0);

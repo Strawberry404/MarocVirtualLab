@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, Lightbulb, Sparkles, X } from 'lucide-react';
-import { CoachToastKind, CoachToastMessage } from '../data/pedagogicalCoach';
+import type { CoachToastKind, CoachToastMessage } from '../data/pedagogicalCoach';
 import { Lang } from '../types/lab';
 
 interface CoachingToastProps {

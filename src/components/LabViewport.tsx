@@ -181,6 +181,14 @@ export function LabViewport({
       let lastReported = 0;
       let lastAppliedHide: boolean | null = null;
 
+      // Collect 3D lab label sprites once after scene creation (zero per-frame scene.traverse)
+      const labelSprites: THREE.Sprite[] = [];
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Sprite && obj.userData.isLabLabel) {
+          labelSprites.push(obj);
+        }
+      });
+
       const activeRenderer = renderer;
       const activeControls = controls;
 
@@ -188,7 +196,7 @@ export function LabViewport({
         if (cancelled) return;
         rafId = requestAnimationFrame(animate);
         if (document.hidden) return;
-        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
         lastTime = now;
 
         if (playingRef.current) {
@@ -201,21 +209,28 @@ export function LabViewport({
           // Resilient against transient parameter switches
         }
 
-        // Teacher Mode "Masquer résultats": hide 3D floating measurement labels cleanly (only on toggle)
+        // Teacher Mode "Masquer résultats": enforce hiding on cached label sprites (zero per-frame traverse)
         const wantHide = hideLabelsRef.current;
-        if (wantHide !== lastAppliedHide) {
-          lastAppliedHide = wantHide;
-          scene.traverse((obj) => {
-            if (obj instanceof THREE.Sprite && obj.userData.isLabLabel) {
-              if (wantHide) {
-                if (obj.userData.prevVis === undefined) obj.userData.prevVis = obj.visible;
-                obj.visible = false;
-              } else if (obj.userData.prevVis !== undefined) {
-                obj.visible = Boolean(obj.userData.prevVis);
-                delete obj.userData.prevVis;
-              }
+        if (wantHide) {
+          for (let i = 0; i < labelSprites.length; i++) {
+            const spr = labelSprites[i];
+            if (lastAppliedHide !== true) {
+              spr.userData.prevVis = spr.visible;
+            } else if (spr.visible) {
+              spr.userData.prevVis = true;
             }
-          });
+            spr.visible = false;
+          }
+          lastAppliedHide = true;
+        } else if (lastAppliedHide === true) {
+          for (let i = 0; i < labelSprites.length; i++) {
+            const spr = labelSprites[i];
+            if (spr.userData.prevVis !== undefined) {
+              spr.visible = Boolean(spr.userData.prevVis);
+              delete spr.userData.prevVis;
+            }
+          }
+          lastAppliedHide = false;
         }
 
         activeControls.update();
