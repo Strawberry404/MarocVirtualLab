@@ -1,79 +1,170 @@
-# Maroc VirtualLab 3D
+# Maroc VirtualLab 3D — المختبر الافتراضي المغربي ثلاثي الأبعاد
 
-Laboratoire virtuel 3D **open source** (Three.js + React + TypeScript + Vite) strictement aligné sur le **programme officiel marocain** de Physique-Chimie (`الفيزياء والكيمياء`) et d'Éveil Scientifique (`النشاط العلمي`), de la **1ère année primaire (1AP)** à la **2ème année Baccalauréat (2BAC)**, parcours bilingue **FR / العربية (BIOF, RTL)**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+[![Labs 3D](https://img.shields.io/badge/Labs%203D-100%20Simulations-2563eb.svg)](#fonctionnalités-clés)
+[![React 18](https://img.shields.io/badge/React-18-61dafb.svg?logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Three.js](https://img.shields.io/badge/Three.js-WebGL%20%2F%20GLSL-000000.svg?logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![KaTeX](https://img.shields.io/badge/KaTeX-Formules%20SI-0ea5e9.svg)](https://katex.org/)
+[![PWA Offline](https://img.shields.io/badge/PWA-100%25%20Hors--Ligne-8b5cf6.svg)](#pwa-hors-ligne--écoles-publiques)
 
-- **34 TP 3D interactifs** implémentés sur **193 TP recensés** (**17,6 %** des TP / **33 sur 165 leçons = 20,0 %**, dont **55,2 % des leçons de 2BAC**).
-- Couverture multi-cycles opérationnelle : **Primaire (`3AP`, `4AP`, `5AP`, `6AP`, plus `2AP` en spirale)**, **Collège (`1AC`, `2AC`, `3AC`)** et **Lycée (`TC`, `1BAC`, `2BAC` — `TCS`/`TCT`/`Sc. Ex`/`PC`/`SVT`/`SM`)**.
-- **205 / 205 tests Vitest** verts (conformité curriculum, complétude FR/AR, solvabilité des 34 défis et exactitude numérique SI).
-- **100 % autonome & hors-ligne** : zéro backend, zéro clé API obligatoire (voir [DEPLOY.md](DEPLOY.md)).
+---
+
+## Présentation bilingue (FR / العربية)
+
+**Français :**
+**Maroc VirtualLab 3D v1.0** est un laboratoire virtuel 3D **open source** conçu pour les élèves et enseignants marocains, strictement aligné sur le **programme officiel du Ministère de l'Éducation Nationale (MEN)** en **Physique-Chimie (`الفيزياء والكيمياء`)** et **Éveil Scientifique (`النشاط العلمي`)**, de la **1ère année primaire (`1AP`)** à la **2ème année Baccalauréat (`2BAC` — BIOF, Tronc Commun, Sc. Ex, PC, SVT, SM)**.
+
+Entièrement **bilingue Français / Arabe (RTL)** et installable en **PWA 100 % hors-ligne**, il offre **100 simulations physiques et chimiques 3D interactives** (**200 expériences** en *Mode Labo* + *Application Réelle*) ainsi que **120 cours officiels** pour démocratiser l'expérimentation scientifique dans toutes les écoles publiques du Maroc — sans backend ni connexion internet requise.
+
+<div dir="rtl">
+
+**العربية :**
+**المختبر الافتراضي المغربي ثلاثي الأبعاد (الإصدار v1.0)** هو مختبر علمي رقمي **مفتوح المصدر**، مطابق بشكل كامل **للمنهاج المغربي الرسمي** لمادتي **الفيزياء والكيمياء** و**النشاط العلمي**، من **السنة الأولى ابتدائي (`1AP`)** إلى **السنة الثانية بكالوريا (`2BAC` — مسلك دولي BIOF وجميع الشعب العلمية)**.
+
+يوفر التطبيق **100 محاكاة فيزيائية وكيميائية ثلاثية الأبعاد** (**200 تجربة تفاعلية** تجمع بين *وضع المختبر* و*التطبيق الواقعي*) و**120 درساً رسمياً**، مع دعم كامل للغتين **العربية (RTL) والفرنسية** وإمكانية الاشتغال **بدون إنترنت (PWA Offline)** في جميع المؤسسات التعليمية العمومية المغربية.
+
+</div>
+
+---
+
+## Chiffres clés (v1.0)
+
+| Pilier | Détail |
+| :--- | :--- |
+| **100 simulations 3D** | **200 expériences complètes** : chaque TP dispose d'un **Mode Labo** (manipulation libre SI + courbes temps réel) et d'une **Application Réelle** (défis contextualisés au Maroc). |
+| **120 cours officiels** | Couverture complète du cursus marocain **`1AP` → `2BAC` BIOF** (Primaire, Collège, Lycée : TC, 1BAC, 2BAC). |
+| **Rendu 3D & Shaders GLSL** | Scènes Three.js / WebGL avec **eau animée en GLSL (`GLSL Water`)**, **lasers volumétriques (`Volumetric Lasers`)**, verrerie réaliste, bancs optiques, électriques et mécaniques. |
+| **Formules scientifiques KaTeX** | Typographie mathématique rigoureuse (`KaTeX`) pour les lois physiques, équations chimiques, unités SI et corrigés bilingues. |
+| **Mode Examen Chronométré `/ 20`** | Évaluations minutées notées sur **`20`**, avec barème officiel, suivi des scores et explications détaillées. |
+| **Espace Professeur** | **Mode Projection (DataShow)**, **masquer/révéler les résultats**, **lien TP partageable**, plan de séance minuté et **fiche TP imprimable / PDF**. |
+| **PWA Hors-Ligne** | Zéro backend, zéro clé API, Service Worker (`sw.js`) & manifeste installable pour les salles informatiques et écoles publiques sans connexion stable. |
 
 ---
 
 ## Fonctionnalités clés
 
-### Double interface Élève / Professeur
-- **Espace Professeur (`Studio Enseignant`)** :
-  - **Mode Projection (DataShow)** : interface épurée et valeurs agrandies pour vidéoprojecteur.
-  - **Masquer / Révéler les résultats** : cache les valeurs numériques et les courbes pour faire calculer les élèves au tableau avant validation en direct.
-  - **Plan de séance minuté (40 min)** : déroulé pédagogique bilingue prêt à l'emploi (`5 + 15 + 10 + 10 min`).
-  - **Fiche TP imprimable & Export Markdown** : impression de la feuille de TP élève (`Imprimer Fiche TP`) et copie Markdown incluant le corrigé enseignant (`Copier Fiche (.md)`).
-- **Espace Élève** :
-  - **Intuition Physique (`Comprendre simplement`)** : synthèse intuitive, observation clé à repérer, **barre de progression** et **badges de maîtrise** sauvegardés localement.
-  - **Cahier de Labo interactif** : capture des mesures en tableau SI au fil des essais et export en 1 clic d'un compte-rendu de TP Markdown bilingue.
-  - **Calculatrice scientifique SI** : fonctions mathématiques + accès direct aux constantes officielles (`g`, `π`, `c`, `F`, `μ₀`, `R`).
-  - **Fiche de cours & Quiz Examen** : objectifs officiels MEN, relations SI, constats, interprétations, checklist de manipulations et mini-quiz QCM bilingue avec score et explications scientifiques.
+### 1. 100 Simulations Physiques & Chimiques 3D (`200 expériences`)
+- **Double mode sur chaque TP** :
+  - **Mode Labo (`lab`)** : réglage fin des grandeurs physiques en unités SI, scénarios préconfigurés, appareils de mesure virtuels (multimètre, oscilloscope, pH-mètre, chronomètre, balance, dynamomètre) et tracé de courbes en temps réel.
+  - **Application Réelle (`real`)** : mises en situation concrètes ancrées dans le quotidien marocain (satellite Mohammed VI-A, chauffe-eau & prévention CO, huile d'olive, bouillie bordelaise, bijoutier de Fès, thé à la menthe, météo de l'Atlas, énergie solaire, etc.) avec validation automatique des défis.
+- **Couverture disciplinaire complète** : Électricité & Électronique (Ohm, RC, RL, RLC, AM), Optique géométrique & ondulatoire (lentilles, prisme, diffraction, ombres), Mécanique & Astronomie (projectiles, pendules, Hooke, Kepler, leviers, énergie), Chimie & Matière (titrage pH-métrique, pile Daniell, cinétique, électrolyse, estérification, combustions, états de la matière), Ondes, Nucléaire, Électromagnétisme et Éveil Scientifique.
 
-### Double mode sur 100 % des 34 TP
-- **Mode Labo (`lab`)** : manipulation libre des paramètres SI, scénarios préconfigurés, relevés numériques et courbes temps réel.
-- **Application Réelle (`real`)** : mise en situation contextualisée (chauffe-eau à gaz & prévention CO, huile d'olive, bouillie bordelaise agricole, bijoutier de Fès / couronne d'Archimède, satellite Mohammed VI-A / orbite géostationnaire, capteur météo dans l'Atlas, radio AM, corde de oud, thé à la menthe marocain, etc.) avec défi interactif vérifié automatiquement.
+### 2. 120 Cours Officiels (`1AP` → `2BAC` BIOF)
+- Fiches structurées selon les orientations pédagogiques officielles du MEN : objectifs, rappels, relations SI, protocoles expérimentaux, observations, interprétations et synthèses bilingues **FR / العربية**.
+- Parcours spiralaire couvrant le **Primaire (`1AP`–`6AP`)**, le **Collège (`1AC`–`3AC`)** et le **Lycée (`TC`, `1BAC`, `2BAC`)**.
 
-### Matériel 3D réaliste
-- **Électricité & Électromagnétisme** : résistance céramique à **code couleur CEI 60062 à 4 anneaux dynamique**, **multimètre numérique 3D jaune** à écran LCD, **oscilloscope 3D temps réel avec sondes coaxiales BNC**, **générateur CC digital**, condensateur électrolytique bleu à barres de charge, flèches 3D du sens conventionnel du courant, **solénoïde à spires de cuivre dynamiques + 8 boussoles 3D** et rails de Laplace.
-- **Chimie & Matière** : **bec Bunsen 3D** à virole d'air rotative et flamme bleue/jaune animée + eau de chaux, **montage de chauffage à reflux 3D** (chauffe-ballon, ballon en ébullition, réfrigérant à boules Allihn, catalyseur `H₂SO₄`, arôme banane), cuve d'électrolyse à dépôt de cuivre et tubes gradués, éprouvette graduée + balance électronique `0,1 g`, sonde pH-mètre + papier pH & échelle universelle 1–14, fiole jaugée + cristaux de `CuSO₄·5H₂O`, burette de titrage et pile Daniell.
-- **Mécanique & Optique** : **globe terrestre 3D texturé + satellite Mohammed VI-A** en orbite circulaire/géostationnaire, levier gradué 3D, plan incliné avec jauges `Ec`/`Epp`, potence + ressort hélicoïdal 3D + règle graduée cm / peson, banc optique lentille/laser/prisme et banc de propagation rectiligne / ombres & éclipse.
+### 3. Moteur Graphique 3D : GLSL Water & Volumetric Lasers
+- **GLSL Water** : shaders personnalisés pour les fluides, surfaces d'eau animées, ondes mécaniques, poussée d'Archimède, éprouvettes et verrerie de chimie.
+- **Volumetric Lasers** : faisceaux laser volumétriques, halos lumineux, dispersion spectrale par prisme et figures de diffraction en temps réel.
+- **Matériel 3D réaliste** : résistances à code couleur CEI 60062 dynamique, oscilloscopes BNC, bec Bunsen à flamme réglable, montage à reflux, solénoïdes, rails de Laplace et globe terrestre orbital.
 
----
+### 4. Formules Scientifiques KaTeX & Outils Élève
+- **Rendu KaTeX** haute précision pour toutes les expressions mathématiques, équations différentielles, bilans de matière et formules SI.
+- **Cahier de Labo interactif** : relevé des mesures en tableau SI et export en 1 clic d'un compte-rendu de TP.
+- **Calculatrice scientifique SI** : accès rapide aux constantes physiques officielles ($g$, $c$, $h$, $N_A$, $R$, $F$, $\mu_0$).
 
-## Catalogue des 34 TP 3D (Lots 1 à 5)
+### 5. Mode Examen Chronométré `/ 20`
+- Entraînement en conditions d'examen avec **chronomètre intégré** et notation automatique sur **`20`**.
+- Correction scientifique détaillée formule par formule, progression locale et badges de maîtrise.
 
-| Lot | Nb | TP 3D implémentés (`Niveaux`) |
-|---|---:|---|
-| **Lot 1 — Banc Électrique 3D** | **6** | Loi d'Ohm & circuit CC (`1AC/3AC/TC`), Dipôle RC (`2BAC`), Dipôle RL (`2BAC`), Oscillations libres RLC (`2BAC`), Association de résistances série/parallèle (`1AC/TC`), Modulation d'amplitude AM (`2BAC`). |
-| **Lot 2 — Banc Optique 3D** | **4** | Lentille mince convergente (`2AC/1BAC`), Diffraction laser (`2BAC`), Dispersion par prisme (`4AP/2AC/2BAC`), Propagation rectiligne & formation des ombres (`3AP/2AC`). |
-| **Lot 3 — Banc Mécanique 3D** | **9** | Projectile Terre/Mars/Lune (`2BAC`), Pendule élastique (`2BAC`), Pendule simple RK4 (`TC/2BAC`), Chute verticale avec frottement fluide (`2BAC`), Poids et masse (`6AP/3AC/TC`), Leviers & loi des moments (`6AP`), Travail & théorème de l'énergie cinétique (`1BAC`), Satellites & lois de Kepler (`2BAC`), Équilibre à 2 forces & loi de Hooke (`TC`). |
-| **Lot 4 — Verrerie & Chimie 3D** | **9** | Dosage acido-basique pH-métrique (`1BAC/2BAC`), Pile Daniell Zn/Cu (`2BAC`), Cinétique chimique & `t₁/₂` (`2BAC`), Combustion complète/incomplète du butane (`6AP/2AC`), Électrolyse & loi de Faraday (`2BAC`), Masse volumique & flottabilité (`1AC`), Solutions acides/basiques & dilution pH (`3AC`), Concentration molaire & dissolution (`TC/1BAC`), Estérification & hydrolyse (`2BAC`). |
-| **Lot 5 — Ondes, Nucléaire, EM & Primaire** | **6** | Onde mécanique progressive périodique (`2BAC`), Décroissance radioactive & demi-vie (`2BAC`), Circuit électrique simple — conducteurs/isolants (`4AP/5AP/6AP/1AC`), États de la matière & paliers de l'eau (`2AP/4AP/1AC`), Force électromagnétique de Laplace (`1BAC`), Champ magnétique d'un solénoïde (`1BAC`). |
+### 6. Espace Professeur (`Studio Enseignant`)
+- **Mode Projection (DataShow)** : affichage à fort contraste et mesures agrandies, lisible depuis le fond de la classe.
+- **Masquer / Révéler les résultats** : cache temporairement les valeurs numériques et courbes pour faire calculer les élèves au tableau avant de révéler la vérification 3D.
+- **Lien TP partageable** : partage direct d'un TP préconfiguré (mode, niveau, paramètres) aux élèves en un clic.
+- **Fiche TP imprimable / PDF & Export Markdown** : génération instantanée de la fiche élève imprimable en PDF et du corrigé enseignant.
 
----
-
-## Base documentaire & conformité officielle
-
-- **[docs/STATE_VALIDATION_REPORT.md](docs/STATE_VALIDATION_REPORT.md)** : matrice complète des **34 TP**, taux de couverture par cycle/niveau, analyse des écarts vers les 165 leçons / 193 TP et protocole de validation institutionnelle MEN.
-- **[docs/curriculum/00-index.md](docs/curriculum/00-index.md)** : index général, taxonomie, glossaire bilingue FR/AR et métriques (**165 leçons / 193 TP simulables / 149 P1**).
-- **[docs/curriculum/AUDIT.md](docs/curriculum/AUDIT.md)** : audit indépendant, **25 points `to-verify`** consolidés et découpage en 5 lots.
-- **12 fichiers de programme** : `docs/curriculum/primaire/1ap.md`–`6ap.md`, `college/1ac.md`–`3ac.md`, `lycee/tc.md`, `1bac.md`, `2bac.md`.
-- **Équipe de sous-agents** (`.agents/`) : 7 définitions spécialisées (`orchestrator-curriculum`, `research-primaire`, `research-college`, `research-lycee-tc`, `research-lycee-1bac`, `research-lycee-2bac`, `spec-auditor`).
+### 7. PWA Hors-Ligne pour les Écoles Publiques Marocaines
+- **100 % autonome** : aucune base de données distante, aucun compte obligatoire, aucune clé API requise.
+- **Installation PWA** (`public/manifest.json` + `public/sw.js`) : fonctionne sans internet après le premier chargement sur Windows, Linux, Android, iOS et tablettes scolaires.
+- **Partage en réseau local (Wi-Fi de classe)** : un seul PC enseignant peut servir toute la classe hors-ligne via `npm run preview -- --host`.
 
 ---
 
-## Lancer en local, tester & déployer
+## Démarrage rapide (Quick Start)
+
+### Prérequis
+- **Node.js** `>= 18` et **npm** `>= 9`
+
+### Installation & Commandes
 
 ```bash
+# 1. Cloner le dépôt
+git clone https://github.com/<votre-organisation>/maroc-virtuallab.git
+cd maroc-virtuallab
+
+# 2. Installer les dépendances
 npm install
+
+# 3. Lancer le serveur de développement local
 npm run dev
-```
 
-Exécuter la suite de tests automatisés (**205 assertions Vitest**) et compiler le bundle de production :
-
-```bash
+# 4. Exécuter la suite de tests automatisés (Vitest)
 npm test
+
+# 5. Compiler le bundle de production (TypeScript + Vite)
 npm run build
 ```
 
-### Déploiement & utilisation hors-ligne en classe
-Consultez le guide complet **[DEPLOY.md](DEPLOY.md)** pour :
-- le déploiement en 1 clic sur **Vercel**, **Netlify** ou **Cloudflare Pages** (`npm run build` → `dist/`),
-- l'import direct dans **Google AI Studio (Apps / Build)**,
-- l'exécution **100 % hors-ligne** sur PC enseignant + vidéoprojecteur (DataShow) partagé en Wi-Fi local (`npm run preview -- --host`).
+### Déploiement & Classe Hors-Ligne
+Consultez **[DEPLOY.md](DEPLOY.md)** pour le déploiement en 1 clic sur **Vercel**, **Netlify**, **Cloudflare Pages** ou l'hébergement local sur PC enseignant + DataShow.
 
-*Aucun dépôt Git (`git init`) n'a été initialisé automatiquement.*
+---
+
+## Structure du projet
+
+```text
+maroc-virtuallab/
+├── public/                 # Manifeste PWA, Service Worker (sw.js), icônes
+├── src/
+│   ├── components/         # Interface élève, Espace Professeur, Mode Examen, KaTeX
+│   ├── data/               # 120 cours officiels (1AP–2BAC), quiz & métadonnées FR/AR
+│   ├── labs/               # 100 simulations 3D Three.js + shaders GLSL
+│   ├── physics/            # Moteurs physiques & modèles numériques SI
+│   ├── types/              # Types TypeScript stricts
+│   ├── utils/              # Export PDF/Markdown, partage de liens TP, stockage local
+│   └── __tests__/          # Suite de tests Vitest (curriculum, physique SI, bilinguisme)
+├── docs/                   # Programme officiel marocain & rapports de conformité
+├── DEPLOY.md               # Guide de déploiement & usage hors-ligne
+└── LICENSE                 # Licence MIT
+```
+
+---
+
+## Contribuer — Guide Open-Source (Enseignants & Développeurs Marocains)
+
+**Maroc VirtualLab 3D** est un bien commun éducatif. Les contributions des **professeurs de Physique-Chimie / Éveil Scientifique**, **inspecteurs pédagogiques**, **étudiants** et **développeurs** sont les bienvenues !
+
+### Pour les enseignants & pédagogues (sans coder)
+- **Relire & enrichir les 120 cours** : vérifier la conformité avec les cadres référentiels du MEN et les examens nationaux/régionaux.
+- **Améliorer la terminologie bilingue FR / العربية (BIOF)** : signaler toute imprécision linguistique ou notation scientifique à ajuster.
+- **Proposer des exercices & sujets d'examen `/ 20`** : soumettre des énoncés contextualisés au Maroc via une *GitHub Issue*.
+- **Partager des retours terrain** : indiquer comment les TP se comportent sur DataShow ou sur le matériel informatique des établissements publics.
+
+### Pour les développeurs & designers 3D
+1. **Forkez** le dépôt et créez une branche claire (`git checkout -b feat/nouveau-tp` ou `fix/traduction-ar`).
+2. **Respectez les standards du projet** :
+   - Typage TypeScript strict (`npm run build` sans erreur).
+   - Exactitude physique en unités SI et couverture bilingue complète **FR + AR (RTL)** pour chaque nouveau contenu.
+   - Ajout ou mise à jour des tests unitaires dans `src/__tests__/`.
+3. **Vérifiez localement** avant d'ouvrir une Pull Request :
+   ```bash
+   npm test
+   npm run build
+   ```
+4. **Ouvrez une Pull Request** en décrivant le niveau scolaire concerné (`1AP`–`2BAC`), le comportement attendu et, si possible, une capture d'écran de la scène 3D.
+
+---
+
+## Documentation & Conformité Curriculum
+
+- **[docs/STATE_VALIDATION_REPORT.md](docs/STATE_VALIDATION_REPORT.md)** — Protocole de validation et suivi de conformité MEN.
+- **[docs/curriculum/00-index.md](docs/curriculum/00-index.md)** — Index général, taxonomie et glossaire bilingue FR/AR.
+- **[docs/curriculum/AUDIT.md](docs/curriculum/AUDIT.md)** — Audit pédagogique et structuration du curriculum.
+
+---
+
+## Licence
+
+Ce projet est distribué sous licence **MIT** — voir le fichier **[LICENSE](LICENSE)** pour plus de détails.
+Libre d'utilisation, de modification et de redistribution dans tous les établissements scolaires publics et privés.

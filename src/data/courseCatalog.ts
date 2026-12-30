@@ -44,6 +44,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['push-pull-gravity'],
   },
+  {
+    number: 3,
+    curriculumId: '1ap-ev-proprietes-eau-solides',
+    level: '1AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "Propriétés de l'eau (surface horizontale) et des solides",
+      ar: 'خاصيات الماء (السطح الأفقي) والأجسام الصلبة',
+    },
+    labIds: ['water-solid-properties'],
+  },
 
   // =========================================================================
   // PRIMAIRE — 2AP (2ème Année Primaire / السنة الثانية ابتدائي)
@@ -89,6 +103,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'إنتاج الصوت وانتشاره (الاهتزازات)',
     },
     labIds: ['sound-vibrations'],
+  },
+  {
+    number: 4,
+    curriculumId: '2ap-ev-propagation-son',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Ondes',
+    title: {
+      fr: 'Propagation du son dans les milieux (vide, air, eau, métal)',
+      ar: 'انتشار الصوت في الأوساط (الفراغ، الهواء، الماء، المعدن)',
+    },
+    labIds: ['sound-propagation-media'],
+  },
+  {
+    number: 5,
+    curriculumId: '2ap-ev-mouvement-vertical',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Mouvement d'un corps en montée et en chute",
+      ar: 'حركة جسم صعوداً وسقوطاً',
+    },
+    labIds: ['vertical-up-down-motion'],
   },
 
   // =========================================================================
@@ -149,6 +191,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'الانتشار المستقيمي للضوء وتغير طول الظل',
     },
     labIds: ['light-shadows'],
+  },
+  {
+    number: 5,
+    curriculumId: '3ap-ev-force-eau-vent',
+    level: '3AP',
+    cycle: 'Primaire',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Exploiter la force de l'eau et du vent (turbine & éolienne)",
+      ar: 'استغلال قوة الماء وقوة الرياح (العنفة والناعورة)',
+    },
+    labIds: ['wind-water-turbine'],
+  },
+  {
+    number: 6,
+    curriculumId: '3ap-ev-proprietes-matiere-air',
+    level: '3AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: "Propriétés des solides, des liquides et de l'air",
+      ar: 'خاصيات المادة والهواء (الانضغاط والكتلة)',
+    },
+    labIds: ['air-matter-properties'],
   },
 
   // =========================================================================
@@ -558,6 +628,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['dc-ammeter-current'],
   },
+  {
+    number: 11,
+    curriculumId: '1ac-phys-masse',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: 'La masse des solides et des liquides (Balance & Tare)',
+      ar: 'كتلة الأجسام الصلبة والسوائل (الميزان والوزن الصافي)',
+    },
+    labIds: ['balance-mass-measurement'],
+  },
+  {
+    number: 12,
+    curriculumId: '1ac-phys-tension-electrique',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: 'La tension électrique et le voltmètre',
+      ar: 'التوتر الكهربائي والفولطمتر',
+    },
+    labIds: ['voltage-voltmeter'],
+  },
 
   // =========================================================================
   // COLLÈGE — 2AC (2ème Année Collège / الثانية إعدادي)
@@ -688,6 +786,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['home-electrical-panel'],
   },
+  {
+    number: 10,
+    curriculumId: '2ac-phys-applications-propagation',
+    level: '2AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Optique',
+    title: {
+      fr: 'Applications de la propagation rectiligne : chambre noire (sténopé)',
+      ar: 'تطبيقات الانتشار المستقيمي للضوء : العلبة المظلمة',
+    },
+    labIds: ['pinhole-camera-obscura'],
+  },
 
   // =========================================================================
   // COLLÈGE — 3AC (3ème Année Collège / الثالثة إعدادي)
@@ -803,6 +915,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'تفاعلات بعض الفلزات مع المحاليل الحمضية والقاعدية',
     },
     labIds: ['acid-metal-reaction'],
+  },
+  {
+    number: 9,
+    curriculumId: '3ac-chim-reactions-materiaux-air',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: "Réactions de quelques métaux avec l'air (Oxydation du fer)",
+      ar: 'تفاعلات بعض الفلزات مع الهواء (تأكسد الحديد والصدأ)',
+    },
+    labIds: ['iron-rust-oxidation'],
+  },
+  {
+    number: 10,
+    curriculumId: '3ac-phys-mouvement-repos',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Le mouvement et le repos (Relativité et référentiel)',
+      ar: 'الحركة والسكون (نسبية الحركة والجسم المرجعي)',
+    },
+    labIds: ['motion-relativity-frame'],
   },
 
   // =========================================================================
@@ -961,6 +1101,76 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'هندسة بعض الجزيئات (نموذج VSEPR)',
     },
     labIds: ['vsepr-molecular-geometry'],
+  },
+  {
+    number: 12,
+    curriculumId: 'tc-phys-transistor',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['TCS', 'TCT'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Le transistor NPN (Amplification et commutation)',
+      ar: 'الترانزستور NPN (التضخيم والقاطع الإلكتروني)',
+    },
+    labIds: ['transistor-switch-amp'],
+  },
+  {
+    number: 13,
+    curriculumId: 'tc-phys-amplificateur-operationnel',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['TCS', 'TCT'],
+    domain: 'Électricité',
+    title: {
+      fr: "L'amplificateur opérationnel (Montage non-inverseur)",
+      ar: 'المضخم العملياتي (التركيب غير العاكس)',
+    },
+    labIds: ['op-amp-amplifier'],
+  },
+  {
+    number: 14,
+    curriculumId: 'tc-chim-extraction-separation-identification',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Extraction, séparation et identification (Hydrodistillation)',
+      ar: 'استخراج وفصل وتحديد الأنواع الكيميائية (التقطير المائي)',
+    },
+    labIds: ['extraction-hydrodistillation'],
+  },
+  {
+    number: 15,
+    curriculumId: 'tc-chim-classification-periodique',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: 'La classification périodique des éléments chimiques',
+      ar: 'الترتيب الدوري للعناصر الكيميائية',
+    },
+    labIds: ['periodic-table-3d'],
+  },
+  {
+    number: 16,
+    curriculumId: 'tc-chim-transformation-bilan-matiere',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Modélisation d’une transformation chimique — Bilan de matière',
+      ar: 'نمذجة التحول الكيميائي — حصيلة المادة وجدول التقدم',
+    },
+    labIds: ['chemical-stoichiometry-bilan'],
   },
 
   // =========================================================================
@@ -1175,6 +1385,48 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'المجال الكهرساكن المنتظم وطاقة الوضع الكهرساكنة (ع.ر)',
     },
     labIds: ['uniform-electric-capacitor'],
+  },
+  {
+    number: 16,
+    curriculumId: '1bac-phys-travail-puissance-force',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Travail et puissance d'une force constante",
+      ar: 'شغل وقدرة قوة ثابتة',
+    },
+    labIds: ['work-power-force'],
+  },
+  {
+    number: 17,
+    curriculumId: '1bac-phys-transfert-energie-circuit',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Électricité',
+    title: {
+      fr: "Transfert d'énergie dans un circuit électrique — Effet Joule",
+      ar: 'انتقال الطاقة في دارة كهربائية — مفعول جول',
+    },
+    labIds: ['circuit-energy-joule'],
+  },
+  {
+    number: 18,
+    curriculumId: '1bac-phys-instruments-optique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Optique',
+    title: {
+      fr: "Quelques instruments d'optique : le microscope optique",
+      ar: 'بعض الأجهزة البصرية : المجهر الضوئي',
+    },
+    labIds: ['microscope-optics'],
   },
 
   // =========================================================================
@@ -1474,5 +1726,33 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'معيار التطور التلقائي لمجموعة كيميائية',
     },
     labIds: ['spontaneous-evolution-qr'],
+  },
+  {
+    number: 22,
+    curriculumId: '2bac-phys-atome-mecanique-newton',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['PC', 'SM'],
+    domain: 'Nucléaire',
+    title: {
+      fr: "L'atome et la mécanique de Newton (Niveaux de Bohr & Photons)",
+      ar: 'الذرة وميكانيك نيوتن (مستويات طاقة بوهر والفوتونات)',
+    },
+    labIds: ['bohr-atom-levels'],
+  },
+  {
+    number: 23,
+    curriculumId: '2bac-phys-ondes-electromagnetiques',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['PC', 'SM'],
+    domain: 'Ondes',
+    title: {
+      fr: "Ondes électromagnétiques et transmission d'informations",
+      ar: 'الموجات الكهرمغنطيسية ونقل المعلومات',
+    },
+    labIds: ['em-waves-transmission'],
   },
 ];
