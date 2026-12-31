@@ -20,6 +20,9 @@ import { WAVE6_BAC_COURSE_SHEETS, WAVE6_BAC_REAL_WORLD } from './wave6BacPedagog
 import { WAVE7_A_COURSE_SHEETS, WAVE7_A_REAL_WORLD } from './wave7A_Pedagogy';
 import { WAVE7_B_COURSE_SHEETS, WAVE7_B_REAL_WORLD } from './wave7B_Pedagogy';
 import { WAVE7_C_COURSE_SHEETS, WAVE7_C_REAL_WORLD } from './wave7C_Pedagogy';
+import { WAVE8_A_COURSE_SHEETS, WAVE8_A_REAL_WORLD } from './wave8A_Pedagogy';
+import { WAVE8_B_COURSE_SHEETS, WAVE8_B_REAL_WORLD } from './wave8B_Pedagogy';
+import { WAVE8_C_COURSE_SHEETS, WAVE8_C_REAL_WORLD } from './wave8C_Pedagogy';
 
 export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
   ...COURSE_SHEETS_DATA,
@@ -42,6 +45,9 @@ export const ALL_COURSE_SHEETS: Record<string, CourseSheet> = {
   ...WAVE7_A_COURSE_SHEETS,
   ...WAVE7_B_COURSE_SHEETS,
   ...WAVE7_C_COURSE_SHEETS,
+  ...WAVE8_A_COURSE_SHEETS,
+  ...WAVE8_B_COURSE_SHEETS,
+  ...WAVE8_C_COURSE_SHEETS,
 };
 
 export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
@@ -65,6 +71,9 @@ export const ALL_REAL_WORLD: Record<string, RealWorldApp> = {
   ...WAVE7_A_REAL_WORLD,
   ...WAVE7_B_REAL_WORLD,
   ...WAVE7_C_REAL_WORLD,
+  ...WAVE8_A_REAL_WORLD,
+  ...WAVE8_B_REAL_WORLD,
+  ...WAVE8_C_REAL_WORLD,
 };
 
 export interface LabPedagogy {

@@ -283,7 +283,7 @@ function PhysicsShowcaseCard({ isAr, isLight }: { isAr: boolean; isLight: boolea
             <span dir="ltr" className="font-mono text-sky-700 dark:text-sky-300">
               y(t) = A·sin(ωt + φ)
             </span>
-            <span>{isAr ? '112 تجربة • 1AP ← 2BAC' : '112 Labs • 1AP → 2BAC'}</span>
+            <span>{isAr ? '124 تجربة • 1AP ← 2BAC' : '124 Labs • 1AP → 2BAC'}</span>
           </div>
           <div dir="ltr" className="relative h-7 w-full overflow-hidden">
             <div className="absolute inset-0 flex w-[200%] items-center">
@@ -354,8 +354,8 @@ export function WelcomeScreen({
   const handleShare = async () => {
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
     const shortText = isAr
-      ? 'المختبر الافتراضي 3D — 100 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
-      : 'Maroc VirtualLab 3D — 100 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
+      ? 'المختبر الافتراضي 3D — 124 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
+      : 'Maroc VirtualLab 3D — 124 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
     const fullMessage = `${shortText} : ${shareUrl}`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -563,7 +563,7 @@ export function WelcomeScreen({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                    {isAr ? '112 محاكاة فيزيائية 3D' : '112 Simulations Physiques 3D'}
+                    {isAr ? '124 محاكاة فيزيائية 3D' : '124 Simulations Physiques 3D'}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
                     {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}
@@ -811,6 +811,35 @@ export function WelcomeScreen({
             </button>
           </div>
         </form>
+
+        {/* Subtle Open-Source Contributors Credit Footer */}
+        <footer className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-slate-200/75 pt-4 text-center text-[11px] text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+          <span className="font-medium text-slate-600 dark:text-slate-300">
+            {isAr ? 'مفتوح المصدر (MIT)' : 'Open Source (MIT)'}
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+            •
+          </span>
+          <span dir="ltr" className="inline-flex items-center gap-1.5 font-mono">
+            <a
+              href="https://github.com/salmanekoraichi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-slate-700 underline decoration-slate-300/90 underline-offset-2 transition hover:text-sky-600 hover:decoration-sky-400 dark:text-slate-200 dark:decoration-slate-600 dark:hover:text-sky-400 dark:hover:decoration-sky-400"
+            >
+              @salmanekoraichi
+            </a>
+            <span className="font-sans text-slate-400 dark:text-slate-500">&amp;</span>
+            <a
+              href="https://github.com/Strawberry404"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-slate-700 underline decoration-slate-300/90 underline-offset-2 transition hover:text-sky-600 hover:decoration-sky-400 dark:text-slate-200 dark:decoration-slate-600 dark:hover:text-sky-400 dark:hover:decoration-sky-400"
+            >
+              @Strawberry404
+            </a>
+          </span>
+        </footer>
       </main>
 
       {shareToast && (

@@ -375,7 +375,7 @@ export default function App() {
   const [projectorMode, setProjectorMode] = useState(false);
   const [pedagogyMod, setPedagogyMod] = useState<PedagogyModule | null>(() => cachedPedagogyModule);
   const [coachMod, setCoachMod] = useState<CoachModule | null>(() => cachedCoachModule);
-  const [totalLabsCount, setTotalLabsCount] = useState<number>(() => cachedLabsModule?.ALL_LABS.length ?? 112);
+  const [totalLabsCount, setTotalLabsCount] = useState<number>(() => cachedLabsModule?.ALL_LABS.length ?? 124);
   const [measureTool, setMeasureTool] = useState<'ruler' | 'protractor' | null>(null);
   const [shareToast, setShareToast] = useState<{ text: string } | null>(null);
   const shareTimerRef = useRef<number | null>(null);

@@ -24,6 +24,9 @@ import { WAVE6_BAC_LABS } from './wave6BacLabs';
 import { WAVE7_A_LABS } from './wave7A_Labs';
 import { WAVE7_B_LABS } from './wave7B_Labs';
 import { WAVE7_C_LABS } from './wave7C_Labs';
+import { WAVE8_A_LABS } from './wave8A_Labs';
+import { WAVE8_B_LABS } from './wave8B_Labs';
+import { WAVE8_C_LABS } from './wave8C_Labs';
 
 const EXTRA_IDS = new Set(EXTRA_LABS.map((l) => l.id));
 const EXTENDED_IDS = new Set(EXTENDED_LABS.map((l) => l.id));
@@ -45,6 +48,9 @@ const WAVE6_BAC_IDS = new Set(WAVE6_BAC_LABS.map((l) => l.id));
 const WAVE7_A_IDS = new Set(WAVE7_A_LABS.map((l) => l.id));
 const WAVE7_B_IDS = new Set(WAVE7_B_LABS.map((l) => l.id));
 const WAVE7_C_IDS = new Set(WAVE7_C_LABS.map((l) => l.id));
+const WAVE8_A_IDS = new Set(WAVE8_A_LABS.map((l) => l.id));
+const WAVE8_B_IDS = new Set(WAVE8_B_LABS.map((l) => l.id));
+const WAVE8_C_IDS = new Set(WAVE8_C_LABS.map((l) => l.id));
 
 const LAB_STREAMS: Record<string, string[]> = {
   'ohm-law': ['Commun', 'TCS', 'TCT'],
@@ -109,6 +115,9 @@ const ALL_SOURCE = [
   ...WAVE7_A_LABS,
   ...WAVE7_B_LABS,
   ...WAVE7_C_LABS,
+  ...WAVE8_A_LABS,
+  ...WAVE8_B_LABS,
+  ...WAVE8_C_LABS,
 ];
 
 const RAW_LABS: LabDefinition[] = [1, 2, 3, 4, 5].flatMap((b) =>
@@ -121,6 +130,18 @@ export const ALL_LABS: LabDefinition[] = RAW_LABS.map((l) => ({
 }));
 
 export async function createSceneForLab(lab: LabDefinition, labMode: LabMode = 'lab') {
+  if (WAVE8_A_IDS.has(lab.id)) {
+    const { createWave8AScene } = await import('./wave8A_Scene');
+    return createWave8AScene(lab.id, labMode);
+  }
+  if (WAVE8_B_IDS.has(lab.id)) {
+    const { createWave8BScene } = await import('./wave8B_Scene');
+    return createWave8BScene(lab.id, labMode);
+  }
+  if (WAVE8_C_IDS.has(lab.id)) {
+    const { createWave8CScene } = await import('./wave8C_Scene');
+    return createWave8CScene(lab.id, labMode);
+  }
   if (WAVE7_A_IDS.has(lab.id)) {
     const { createWave7AScene } = await import('./wave7A_Scene');
     return createWave7AScene(lab.id, labMode);

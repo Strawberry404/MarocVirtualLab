@@ -58,6 +58,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['water-solid-properties'],
   },
+  {
+    number: 4,
+    curriculumId: '1ap-ev-chute-objets',
+    level: '1AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Soulever et lâcher : chute des objets vers le sol',
+      ar: 'رفع الأجسام وسقوطها نحو الأرض',
+    },
+    labIds: ['object-fall-discovery'],
+  },
 
   // =========================================================================
   // PRIMAIRE — 2AP (2ème Année Primaire / السنة الثانية ابتدائي)
@@ -726,6 +740,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['short-circuit-safety'],
   },
+  {
+    number: 17,
+    curriculumId: '1ac-phys-modele-particulaire',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Matière',
+    title: {
+      fr: 'Le modèle particulaire et interprétation des 3 états physiques',
+      ar: 'النموذج الدقائقي وتفسير الحالات الفيزيائية الثلاث للمادة',
+    },
+    labIds: ['particle-model-states'],
+  },
 
   // =========================================================================
   // COLLÈGE — 2AC (2ème Année Collège / الثانية إعدادي)
@@ -1056,6 +1084,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['mechanical-force-vector'],
   },
+  {
+    number: 13,
+    curriculumId: '3ac-chim-dangers-materiaux',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Dangers de quelques matériaux utilisés au quotidien et recyclage',
+      ar: 'أخطار بعض المواد المستعملة في حياتنا اليومية وإعادة التدوير',
+    },
+    labIds: ['chemical-dangers-recycling'],
+  },
+  {
+    number: 14,
+    curriculumId: '3ac-phys-energie-electrique',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: "L'énergie électrique et compteur à constante C (E = n · C)",
+      ar: 'الطاقة الكهربائية والعداد ذو الثابتة C',
+    },
+    labIds: ['electric-energy-billing'],
+  },
 
   // =========================================================================
   // LYCÉE — TC (Tronc Commun Scientifique & Technologique / الجذع المشترك)
@@ -1297,6 +1353,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'تصنيع الأنواع الكيميائية (التسخين بالارتداد)',
     },
     labIds: ['reflux-synthesis-ester'],
+  },
+  {
+    number: 18,
+    curriculumId: 'tc-chim-especes-chimiques',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Les espèces chimiques (Tests d’identification : eau, glucose, acidité)',
+      ar: 'الأنواع الكيميائية (روائز الكشف عن الماء والغلوكوز والحمضية)',
+    },
+    labIds: ['chemical-species-tests'],
+  },
+  {
+    number: 19,
+    curriculumId: 'tc-chim-mole-quantite-matiere',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: "La mole, unité de quantité de matière et constante d'Avogadro",
+      ar: 'المول، وحدة كمية المادة وثابتة أفوكادرو',
+    },
+    labIds: ['mole-avogadro-counter'],
   },
 
   // =========================================================================
@@ -1553,6 +1637,48 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'بعض الأجهزة البصرية : المجهر الضوئي',
     },
     labIds: ['microscope-optics'],
+  },
+  {
+    number: 19,
+    curriculumId: '1bac-chim-importance-mesure',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Importance de la mesure en chimie — Loi des gaz parfaits (PV = nRT)',
+      ar: 'أهمية القياس في الكيمياء — معادلة الحالة للغازات الكاملة',
+    },
+    labIds: ['chemistry-gas-pressure-measure'],
+  },
+  {
+    number: 20,
+    curriculumId: '1bac-phys-comportement-global-circuit',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Électricité',
+    title: {
+      fr: "Comportement global d'un circuit électrique (Bilan de puissances)",
+      ar: 'التصرف العام لدارة كهربائية (الحصيلة الطاقية)',
+    },
+    labIds: ['circuit-global-behavior'],
+  },
+  {
+    number: 21,
+    curriculumId: '1bac-phys-champ-magnetique',
+    level: '1BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['Sc. Ex', 'SM'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Le champ magnétique et superposition vectorielle (B₁ + B₂)',
+      ar: 'المجال المغناطيسي وتراكب المجالات المغناطيسية',
+    },
+    labIds: ['magnetic-field-superposition'],
   },
 
   // =========================================================================
@@ -1922,5 +2048,47 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'التحولات الكيميائية التي تحدث في المنحيين — نسبة التقدم النهائي τ',
     },
     labIds: ['weak-strong-acid-tau'],
+  },
+  {
+    number: 27,
+    curriculumId: '2bac-phys-rotation-solide',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['PC', 'SM'],
+    domain: 'Mécanique',
+    title: {
+      fr: "Mouvement de rotation d'un solide autour d'un axe fixe (RFD)",
+      ar: 'حركة دوران جسم صلب حول محور ثابت (العلاقة الأساسية للديناميك)',
+    },
+    labIds: ['solid-rotation-dynamics'],
+  },
+  {
+    number: 28,
+    curriculumId: '2bac-chim-reactions-acido-basiques',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Transformations acido-basiques — Constante pKa et prédominance',
+      ar: 'التحولات المقرونة بالتفاعلات حمض-قاعدة — ثابتة pKa وهيمنة الأنواع',
+    },
+    labIds: ['acid-base-pka-predominance'],
+  },
+  {
+    number: 29,
+    curriculumId: '2bac-chim-controle-evolution-systemes',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S2',
+    streams: ['PC', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: "Contrôle de l'évolution des systèmes (Anhydride & Saponification)",
+      ar: 'التحكم في تطور المجموعات الكيميائية (الأندريد والتصبن)',
+    },
+    labIds: ['anhydride-esterification-control'],
   },
 ];
