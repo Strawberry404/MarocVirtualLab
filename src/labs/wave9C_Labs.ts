@@ -755,28 +755,28 @@ export const WAVE9_C_LABS: LabDefinition[] = [
             accent: 'sky',
           },
           {
-            label: { fr: 'Vitesse instantanée M₂', ar: 'السرعة اللحظية M₂' },
+            label: { fr: 'Vitesse en M₂', ar: 'السرعة اللحظية M₂' },
             symbol: 'v₂',
             value: m.vInst2.toFixed(2),
             unit: 'm/s',
             accent: 'amber',
           },
           {
-            label: { fr: 'Vitesse instantanée M₄', ar: 'السرعة اللحظية M₄' },
+            label: { fr: 'Vitesse en M₄', ar: 'السرعة اللحظية M₄' },
             symbol: 'v₄',
             value: m.vInst4.toFixed(2),
             unit: 'm/s',
             accent: 'rose',
           },
           {
-            label: { fr: 'Distance parcourue (8τ)', ar: 'المسافة المقطوعة (8τ)' },
+            label: { fr: 'Distance (8τ)', ar: 'المسافة (8τ)' },
             symbol: 'd',
             value: m.totalDist.toFixed(2),
             unit: 'm',
             accent: 'emerald',
           },
           {
-            label: { fr: m.mode === 1 ? 'Vitesse angulaire ω₀' : 'Durée totale 8τ', ar: m.mode === 1 ? 'السرعة الزاوية ω₀' : 'المدة الكلية 8τ' },
+            label: { fr: m.mode === 1 ? 'Vitesse angulaire' : 'Durée (8τ)', ar: m.mode === 1 ? 'السرعة الزاوية' : 'المدة (8τ)' },
             symbol: m.mode === 1 ? 'ω₀' : 'Δt',
             value: m.mode === 1 ? m.omega0.toFixed(2) : m.totalTime.toFixed(2),
             unit: m.mode === 1 ? 'rad/s' : 's',
@@ -924,8 +924,8 @@ export const WAVE9_C_LABS: LabDefinition[] = [
         yMax: Number(yMax.toFixed(0)),
         series: [
           { label: `I = ${c.current.toFixed(2)} A`, color: '#38bdf8', data: qCurrent },
-          { label: 'I = 2,0 A (réf)', color: '#fb7185', data: qRefHigh, dashed: true },
-          { label: 'I = 0,5 A (réf)', color: '#34d399', data: qRefLow, dashed: true },
+          { label: 'I = 2.0 A', color: '#fb7185', data: qRefHigh, dashed: true },
+          { label: 'I = 0.5 A', color: '#34d399', data: qRefLow, dashed: true },
         ],
         markers: [
           {
@@ -939,35 +939,35 @@ export const WAVE9_C_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: "Quantité d'électricité", ar: 'كمية الكهرباء' },
+            label: { fr: 'Charge électrique', ar: 'كمية الكهرباء' },
             symbol: 'Q',
             value: c.chargeC.toFixed(2),
             unit: 'C',
             accent: 'sky',
           },
           {
-            label: { fr: "Nombre d'électrons (×10¹⁹)", ar: 'عدد الإلكترونات (×10¹⁹)' },
+            label: { fr: 'Électrons (×10¹⁹)', ar: 'الإلكترونات (×10¹⁹)' },
             symbol: 'N',
             value: c.nElectrons19.toFixed(2),
             unit: '×10¹⁹',
             accent: 'amber',
           },
           {
-            label: { fr: 'Déviation aiguille (n₀=100)', ar: 'انحراف الإبرة (n₀=100)' },
+            label: { fr: 'Déviation (n₀=100)', ar: 'الانحراف (n₀=100)' },
             symbol: 'n',
             value: c.isOverload ? '>100' : c.nDivisions.toFixed(1),
             unit: 'div',
             accent: c.isOverload ? 'rose' : c.isOptimalCalibre ? 'emerald' : 'amber',
           },
           {
-            label: { fr: 'Calibre choisi / Optimal', ar: 'العيار المختار / الأمثل' },
+            label: { fr: 'Calibre / Optimal', ar: 'العيار / الأمثل' },
             symbol: 'C',
             value: `${c.calibreA.toFixed(1)} / ${c.optimalCalibreA.toFixed(1)}`,
             unit: 'A',
             accent: c.isOverload ? 'rose' : c.isOptimalCalibre ? 'emerald' : 'sky',
           },
           {
-            label: { fr: 'Incertitude absolue', ar: 'الارتياب المطلق' },
+            label: { fr: 'Incertitude', ar: 'الارتياب المطلق' },
             symbol: 'ΔI',
             value: c.deltaI.toFixed(3),
             unit: 'A',
@@ -1145,35 +1145,35 @@ export const WAVE9_C_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Tension efficace (Voltmètre)', ar: 'التوتر الفعال (الفولطمتر)' },
+            label: { fr: 'Tension efficace', ar: 'التوتر الفعال' },
             symbol: 'U_eff',
             value: o.uEff.toFixed(2),
             unit: 'V',
             accent: 'sky',
           },
           {
-            label: { fr: 'Période T = S_h · X', ar: 'الدور T = S_h · X' },
+            label: { fr: 'Période T', ar: 'الدور T' },
             symbol: 'T',
             value: o.periodMs.toFixed(1),
             unit: 'ms',
             accent: 'amber',
           },
           {
-            label: { fr: 'Amplitude écran (±4 div max)', ar: 'الوسع على الشاشة (±4 div)' },
+            label: { fr: 'Amplitude (±4 div)', ar: 'الوسع (±4 div)' },
             symbol: 'Y_m',
             value: o.yMaxDiv.toFixed(2),
             unit: 'div',
             accent: o.isSaturated ? 'rose' : 'emerald',
           },
           {
-            label: { fr: 'Divisions par période', ar: 'التدريجات لكل دور' },
+            label: { fr: 'Divisions / période', ar: 'التدريجات / دور' },
             symbol: 'X',
             value: o.xPeriodDiv.toFixed(2),
             unit: 'div',
             accent: o.xPeriodDiv >= 2 && o.xPeriodDiv <= 6 ? 'emerald' : 'amber',
           },
           {
-            label: { fr: 'Tension crête-à-crête', ar: 'التوتر قمة إلى قمة' },
+            label: { fr: 'Crête-à-crête', ar: 'قمة إلى قمة' },
             symbol: 'U_pp',
             value: o.uPeakToPeak.toFixed(1),
             unit: 'V',
@@ -1349,7 +1349,7 @@ export const WAVE9_C_LABS: LabDefinition[] = [
         yMax: Number((yMaxGraph * 1.08).toFixed(1)),
         series: [
           { label: 'L_vis = a(d₁+d₂)/d₁', color: '#34d399', data: lVisSeries },
-          { label: 'Seuil 2|y_A|', color: '#fb7185', data: reqSeries, dashed: true },
+          { label: '2|y_A|', color: '#fb7185', data: reqSeries, dashed: true },
         ],
         markers: [
           {
@@ -1363,28 +1363,28 @@ export const WAVE9_C_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Largeur du champ de vision', ar: 'عرض مجال الرؤية' },
+            label: { fr: 'Champ de vision', ar: 'عرض مجال الرؤية' },
             symbol: 'L_vis',
             value: v.lVis.toFixed(1),
             unit: 'cm',
             accent: 'emerald',
           },
           {
-            label: { fr: 'Demi-champ (seuil ±y)', ar: 'نصف المجال (±y)' },
+            label: { fr: 'Demi-champ (±y)', ar: 'نصف المجال (±y)' },
             symbol: 'y_max',
             value: v.yMax.toFixed(1),
             unit: 'cm',
             accent: 'sky',
           },
           {
-            label: { fr: "Angle d'ouverture", ar: 'زاوية فتح المخروط' },
+            label: { fr: 'Ouverture', ar: 'زاوية الفتح' },
             symbol: 'θ',
             value: v.fovDeg.toFixed(1),
             unit: '°',
             accent: 'amber',
           },
           {
-            label: { fr: 'Distance totale œil–objet', ar: 'المسافة الكلية عين–شيء' },
+            label: { fr: 'Distance totale', ar: 'المسافة الكلية' },
             symbol: 'D_tot',
             value: v.dTotal.toFixed(0),
             unit: 'cm',
@@ -1392,8 +1392,8 @@ export const WAVE9_C_LABS: LabDefinition[] = [
           },
           {
             label: { fr: 'Verdict visibilité', ar: 'حالة الرؤية' },
-            symbol: 'Œil',
-            value: v.isVisible ? 'VISIBLE' : 'INVISIBLE',
+            symbol: 'Vis',
+            value: v.isVisible ? '✓ ON' : !v.lampOn ? '✗ 0 lux' : '✗ > y_m',
             unit: '',
             accent: v.isVisible ? 'emerald' : 'rose',
           },

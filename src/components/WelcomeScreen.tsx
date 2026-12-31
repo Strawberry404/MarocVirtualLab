@@ -283,7 +283,9 @@ function PhysicsShowcaseCard({ isAr, isLight }: { isAr: boolean; isLight: boolea
             <span dir="ltr" className="font-mono text-sky-700 dark:text-sky-300">
               y(t) = A·sin(ωt + φ)
             </span>
-            <span>{isAr ? '144 تجربة • 1AP ← 2BAC' : '144 Labs • 1AP → 2BAC'}</span>
+            <span>
+              {isAr ? '144 مختبراً • 165/165 درساً • PWA' : '144 Labs • 165/165 Cours • PWA'}
+            </span>
           </div>
           <div dir="ltr" className="relative h-7 w-full overflow-hidden">
             <div className="absolute inset-0 flex w-[200%] items-center">
@@ -434,8 +436,8 @@ export function WelcomeScreen({
                   <span className="h-2 w-2 rounded-full bg-[#006233]" />
                 </span>
                 {isAr
-                  ? 'المنهاج الرسمي المغربي • 1AP–2BAC'
-                  : 'Programme Officiel Marocain • 1AP–2BAC'}
+                  ? '100% المنهاج المغربي • 165/165 درساً'
+                  : '100 % Programme Maroc • 165/165 Cours'}
               </span>
             </div>
           </div>
@@ -535,8 +537,8 @@ export function WelcomeScreen({
               <MoroccanStarEmblem />
               <span className="text-start">
                 {isAr
-                  ? 'المملكة المغربية • المنهاج الرسمي للفيزياء والكيمياء والنشاط العلمي (1 ابتدائي ← 2 باكالوريا)'
-                  : 'Royaume du Maroc • Programme Officiel Physique-Chimie & Éveil Scientifique (1AP → 2BAC • BIOF)'}
+                  ? 'المملكة المغربية • 100% المنهاج الرسمي للفيزياء والكيمياء والنشاط العلمي (1AP ← 2BAC)'
+                  : 'Royaume du Maroc • 100 % Programme Officiel Physique-Chimie & Éveil (1AP → 2BAC • BIOF)'}
               </span>
             </div>
 
@@ -548,8 +550,8 @@ export function WelcomeScreen({
 
             <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300/90 sm:text-[15px]">
               {isAr
-                ? 'أنجزوا مجاناً تجارب فيزيائية وكيميائية حقيقية ثلاثية الأبعاد، مطابقة للمنهاج الرسمي المغربي من الابتدائي إلى الثانية باكالوريا (BIOF).'
-                : 'Manipulez gratuitement de vraies expériences physiques et chimiques en 3D, alignées sur le programme officiel marocain du Primaire au 2ème Bac BIOF.'}
+                ? 'تغطية شاملة 100% للمنهاج المغربي (165 / 165 درساً) مع 144 تجربة 3D، امتحانات 2BAC و3AC مصححة وعمل دون إنترنت (PWA) — مجاناً.'
+                : '100 % du programme officiel marocain (165 / 165 cours), 144 Labs 3D interactifs, Annales 2BAC & 3AC corrigées et mode hors-ligne PWA — 100 % gratuit.'}
             </p>
 
             {/* 3 Benefit Cards — Clean wrapping, zero truncation at ~750px */}
@@ -563,10 +565,10 @@ export function WelcomeScreen({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                    {isAr ? '144 محاكاة فيزيائية 3D' : '144 Simulations Physiques 3D'}
+                    {isAr ? '144 مختبراً 3D • PWA' : '144 Labs 3D • Offline PWA'}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                    {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}
+                    {isAr ? 'محاكاة فورية وتشتغل دون إنترنت' : 'Simulations 3D & accès hors-ligne'}
                   </p>
                 </div>
               </div>
@@ -580,10 +582,10 @@ export function WelcomeScreen({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                    {isAr ? 'المنهاج الرسمي FR/AR' : 'Programme Officiel FR/AR'}
+                    {isAr ? '165 / 165 درساً رسمياً' : '165 / 165 Cours Officiels'}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                    {isAr ? 'الابتدائي، الإعدادي والثانوي' : 'Primaire, Collège et Lycée'}
+                    {isAr ? '100% المنهاج المغربي FR/AR' : '100 % Programme Maroc FR/AR'}
                   </p>
                 </div>
               </div>
@@ -597,10 +599,10 @@ export function WelcomeScreen({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                    {isAr ? 'فضاء التلميذ والأستاذ' : 'Espace Élève & Professeur'}
+                    {isAr ? 'امتحانات 2BAC و3AC' : 'Annales 2BAC & 3AC'}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                    {isAr ? 'دروس، قياسات وعرض للقسم' : 'Cours, mesures et projection'}
+                    {isAr ? 'مصححة + فضاء الأستاذ وجذاذات' : 'Corrigées + Espace Prof & PDF'}
                   </p>
                 </div>
               </div>

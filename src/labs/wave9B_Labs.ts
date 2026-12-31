@@ -521,21 +521,21 @@ export const WAVE9_B_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Montée d’eau (O₂ consommé)', ar: 'صعود الماء (O₂ المستهلك)' },
-            symbol: 'V_eau',
+            label: { fr: 'Montée d’eau (O₂)', ar: 'صعود الماء (O₂)' },
+            symbol: 'V_H₂O',
             value: `${r.vWaterRiseMl.toFixed(0)} (${r.risePct.toFixed(1)}%)`,
             unit: 'mL',
             accent: 'sky',
           },
           {
-            label: { fr: 'Volume de diazote N₂', ar: 'حجم ثنائي الأزوت N₂' },
+            label: { fr: 'Diazote N₂', ar: 'ثنائي الأزوت N₂' },
             symbol: 'V(N₂)',
             value: r.vN2Ml.toFixed(0),
             unit: 'mL',
             accent: 'emerald',
           },
           {
-            label: { fr: 'Masse de l’air (1,29 g/L)', ar: 'كتلة الهواء (1,29 g/L)' },
+            label: { fr: 'Masse de l’air', ar: 'كتلة الهواء' },
             symbol: 'm_air',
             value: r.massAirG.toFixed(2),
             unit: 'g',
@@ -545,8 +545,8 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             label: { fr: 'État de la bougie', ar: 'حالة الشمعة' },
             symbol: 'O₂',
             value: r.flameAlive
-              ? `${r.vO2RemainingMl.toFixed(0)} mL restant`
-              : 'Éteinte (0 mL O₂)',
+              ? `${r.vO2RemainingMl.toFixed(0)} mL · ON`
+              : '0 mL O₂ · OFF',
             unit: '',
             accent: r.flameAlive ? 'amber' : 'rose',
           },
@@ -556,15 +556,15 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             fr: 'Montée d’eau V_eau(t) et dioxygène restant O₂(t)',
             ar: 'صعود الماء V_eau(t) وثنائي الأكسجين المتبقي O₂(t)',
           },
-          xLabel: 'Temps t (s)',
-          yLabel: 'Volume (mL)',
+          xLabel: 't (s)',
+          yLabel: 'V (mL)',
           xMin: 0,
           xMax: 30,
           yMin: 0,
           yMax,
           series: [
-            { label: 'Eau montée (mL)', color: '#38bdf8', data: waterSeries },
-            { label: 'O₂ restant (mL)', color: '#f43f5e', data: o2RemSeries, dashed: true },
+            { label: 'V(H₂O) [mL]', color: '#38bdf8', data: waterSeries },
+            { label: 'V(O₂) [mL]', color: '#f43f5e', data: o2RemSeries, dashed: true },
           ],
           markers,
         },
@@ -703,24 +703,24 @@ export const WAVE9_B_LABS: LabDefinition[] = [
       const testOutput =
         r.reactionType === 0
           ? {
-              label: { fr: 'Test à l’aimant (Fer)', ar: 'اختبار المغناطيس (الحديد)' },
-              symbol: 'Mag',
-              value: r.magnetAttractionPct > 15 ? `Attiré (${r.magnetAttractionPct}%)` : 'Non attiré (FeS)',
+              label: { fr: 'Test aimant (Fe)', ar: 'اختبار المغناطيس' },
+              symbol: 'B',
+              value: r.magnetAttractionPct > 15 ? `${r.magnetAttractionPct}% · Fe` : '0% · FeS',
               unit: '',
               accent: (r.magnetAttractionPct > 15 ? 'amber' : 'emerald') as 'amber' | 'emerald',
             }
           : r.reactionType === 1
           ? {
-              label: { fr: 'Test eau de chaux (CO₂)', ar: 'اختبار ماء الجير (CO₂)' },
+              label: { fr: 'Gaz CO₂ (chaux)', ar: 'غاز CO₂ (ماء الجير)' },
               symbol: 'CO₂',
-              value: `${r.co2VolumeMl.toFixed(0)} mL (trouble ${r.limewaterCloudinessPct}%)`,
+              value: `${r.co2VolumeMl.toFixed(0)} mL · ${r.limewaterCloudinessPct}%`,
               unit: '',
               accent: 'sky' as const,
             }
           : {
-              label: { fr: 'Nouvelles espèces formées', ar: 'مواد كيميائية جديدة' },
-              symbol: 'Esp',
-              value: '0 (H₂O inchangée)',
+              label: { fr: 'Nouvelles espèces', ar: 'مواد جديدة' },
+              symbol: 'ΔN',
+              value: '0 · H₂O',
               unit: '',
               accent: 'amber' as const,
             };
@@ -728,21 +728,26 @@ export const WAVE9_B_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Type de transformation', ar: 'نوع التحول' },
-            symbol: 'Type',
-            value: r.isChemical ? 'Réaction chimique' : 'Transf. physique',
+            label: { fr: 'Transformation', ar: 'نوع التحول' },
+            symbol: 'Δ',
+            value:
+              r.reactionType === 0
+                ? 'Fe + S → FeS'
+                : r.reactionType === 1
+                  ? '→ CO₂ ↑'
+                  : 'H₂O(s→l)',
             unit: '',
             accent: r.isChemical ? 'emerald' : 'amber',
           },
           {
-            label: { fr: r.isChemical ? 'Masse de produits formés' : 'Masse d’eau liquide', ar: r.isChemical ? 'كتلة النواتج المتكونة' : 'كتلة الماء السائل' },
+            label: { fr: r.isChemical ? 'Produits formés' : 'Eau liquide', ar: r.isChemical ? 'كتلة النواتج' : 'كتلة الماء السائل' },
             symbol: 'm_p',
             value: r.productFormedG.toFixed(1),
             unit: 'g',
             accent: 'sky',
           },
           {
-            label: { fr: 'Masse totale (Balance)', ar: 'الكتلة الكلية (الميزان)' },
+            label: { fr: 'Masse totale', ar: 'الكتلة الكلية' },
             symbol: 'm_tot',
             value: r.totalMassG.toFixed(1),
             unit: 'g',
@@ -755,16 +760,16 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             fr: 'Évolution des masses et conservation de Lavoisier',
             ar: 'تطور الكتل وانحفاظ الكتلة (قانون لافوازييه)',
           },
-          xLabel: 'Avancement (%)',
-          yLabel: 'Masse (g)',
+          xLabel: 'p (%)',
+          yLabel: 'm (g)',
           xMin: 0,
           xMax: 100,
           yMin: 0,
           yMax: Math.ceil(r.mass * 1.2),
           series: [
-            { label: r.isChemical ? 'Réactifs (g)' : 'Glace H₂O(s) (g)', color: '#f43f5e', data: reactPts },
-            { label: r.isChemical ? 'Produits (g)' : 'Eau H₂O(l) (g)', color: '#10b981', data: prodPts },
-            { label: 'Masse totale (g)', color: '#38bdf8', data: totPts, dashed: true },
+            { label: r.isChemical ? 'm_R (g)' : 'H₂O(s) (g)', color: '#f43f5e', data: reactPts },
+            { label: r.isChemical ? 'm_P (g)' : 'H₂O(l) (g)', color: '#10b981', data: prodPts },
+            { label: 'm_tot (g)', color: '#38bdf8', data: totPts, dashed: true },
           ],
           markers: [
             { x: r.progress, label: `${r.progress.toFixed(0)} %`, color: '#fbbf24' },
@@ -912,18 +917,20 @@ export const WAVE9_B_LABS: LabDefinition[] = [
       })).reverse();
 
       const activeLevel = 5 - r.fraction.index;
+      const fractionCodes = ['C₁–C₄', 'C₅–C₁₀', 'C₁₁–C₁₄', 'C₁₅–C₂₀', 'C>20'] as const;
+      const fractionCode = fractionCodes[r.fraction.index] ?? 'Cₙ';
 
       return {
         outputs: [
           {
-            label: { fr: 'Coupe pétrolière active', ar: 'المشتق النفطي المستخلص' },
-            symbol: 'Coupe',
-            value: r.fraction.nameFr.split(' ')[0],
+            label: { fr: 'Coupe active', ar: 'المشتق النشط' },
+            symbol: 'Cₙ',
+            value: fractionCode,
             unit: r.fraction.rangeLabel,
             accent: 'amber',
           },
           {
-            label: { fr: 'Débit de coupe recueilli', ar: 'صبيب المشتق المحصل عليه' },
+            label: { fr: 'Débit recueilli', ar: 'صبيب المشتق' },
             symbol: 'Q_c',
             value: r.collectedLmin.toFixed(1),
             unit: 'L/min',
@@ -931,15 +938,15 @@ export const WAVE9_B_LABS: LabDefinition[] = [
           },
           {
             label: { fr: 'Fraction vaporisée', ar: 'نسبة التبخر' },
-            symbol: 'Vap',
+            symbol: '%Vap',
             value: r.vaporizedPct.toFixed(0),
             unit: '%',
             accent: 'sky',
           },
           {
-            label: { fr: 'Nature / Origine', ar: 'الأصل / الطبيعة' },
-            symbol: 'Orig',
-            value: r.sample === 0 ? 'Raffinage brut' : r.sample === 1 ? 'C₈H₈O₃ identique' : 'Synthétique (PE)',
+            label: { fr: 'Formule / Type', ar: 'الصيغة / النوع' },
+            symbol: 'Mol',
+            value: r.sample === 0 ? 'CₙH₂ₙ₊₂' : r.sample === 1 ? 'C₈H₈O₃ (≡)' : '−(C₂H₄)ₙ−',
             unit: '',
             accent: r.sample === 2 ? 'rose' : 'emerald',
           },
@@ -949,18 +956,18 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             fr: 'Température T (°C) selon l’étage de la colonne (1=Bas → 5=Sommet)',
             ar: 'درجة الحرارة T (°C) حسب طابق برج التقطير (1=الأسفل ← 5=الأعلى)',
           },
-          xLabel: 'Étage de la colonne (1: Bitume … 5: Gaz)',
-          yLabel: 'Température (°C) / Débit (L/min)',
+          xLabel: 'N (1 → 5)',
+          yLabel: 'T (°C) / Q (L/min)',
           xMin: 1,
           xMax: 5,
           yMin: 0,
           yMax: 420,
           series: [
-            { label: 'Température plateau (°C)', color: '#fb923c', data: tempProfile },
-            { label: 'Débit coupe (L/min)', color: '#38bdf8', data: yieldProfile, dashed: true },
+            { label: 'T (°C)', color: '#fb923c', data: tempProfile },
+            { label: 'Q_c (L/min)', color: '#38bdf8', data: yieldProfile, dashed: true },
           ],
           markers: [
-            { x: activeLevel, label: r.fraction.nameFr.split(' ')[0], color: r.fraction.colorHex },
+            { x: activeLevel, label: `${fractionCode} (N=${activeLevel})`, color: r.fraction.colorHex },
             { y: r.furnaceTemp, label: `T = ${r.furnaceTemp.toFixed(0)} °C`, color: '#fbbf24' },
           ],
         },
@@ -1119,14 +1126,14 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             }
           : r.receptor === 1
           ? {
-              label: { fr: 'Tension panneau solaire', ar: 'توتر اللوح الشمسي' },
+              label: { fr: 'Tension photopile', ar: 'توتر اللوح الشمسي' },
               symbol: 'U',
               value: r.solarVoltageV.toFixed(2),
               unit: 'V',
               accent: 'emerald' as const,
             }
           : {
-              label: { fr: 'Diamètre pupille (Œil)', ar: 'قطر بؤبؤ العين' },
+              label: { fr: 'Diamètre pupille', ar: 'قطر بؤبؤ العين' },
               symbol: 'Ø_p',
               value: r.pupilDiameterMm.toFixed(1),
               unit: 'mm',
@@ -1144,16 +1151,16 @@ export const WAVE9_B_LABS: LabDefinition[] = [
           },
           receptorOut,
           {
-            label: { fr: 'Type de source', ar: 'نوع المنبع' },
-            symbol: 'Src',
-            value: r.useSecondary === 0 ? 'Primaire directe' : 'Secondaire (diffusant)',
+            label: { fr: 'Source / Albédo', ar: 'المنبع / التشتيت' },
+            symbol: 'α',
+            value: r.useSecondary === 0 ? '1.00 (I)' : '0.45 (II)',
             unit: '',
             accent: 'sky',
           },
           {
             label: { fr: 'Récepteur actif', ar: 'المستقبل النشط' },
-            symbol: 'Réc',
-            value: r.receptor === 0 ? 'Photoélectrique (LDR)' : r.receptor === 1 ? 'Photovoltaïque' : 'Biologique (Œil)',
+            symbol: 'Rx',
+            value: r.receptor === 0 ? 'LDR (R)' : r.receptor === 1 ? 'PV (U)' : 'BIO (Ø)',
             unit: '',
             accent: 'rose',
           },
@@ -1163,15 +1170,15 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             fr: 'Loi en inverse du carré : éclairement E(d) en lux',
             ar: 'قانون عكس مربع المسافة: الاستضاءة E(d) باللوكس',
           },
-          xLabel: 'Distance d (m)',
-          yLabel: 'Éclairement E (lux)',
+          xLabel: 'd (m)',
+          yLabel: 'E (lux)',
           xMin: 0.5,
           xMax: 4.0,
           yMin: 0,
           yMax: maxLuxGraph,
           series: [
-            { label: 'Source primaire directe (lux)', color: '#fbbf24', data: directPts },
-            { label: 'Via objet diffusant (lux)', color: '#38bdf8', data: diffPts, dashed: true },
+            { label: 'E₁ = I₀/d² (lux)', color: '#fbbf24', data: directPts },
+            { label: 'E₂ = 0.45·I₀/d² (lux)', color: '#38bdf8', data: diffPts, dashed: true },
           ],
           markers: [
             { x: r.distance, label: `d = ${r.distance.toFixed(1)} m`, color: '#10b981' },
@@ -1328,28 +1335,28 @@ export const WAVE9_B_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Position image OA\'', ar: 'موضع الصورة OA\'' },
+            label: { fr: "Position OA'", ar: "موضع الصورة OA'" },
             symbol: "OA'",
-            value: r.isAtFocus ? '∞ (infini)' : r.oaPrimeCm.toFixed(1),
+            value: r.isAtFocus ? '∞' : r.oaPrimeCm.toFixed(1),
             unit: r.isAtFocus ? '' : 'cm',
             accent: r.isVirtual ? 'amber' : 'sky',
           },
           {
-            label: { fr: 'Hauteur image A\'B\'', ar: 'طول الصورة A\'B\'' },
+            label: { fr: "Hauteur A'B'", ar: "طول الصورة A'B'" },
             symbol: "A'B'",
             value: r.isAtFocus ? '∞' : Math.abs(r.hImgCm).toFixed(1),
             unit: r.isAtFocus ? '' : 'cm',
             accent: 'emerald',
           },
           {
-            label: { fr: 'Grandissement γ', ar: 'التكبير γ' },
+            label: { fr: 'Grandissement', ar: 'التكبير' },
             symbol: 'γ',
             value: r.isAtFocus ? '∞' : `${r.gamma >= 0 ? '+' : ''}${r.gamma.toFixed(2)}`,
             unit: '',
             accent: r.isVirtual ? 'amber' : 'sky',
           },
           {
-            label: { fr: 'Vergence C = 1/f\'', ar: 'قوة العدسة C = 1/f\'' },
+            label: { fr: 'Vergence C', ar: 'قوة العدسة' },
             symbol: 'C',
             value: `+${r.vergenceDioptre.toFixed(1)}`,
             unit: 'δ',
@@ -1361,15 +1368,15 @@ export const WAVE9_B_LABS: LabDefinition[] = [
             fr: `Position de l’image OA' en fonction de OA (f' = ${r.fPrime} cm)`,
             ar: `موضع الصورة OA' بدلالة OA (f' = ${r.fPrime} cm)`,
           },
-          xLabel: 'Distance objet OA (cm)',
-          yLabel: "Position image OA' (cm)",
+          xLabel: 'OA (cm)',
+          yLabel: "OA' (cm)",
           xMin: 4,
           xMax: 45,
           yMin: -60,
           yMax: 80,
           series: [
-            { label: "Image réelle OA' > 0 (cm)", color: '#38bdf8', data: realPts },
-            { label: "Image virtuelle OA' < 0 (cm)", color: '#a855f7', data: virtualPts, dashed: true },
+            { label: "OA' > 0 (cm)", color: '#38bdf8', data: realPts },
+            { label: "OA' < 0 (cm)", color: '#a855f7', data: virtualPts, dashed: true },
           ],
           markers,
         },

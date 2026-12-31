@@ -753,7 +753,7 @@ export function createWave9DScene(labId: string, labMode: LabMode = 'lab') {
     scene.add(plungerGroup);
 
     // --- RIGHT: 4 LIVE 3D MOLAR BAR COLUMNS (TABLEAU D'AVANCEMENT) ---
-    const chartX = 2.65;
+    const chartX = 2.85;
     const chartZ = 0.15;
     const chartBase = new THREE.Mesh(
       new THREE.BoxGeometry(2.55, 0.12, 1.15),
@@ -807,20 +807,21 @@ export function createWave9DScene(labId: string, labMode: LabMode = 'lab') {
     const monitor = createDigitalDisplayUnit([0.1, tableY, 1.25], 'BILAN MATIÈRE · H₂', '#38bdf8');
     scene.add(monitor.group);
 
-    // Crisp labels below top 12% of viewport
+    // Crisp labels below top 12% of viewport — exact 4.80 aspect ratio matching 384x80 canvas
     const lblFlask = createDynamicLabel('Zn + 2 H⁺ → Zn²⁺ + H₂', '#38bdf8');
-    lblFlask.sprite.scale.set(2.35, 0.38, 1);
+    lblFlask.sprite.scale.set(2.30, 0.48, 1);
     lblFlask.sprite.position.set(flaskX, tableY + 3.12, flaskZ + 0.1);
     scene.add(lblFlask.sprite);
 
     const lblSyringe = createDynamicLabel('V(H₂) = 0,000 L', '#fbbf24');
-    lblSyringe.sprite.scale.set(2.15, 0.38, 1);
-    lblSyringe.sprite.position.set(syrX + syrLen * 0.55, syrY + 0.62, flaskZ + 0.1);
+    lblSyringe.sprite.scale.set(2.16, 0.45, 1);
+    lblSyringe.sprite.position.set(syrX + syrLen * 0.44, syrY + 0.64, flaskZ + 0.1);
     scene.add(lblSyringe.sprite);
 
+    // Positioned cleanly above the molar bar chart so it NEVER overlaps the gas syringe barrel or plunger
     const lblBars = createDynamicLabel('Zn · H⁺ · Zn²⁺ · H₂ (mmol)', '#34d399');
-    lblBars.sprite.scale.set(2.4, 0.38, 1);
-    lblBars.sprite.position.set(chartX, tableY + 2.55, chartZ + 0.15);
+    lblBars.sprite.scale.set(2.30, 0.48, 1);
+    lblBars.sprite.position.set(chartX, tableY + 3.02, chartZ + 0.15);
     scene.add(lblBars.sprite);
 
     return {
@@ -1115,19 +1116,19 @@ export function createWave9DScene(labId: string, labMode: LabMode = 'lab') {
       scene.add(post, bulb);
     }
 
-    // Labels cleanly positioned below top 12%
+    // Labels cleanly positioned below top 12% — exact 4.80 aspect ratio matching 384x80 canvas
     const lblEq = createDynamicLabel('CH₃COOH + HO⁻ → CH₃COO⁻ + H₂O', '#38bdf8');
-    lblEq.sprite.scale.set(2.85, 0.4, 1);
-    lblEq.sprite.position.set(stageX, stageY + 2.55, stageZ);
+    lblEq.sprite.scale.set(2.88, 0.60, 1);
+    lblEq.sprite.position.set(stageX, stageY + 2.68, stageZ);
     scene.add(lblEq.sprite);
 
     const lblProton = createDynamicLabel('Transfert H⁺', '#facc15');
-    lblProton.sprite.scale.set(1.65, 0.34, 1);
-    lblProton.sprite.position.set(stageX, stageY + 2.02, stageZ + 0.2);
+    lblProton.sprite.scale.set(1.82, 0.38, 1);
+    lblProton.sprite.position.set(stageX, stageY + 2.06, stageZ + 0.2);
     scene.add(lblProton.sprite);
 
     const lblBeaker = createDynamicLabel('BBT : Vert (pH = 7,00)', '#22c55e');
-    lblBeaker.sprite.scale.set(2.25, 0.38, 1);
+    lblBeaker.sprite.scale.set(2.26, 0.47, 1);
     lblBeaker.sprite.position.set(bkX, bkBaseY + 2.25, bkZ);
     scene.add(lblBeaker.sprite);
 
@@ -1466,19 +1467,19 @@ export function createWave9DScene(labId: string, labMode: LabMode = 'lab') {
       scene.add(rRing);
     }
 
-    // Crisp labels
+    // Crisp labels — exact 4.80 aspect ratio matching 384x80 canvas
     const lblMol = createDynamicLabel('C₂H₆ (Éthane) · 109,5°', '#38bdf8');
-    lblMol.sprite.scale.set(2.55, 0.4, 1);
+    lblMol.sprite.scale.set(2.54, 0.53, 1);
     lblMol.sprite.position.set(pedX, tableY + 3.05, pedZ);
     scene.add(lblMol.sprite);
 
     const lblAngle = createDynamicLabel('Tétraédrique · 4 liaisons/C', '#facc15');
-    lblAngle.sprite.scale.set(2.35, 0.36, 1);
+    lblAngle.sprite.scale.set(2.26, 0.47, 1);
     lblAngle.sprite.position.set(pedX, tableY + 0.55, pedZ + 1.35);
     scene.add(lblAngle.sprite);
 
     const lblComp = createDynamicLabel('%C = 80,0 % · %H = 20,0 %', '#34d399');
-    lblComp.sprite.scale.set(2.15, 0.36, 1);
+    lblComp.sprite.scale.set(2.16, 0.45, 1);
     lblComp.sprite.position.set(gaugeX, tableY + 2.25, gaugeZ);
     scene.add(lblComp.sprite);
 
@@ -1718,14 +1719,14 @@ export function createWave9DScene(labId: string, labMode: LabMode = 'lab') {
     const monitor = createDigitalDisplayUnit([1.95, tableY, 1.35], 'ISOMÈRES · T_éb', '#38bdf8');
     scene.add(monitor.group);
 
-    // Labels
+    // Labels — exact 4.80 aspect ratio matching 384x80 canvas
     const lblIupac = createDynamicLabel('Butane (C₄H₁₀)', '#38bdf8');
-    lblIupac.sprite.scale.set(2.55, 0.4, 1);
+    lblIupac.sprite.scale.set(2.54, 0.53, 1);
     lblIupac.sprite.position.set(molX, tableY + 2.95, molZ);
     scene.add(lblIupac.sprite);
 
     const lblState = createDynamicLabel('T = 20 °C · Gaz (T > T_éb)', '#f43f5e');
-    lblState.sprite.scale.set(2.35, 0.38, 1);
+    lblState.sprite.scale.set(2.30, 0.48, 1);
     lblState.sprite.position.set(flX, tableY + 2.85, flZ);
     scene.add(lblState.sprite);
 
@@ -2036,25 +2037,25 @@ export function createWave9DScene(labId: string, labMode: LabMode = 'lab') {
   const yieldBar = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 1, 20), yieldBarMat);
   scene.add(yieldBar);
 
-  // Crisp labels
+  // Crisp labels — exact 4.80 aspect ratio matching 384x80 canvas (zero vertical compression)
   const lblProc = createDynamicLabel('Craquage : C₁₀H₂₂ → C₆H₁₄ + C₄H₈', '#f97316');
-  lblProc.sprite.scale.set(2.95, 0.4, 1);
-  lblProc.sprite.position.set(0, rxY + 1.25, rxZ);
+  lblProc.sprite.scale.set(2.88, 0.60, 1);
+  lblProc.sprite.position.set(0, rxY + 1.40, rxZ);
   scene.add(lblProc.sprite);
 
   const lblIn = createDynamicLabel('Entrée réactif', '#94a3b8');
-  lblIn.sprite.scale.set(1.55, 0.34, 1);
-  lblIn.sprite.position.set(-2.35, rxY + 0.92, rxZ + 0.35);
+  lblIn.sprite.scale.set(1.73, 0.36, 1);
+  lblIn.sprite.position.set(-2.25, rxY + 0.90, rxZ + 0.35);
   scene.add(lblIn.sprite);
 
   const lblOut = createDynamicLabel('Sortie produits', '#38bdf8');
-  lblOut.sprite.scale.set(1.75, 0.34, 1);
-  lblOut.sprite.position.set(2.35, rxY + 0.92, rxZ + 0.35);
+  lblOut.sprite.scale.set(1.73, 0.36, 1);
+  lblOut.sprite.position.set(2.25, rxY + 0.90, rxZ + 0.35);
   scene.add(lblOut.sprite);
 
   const lblYield = createDynamicLabel('η = 85 %', '#34d399');
-  lblYield.sprite.scale.set(1.35, 0.34, 1);
-  lblYield.sprite.position.set(3.45, tableY + 2.15, 0.45);
+  lblYield.sprite.scale.set(1.44, 0.30, 1);
+  lblYield.sprite.position.set(3.55, tableY + 2.08, 0.45);
   scene.add(lblYield.sprite);
 
   const coolCoilCol = new THREE.Color(0x38bdf8);

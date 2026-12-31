@@ -343,7 +343,7 @@ export default function App() {
   );
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showExamModal, setShowExamModal] = useState(false);
-  const [showBacAnnales, setShowBacAnnales] = useState(false);
+  const [bacAnnalesTrack, setBacAnnalesTrack] = useState<'2BAC' | '3AC' | null>(null);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [showChrono, setShowChrono] = useState(false);
@@ -632,7 +632,7 @@ export default function App() {
       setProjectorMode(false);
       setShowCourseModal(false);
       setShowExamModal(false);
-      setShowBacAnnales(false);
+      setBacAnnalesTrack(null);
       setShowSearchModal(false);
       setShowProgressModal(false);
       if (route.screen === 'welcome') {
@@ -725,7 +725,7 @@ export default function App() {
   const handleOpenLabFromAnnales = useCallback(
     (labId: string, preset?: Record<string, number>) => {
       playClick();
-      setShowBacAnnales(false);
+      setBacAnnalesTrack(null);
       loadLabDefinitionById(labId).then((lab) => {
         if (!lab) return;
         openLabInternal(lab, 'lab', true, preset ? { sharedParams: preset } : undefined);
@@ -1046,17 +1046,17 @@ export default function App() {
             </kbd>
           </button>
 
-          {/* Annales Bac National 2BAC (v2.0) */}
+          {/* Annales Officiels Maroc : 2BAC National & 3AC Régional (v2.1) */}
           <button
             onClick={() => {
               playClick();
-              setShowBacAnnales(true);
+              setBacAnnalesTrack(currentLevel === '3AC' ? '3AC' : '2BAC');
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200/90 bg-violet-50/85 px-2.5 py-1.5 text-xs font-semibold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 active:scale-95 dark:border-violet-500/35 dark:bg-violet-500/15 dark:text-violet-200 dark:hover:border-violet-400/60 dark:hover:bg-violet-500/25"
-            title={isAr ? 'حوليات الامتحان الوطني للباكالوريا 2BAC' : 'Annales du Bac National 2BAC (PC / SVT / SM)'}
+            title={isAr ? 'حوليات الامتحان الوطني 2BAC والجهوي 3AC' : 'Annales Officiels : 2BAC National & 3AC Régional'}
           >
             <BookOpen className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
-            <span className="hidden lg:inline">{isAr ? 'حوليات الباك' : 'Annales Bac'}</span>
+            <span className="hidden lg:inline">{isAr ? 'حوليات 2BAC/3AC' : 'Annales'}</span>
           </button>
 
           {/* Student Progress & Certificate ("Mon Parcours") */}
@@ -1216,9 +1216,9 @@ export default function App() {
                 playClick();
                 setShowExamModal(true);
               }}
-              onOpenBacAnnales={() => {
+              onOpenBacAnnales={(track) => {
                 playClick();
-                setShowBacAnnales(true);
+                setBacAnnalesTrack(track ?? (currentLevel === '3AC' ? '3AC' : '2BAC'));
               }}
             />
           </Suspense>
@@ -1792,11 +1792,12 @@ export default function App() {
         </Suspense>
       )}
 
-      {showBacAnnales && (
+      {bacAnnalesTrack && (
         <Suspense fallback={null}>
           <BacAnnalesModal
             lang={lang}
-            onClose={() => setShowBacAnnales(false)}
+            initialTrack={bacAnnalesTrack}
+            onClose={() => setBacAnnalesTrack(null)}
             onOpenLab={handleOpenLabFromAnnales}
           />
         </Suspense>

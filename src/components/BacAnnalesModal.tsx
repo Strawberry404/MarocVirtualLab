@@ -14,7 +14,9 @@ import {
   Filter,
   GraduationCap,
   Lightbulb,
+  MapPin,
   Play,
+  Printer,
   RotateCcw,
   Sparkles,
   X,
@@ -23,19 +25,27 @@ import {
   BAC_ANNALES_PROBLEMS,
   BAC_DOMAINS,
   BAC_STREAMS,
-  BacAnnaleProblem,
   BacDomain,
   BacStream,
 } from '../data/bacAnnalesData';
+import {
+  AnnaleProblem,
+  REGIONAL_3AC_DOMAINS,
+  REGIONAL_3AC_PROBLEMS,
+  Regional3ACProblem,
+} from '../data/regionalAnnales3ACData';
 import { ALL_LABS } from '../labs';
 import { LabDefinition, Lang } from '../types/lab';
 import { playClick, playSuccess } from '../utils/soundFx';
-import { MathFormula, MathText } from './MathFormula';
+import { MathFormula, MathText, renderMathToHtml, tokenizeMathText } from './MathFormula';
+
+export type ExamTrack = '2BAC' | '3AC';
 
 export interface BacAnnalesModalProps {
   lang: Lang;
   onClose: () => void;
   onOpenLab: (labId: string, preset?: Record<string, number>) => void;
+  initialTrack?: ExamTrack;
 }
 
 type StreamFilter = 'ALL' | BacStream;
@@ -62,25 +72,406 @@ const DOMAIN_BADGE_STYLES: Record<BacDomain, string> = {
     'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200',
 };
 
+function isRegionalProblem(problem: AnnaleProblem): problem is Regional3ACProblem {
+  return 'region' in problem;
+}
+
 function formatPoints(pts: number): string {
   const rounded = Math.round(pts * 100) / 100;
   return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(2).replace(/\.?0+$/, '');
 }
 
-function getSessionLabel(session: BacAnnaleProblem['session'], isAr: boolean): string {
+function getSessionLabel(session: AnnaleProblem['session'], isAr: boolean): string {
   if (session === 'normale') {
     return isAr ? 'الدورة العادية' : 'Session Normale';
   }
   return isAr ? 'الدورة الاستدراكية' : 'Session Rattrapage';
 }
 
-export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalProps) {
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function renderInlineMathToHtml(text: string): string {
+  const segments = tokenizeMathText(text);
+  if (segments.length === 0) return escapeHtml(text);
+  return segments
+    .map((seg) =>
+      seg.type === 'math'
+        ? `<span class="inline-math" dir="ltr">${renderMathToHtml(seg.value, false)}</span>`
+        : escapeHtml(seg.value)
+    )
+    .join('');
+}
+
+export function buildPrintableExamHtml(
+  problem: AnnaleProblem,
+  track: ExamTrack,
+  lang: Lang,
+  includeSolutions: boolean,
+  autoPrint = true,
+  katexHeadStyles = ''
+): string {
+  const isAr = lang === 'ar';
+  const dir = isAr ? 'rtl' : 'ltr';
+  const katexCss =
+    katexHeadStyles ||
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />';
+
+  const sessionLabel = getSessionLabel(problem.session, isAr);
+  const regional = isRegionalProblem(problem);
+  const examBanner =
+    track === '3AC'
+      ? isAr
+        ? `الامتحان الجهوي الموحد للسنة الثالثة إعدادي — ${problem.year} (${sessionLabel})`
+        : `Examen Régional Normalisé 3AC — ${problem.year} (${sessionLabel})`
+      : isAr
+        ? `الامتحان الوطني الموحد للبكالوريا 2BAC — ${problem.year} (${sessionLabel})`
+        : `Examen National du Baccalauréat 2BAC — ${problem.year} (${sessionLabel})`;
+
+  const subMeta = regional
+    ? isAr
+      ? `الأكاديمية الجهوية: ${problem.region.ar} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
+      : `Académie : ${problem.region.fr} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`
+    : isAr
+      ? `المسالك: ${problem.streams.join(' / ')} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
+      : `Filières : 2BAC ${problem.streams.join(' / ')} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`;
+
+  const questionsHtml = problem.questions
+    .map((q) => {
+      const qBadge = isAr ? `السؤال ${q.label}` : `Question ${q.label}`;
+      const ptsLabel = isAr
+        ? `${formatPoints(q.points)} نقط`
+        : `${formatPoints(q.points)} pt${q.points > 1 ? 's' : ''}`;
+
+      const bodyExtra = includeSolutions
+        ? `
+          <div class="hint-box">
+            <strong>${isAr ? 'تلميح :' : 'Indice :'}</strong>
+            ${renderInlineMathToHtml(q.hint[lang])}
+          </div>
+          <div class="solution-box">
+            <div class="formula-box" dir="ltr">${renderMathToHtml(q.formula, true)}</div>
+            <p class="solution-text">
+              <strong>${isAr ? 'التصحيح المفصل :' : 'Corrigé détaillé (SI) :'}</strong>
+              ${renderInlineMathToHtml(q.solution[lang])}
+            </p>
+          </div>
+        `
+        : `
+          <div class="answer-lines" aria-hidden="true">
+            <div class="answer-line"></div>
+            <div class="answer-line"></div>
+            <div class="answer-line"></div>
+          </div>
+        `;
+
+      return `
+        <article class="question-card">
+          <div class="question-head">
+            <span class="q-badge">${escapeHtml(qBadge)}</span>
+            <span class="q-pts" dir="ltr">${escapeHtml(ptsLabel)}</span>
+          </div>
+          <p class="q-prompt">${renderInlineMathToHtml(q.prompt[lang])}</p>
+          ${bodyExtra}
+        </article>
+      `;
+    })
+    .join('\n');
+
+  const autoPrintScript = autoPrint
+    ? `<script>window.addEventListener('load', () => setTimeout(() => { window.focus(); window.print(); }, 250));</script>`
+    : '';
+
+  return `<!doctype html>
+<html lang="${lang}" dir="${dir}">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(problem.title[lang])} — Maroc VirtualLab 3D</title>
+  ${katexCss}
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Inter, Cairo, Tahoma, Arial, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      margin: 0;
+      padding: 24px 30px 40px;
+      line-height: 1.6;
+      font-size: 13.5px;
+    }
+    .no-print-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+    }
+    .no-print-bar button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn-print { background: #059669; color: #ffffff; }
+    .btn-close { background: #e2e8f0; color: #1e293b; }
+    .men-header {
+      border: 2px solid #0f172a;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      background: #f8fafc;
+    }
+    .men-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .men-kingdom { font-size: 12px; font-weight: 700; color: #334155; }
+    .men-banner { font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .men-meta { font-size: 12px; color: #475569; margin-top: 4px; }
+    .men-stats {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .stat-pill {
+      border: 1px solid #94a3b8;
+      background: #ffffff;
+      border-radius: 6px;
+      padding: 3px 8px;
+    }
+    .mode-ribbon {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: ${includeSolutions ? '#e0e7ff' : '#ecfdf5'};
+      color: ${includeSolutions ? '#3730a3' : '#065f46'};
+      border: 1px solid ${includeSolutions ? '#a5b4fc' : '#6ee7b7'};
+    }
+    .student-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      font-size: 12.5px;
+    }
+    .student-row span { flex: 1 1 180px; }
+    .exam-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      margin: 0 0 10px;
+      color: #0f172a;
+    }
+    .context-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 15px;
+      background: #ffffff;
+      margin-bottom: 16px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #4338ca;
+      margin-bottom: 5px;
+    }
+    .question-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 15px;
+      margin-bottom: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .question-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .q-badge {
+      background: #1e293b;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 9px;
+      border-radius: 6px;
+    }
+    .q-pts {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 12px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .q-prompt { margin: 4px 0 8px; font-weight: 600; }
+    .answer-lines { margin-top: 8px; }
+    .answer-line {
+      height: 24px;
+      border-bottom: 1px dotted #94a3b8;
+    }
+    .hint-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+    .solution-box {
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+    .formula-box {
+      background: #ffffff;
+      border: 1px solid #c7d2fe;
+      border-radius: 6px;
+      padding: 8px 10px;
+      text-align: center;
+      margin-bottom: 8px;
+      overflow-x: auto;
+    }
+    .solution-text { margin: 0; font-size: 13px; }
+    .inline-math { display: inline-block; margin: 0 2px; vertical-align: baseline; }
+    .footer-note {
+      margin-top: 18px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #64748b;
+    }
+    @media print {
+      body { padding: 10px 14px; }
+      .no-print-bar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print-bar">
+    <span><strong>Maroc VirtualLab 3D</strong> — ${escapeHtml(examBanner)}</span>
+    <div>
+      <button type="button" class="btn-print" onclick="window.print()">
+        ${isAr ? 'طباعة / حفظ بصيغة PDF' : 'Imprimer / Enregistrer en PDF'}
+      </button>
+      <button type="button" class="btn-close" onclick="window.close()">
+        ${isAr ? 'إغلاق' : 'Fermer'}
+      </button>
+    </div>
+  </div>
+
+  <header class="men-header">
+    <div class="men-top">
+      <div>
+        <div class="men-kingdom">
+          ${isAr ? 'المملكة المغربية • وزارة التربية الوطنية والتعليم الأولي والرياضة' : 'Royaume du Maroc • Ministère de l’Éducation Nationale'}
+        </div>
+        <div class="men-banner">${escapeHtml(examBanner)}</div>
+        <div class="men-meta">${escapeHtml(subMeta)}</div>
+        <div class="mode-ribbon">
+          ${
+            includeSolutions
+              ? isAr
+                ? 'ورقة التصحيح المفصل وسلم التنقيط'
+                : 'CORRIGÉ DÉTAILLÉ & BARÈME OFFICIEL'
+              : isAr
+                ? 'ورقة موضوع الامتحان للتلميذ'
+                : 'SUJET D’EXAMEN — FEUILLE ÉLÈVE'
+          }
+        </div>
+      </div>
+      <div class="men-stats">
+        <span class="stat-pill" dir="ltr">
+          ${isAr ? `النقطة : / ${formatPoints(problem.points)}` : `Barème : / ${formatPoints(problem.points)} pts`}
+        </span>
+        <span class="stat-pill" dir="ltr">
+          ${isAr ? `المدة : ${problem.durationMin} د` : `Durée : ${problem.durationMin} min`}
+        </span>
+      </div>
+    </div>
+    <h1 class="exam-title">${escapeHtml(problem.title[lang])}</h1>
+  </header>
+
+  ${
+    !includeSolutions
+      ? `<div class="student-row">
+          <span><strong>${isAr ? 'الاسم الكامل :' : 'Nom & Prénom :'}</strong> ..................................................</span>
+          <span><strong>${isAr ? 'القسم :' : 'Classe :'}</strong> ............................</span>
+          <span><strong>${isAr ? 'النقطة :' : 'Note :'}</strong> ....... / ${formatPoints(problem.points)}</span>
+        </div>`
+      : ''
+  }
+
+  <section class="context-box">
+    <div class="section-label">${isAr ? 'نص التمرين والمعطيات العددية' : 'Énoncé et données numériques (SI)'}</div>
+    <p style="margin:0;">${renderInlineMathToHtml(problem.context[lang])}</p>
+  </section>
+
+  <section>
+    ${questionsHtml}
+  </section>
+
+  <footer class="footer-note">
+    <span>Maroc VirtualLab 3D • ${escapeHtml(problem.id)}</span>
+    <span>${isAr ? 'المختبر الافتراضي المغربي للفيزياء والكيمياء' : 'Laboratoire Virtuel Marocain de Physique-Chimie'}</span>
+  </footer>
+
+  ${autoPrintScript}
+</body>
+</html>`;
+}
+
+export function BacAnnalesModal({
+  lang,
+  onClose,
+  onOpenLab,
+  initialTrack = '2BAC',
+}: BacAnnalesModalProps) {
   const isAr = lang === 'ar';
 
+  const [activeTrack, setActiveTrack] = useState<ExamTrack>(initialTrack);
   const [streamFilter, setStreamFilter] = useState<StreamFilter>('ALL');
   const [domainFilter, setDomainFilter] = useState<DomainFilterValue>('ALL');
-  const [selectedProblemId, setSelectedProblemId] = useState<string>(
-    () => BAC_ANNALES_PROBLEMS[0]?.id ?? ''
+  const [includeSolutionsInPrint, setIncludeSolutionsInPrint] = useState<boolean>(false);
+  const [selectedProblemId, setSelectedProblemId] = useState<string>(() =>
+    initialTrack === '3AC'
+      ? REGIONAL_3AC_PROBLEMS[0]?.id ?? ''
+      : BAC_ANNALES_PROBLEMS[0]?.id ?? ''
   );
 
   // Progressive toggles keyed by `${problemId}::${questionId}`
@@ -88,6 +479,8 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
   const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({});
   // Self-assessment checkmarks keyed by `${problemId}::${questionId}`
   const [masteredQuestions, setMasteredQuestions] = useState<Record<string, boolean>>({});
+
+  const totalExamsCount = BAC_ANNALES_PROBLEMS.length + REGIONAL_3AC_PROBLEMS.length;
 
   const labsById = useMemo(() => {
     const map = new Map<string, LabDefinition>();
@@ -97,13 +490,28 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
     return map;
   }, []);
 
+  const trackProblems: AnnaleProblem[] = useMemo(() => {
+    return activeTrack === '3AC' ? REGIONAL_3AC_PROBLEMS : BAC_ANNALES_PROBLEMS;
+  }, [activeTrack]);
+
+  const availableDomains: BacDomain[] = useMemo(() => {
+    return activeTrack === '3AC' ? REGIONAL_3AC_DOMAINS : BAC_DOMAINS;
+  }, [activeTrack]);
+
   const filteredProblems = useMemo(() => {
-    return BAC_ANNALES_PROBLEMS.filter((p) => {
-      if (streamFilter !== 'ALL' && !p.streams.includes(streamFilter)) return false;
+    return trackProblems.filter((p) => {
+      if (
+        activeTrack === '2BAC' &&
+        streamFilter !== 'ALL' &&
+        !isRegionalProblem(p) &&
+        !p.streams.includes(streamFilter)
+      ) {
+        return false;
+      }
       if (domainFilter !== 'ALL' && p.domain !== domainFilter) return false;
       return true;
     });
-  }, [streamFilter, domainFilter]);
+  }, [trackProblems, activeTrack, streamFilter, domainFilter]);
 
   const activeProblem = useMemo(() => {
     return (
@@ -129,7 +537,20 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const getEarnedPointsForProblem = (problem: BacAnnaleProblem): number => {
+  const handleTrackSwitch = (nextTrack: ExamTrack) => {
+    if (nextTrack === activeTrack) return;
+    playClick();
+    setActiveTrack(nextTrack);
+    setDomainFilter('ALL');
+    if (nextTrack === '3AC') {
+      setStreamFilter('ALL');
+      setSelectedProblemId(REGIONAL_3AC_PROBLEMS[0]?.id ?? '');
+    } else {
+      setSelectedProblemId(BAC_ANNALES_PROBLEMS[0]?.id ?? '');
+    }
+  };
+
+  const getEarnedPointsForProblem = (problem: AnnaleProblem): number => {
     return problem.questions.reduce((acc, q) => {
       const key = `${problem.id}::${q.id}`;
       return acc + (masteredQuestions[key] ? q.points : 0);
@@ -201,6 +622,81 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
     onOpenLab(activeProblem.linkedLabId, activeProblem.linkedLabPreset);
   };
 
+  const handlePrintExam = () => {
+    if (!activeProblem || typeof window === 'undefined') return;
+    playClick();
+
+    const katexHeadStyles = Array.from(
+      document.querySelectorAll('style, link[rel="stylesheet"]')
+    )
+      .filter(
+        (el) =>
+          el.textContent?.includes('.katex') ||
+          (el as HTMLLinkElement).href?.includes('katex')
+      )
+      .map((el) => el.outerHTML)
+      .join('\n');
+
+    const printWin = window.open('', '_blank', 'width=920,height=780');
+    if (printWin) {
+      const html = buildPrintableExamHtml(
+        activeProblem,
+        activeTrack,
+        lang,
+        includeSolutionsInPrint,
+        true,
+        katexHeadStyles
+      );
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      return;
+    }
+
+    // Fallback when popup blocker blocks window.open: print via hidden iframe
+    const html = buildPrintableExamHtml(
+      activeProblem,
+      activeTrack,
+      lang,
+      includeSolutionsInPrint,
+      false,
+      katexHeadStyles
+    );
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    window.setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        // Ignore print errors in headless environments
+      } finally {
+        window.setTimeout(() => {
+          if (iframe.parentNode) {
+            iframe.parentNode.removeChild(iframe);
+          }
+        }, 1500);
+      }
+    }, 300);
+  };
+
   const handleClose = () => {
     playClick();
     onClose();
@@ -226,81 +722,154 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-2.5 backdrop-blur-sm sm:p-5"
       role="dialog"
       aria-modal="true"
-      aria-label={isAr ? 'حوليات الامتحان الوطني — 2BAC' : 'Annales du Baccalauréat National — 2BAC'}
+      aria-label={
+        activeTrack === '3AC'
+          ? isAr
+            ? 'حوليات الامتحان الجهوي — 3AC'
+            : 'Annales de l’Examen Régional — 3AC'
+          : isAr
+            ? 'حوليات الامتحان الوطني — 2BAC'
+            : 'Annales du Baccalauréat National — 2BAC'
+      }
     >
       <div className="relative flex max-h-[93vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-100">
-        {/* Official MEN Header */}
+        {/* Official MEN Header + Track Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-emerald-50 via-white to-sky-50 px-5 py-4 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/30">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/25 dark:from-emerald-500 dark:to-teal-500 dark:text-slate-950">
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
+                activeTrack === '3AC'
+                  ? 'bg-gradient-to-br from-sky-600 to-indigo-600 shadow-sky-600/25 dark:from-sky-500 dark:to-indigo-500 dark:text-slate-950'
+                  : 'bg-gradient-to-br from-emerald-600 to-teal-600 shadow-emerald-600/25 dark:from-emerald-500 dark:to-teal-500 dark:text-slate-950'
+              }`}
+            >
               <GraduationCap className="h-6 w-6" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg dark:text-white">
-                  {isAr ? 'الامتحان الوطني الموحد — 2BAC' : 'Examen National — 2BAC'}
+                  {activeTrack === '3AC'
+                    ? isAr
+                      ? 'الامتحان الجهوي الموحد — 3AC'
+                      : 'Examen Régional — 3AC'
+                    : isAr
+                      ? 'الامتحان الوطني الموحد — 2BAC'
+                      : 'Examen National — 2BAC'}
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100/90 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-200">
                   <Sparkles className="h-3 w-3" />
                   {isAr
-                    ? `${BAC_ANNALES_PROBLEMS.length} تمريناً مصححاً`
-                    : `${BAC_ANNALES_PROBLEMS.length} sujets corrigés`}
+                    ? `${totalExamsCount} موضوعاً رسمياً مصححاً`
+                    : `${totalExamsCount} examens officiels`}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                {isAr
-                  ? 'حوليات الامتحانات الوطنية المغربية (2020–2025) • فيزياء وكيمياء • مسالك PC و SVT و SM'
-                  : 'Annales officielles MEN Maroc (2020–2025) • Physique-Chimie • Filières PC, SVT & SM'}
+                {activeTrack === '3AC'
+                  ? isAr
+                    ? 'حوليات الامتحانات الجهوية المغربية (2021–2025) • فيزياء وكيمياء • السنة الثالثة إعدادي'
+                    : 'Annales officielles MEN Maroc (2021–2025) • Physique-Chimie • 3ème Année Collège'
+                  : isAr
+                    ? 'حوليات الامتحانات الوطنية المغربية (2020–2025) • فيزياء وكيمياء • مسالك PC و SVT و SM'
+                    : 'Annales officielles MEN Maroc (2020–2025) • Physique-Chimie • Filières PC, SVT & SM'}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleClose}
-            className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
-            aria-label={isAr ? 'إغلاق' : 'Fermer'}
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Sleek Top Track Toggle: 2BAC National (12) vs 3AC Régional (10) */}
+            <div
+              role="tablist"
+              aria-label={isAr ? 'اختر مستوى الامتحان' : 'Choisir le niveau d’examen'}
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-1 shadow-inner dark:border-slate-700 dark:bg-slate-800/90"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTrack === '2BAC'}
+                onClick={() => handleTrackSwitch('2BAC')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                  activeTrack === '2BAC'
+                    ? 'bg-emerald-600 text-white shadow-sm dark:bg-emerald-500 dark:text-slate-950'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {isAr
+                  ? `2BAC الوطني (${BAC_ANNALES_PROBLEMS.length})`
+                  : `2BAC National (${BAC_ANNALES_PROBLEMS.length})`}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTrack === '3AC'}
+                onClick={() => handleTrackSwitch('3AC')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                  activeTrack === '3AC'
+                    ? 'bg-sky-600 text-white shadow-sm dark:bg-sky-500 dark:text-slate-950'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {isAr
+                  ? `3AC الجهوي (${REGIONAL_3AC_PROBLEMS.length})`
+                  : `3AC Régional (${REGIONAL_3AC_PROBLEMS.length})`}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleClose}
+              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+              aria-label={isAr ? 'إغلاق' : 'Fermer'}
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Filter Bar (Filière + Domain) */}
+        {/* Filter Bar (Filière on 2BAC + Domain on both tracks) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/90 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/80">
-          {/* Filière filter */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400">
-              <Filter className="h-3.5 w-3.5" />
-              {isAr ? 'المسلك :' : 'Filière :'}
-            </span>
-            {(['ALL', ...BAC_STREAMS] as StreamFilter[]).map((st) => {
-              const active = streamFilter === st;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => {
-                    playClick();
-                    setStreamFilter(st);
-                  }}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                    active
-                      ? 'bg-emerald-600 text-white shadow-sm dark:bg-emerald-500 dark:text-slate-950'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  {st === 'ALL' ? (isAr ? 'الكل' : 'Toutes') : st}
-                </button>
-              );
-            })}
-          </div>
+          {/* Filière filter (2BAC) or 3AC Level indicator */}
+          {activeTrack === '2BAC' ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                <Filter className="h-3.5 w-3.5" />
+                {isAr ? 'المسلك :' : 'Filière :'}
+              </span>
+              {(['ALL', ...BAC_STREAMS] as StreamFilter[]).map((st) => {
+                const active = streamFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setStreamFilter(st);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                      active
+                        ? 'bg-emerald-600 text-white shadow-sm dark:bg-emerald-500 dark:text-slate-950'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {st === 'ALL' ? (isAr ? 'الكل' : 'Toutes') : st}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200">
+                <Filter className="h-3.5 w-3.5" />
+                {isAr ? 'السنة الثالثة إعدادي — جذع مشترك' : '3ème Année Collège — Programme Régional'}
+              </span>
+            </div>
+          )}
 
-          {/* Domain filter */}
+          {/* Domain filter (active on both tracks) */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
               {isAr ? 'المجال :' : 'Domaine :'}
             </span>
-            {(['ALL', ...BAC_DOMAINS] as DomainFilterValue[]).map((dom) => {
+            {(['ALL', ...availableDomains] as DomainFilterValue[]).map((dom) => {
               const active = domainFilter === dom;
               return (
                 <button
@@ -333,7 +902,7 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
                   ? `التمارين المتاحة (${filteredProblems.length})`
                   : `Exercices disponibles (${filteredProblems.length})`}
               </span>
-              <span className="font-mono text-[11px]">2BAC • MEN</span>
+              <span className="font-mono text-[11px]">{activeTrack} • MEN</span>
             </div>
 
             <div className="flex-1 space-y-2 overflow-y-auto p-3">
@@ -348,6 +917,7 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
                   const isSelected = activeProblem?.id === prob.id;
                   const earned = getEarnedPointsForProblem(prob);
                   const isFull = earned >= prob.points && prob.points > 0;
+                  const regional = isRegionalProblem(prob);
                   return (
                     <button
                       key={prob.id}
@@ -358,7 +928,9 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
                       }}
                       className={`w-full rounded-xl border p-3 text-start transition-all ${
                         isSelected
-                          ? 'border-emerald-500 bg-white shadow-md ring-2 ring-emerald-500/20 dark:border-emerald-400 dark:bg-slate-800/90 dark:ring-emerald-400/20'
+                          ? activeTrack === '3AC'
+                            ? 'border-sky-500 bg-white shadow-md ring-2 ring-sky-500/20 dark:border-sky-400 dark:bg-slate-800/90 dark:ring-sky-400/20'
+                            : 'border-emerald-500 bg-white shadow-md ring-2 ring-emerald-500/20 dark:border-emerald-400 dark:bg-slate-800/90 dark:ring-emerald-400/20'
                           : 'border-slate-200/90 bg-white/80 hover:border-slate-300 hover:bg-white dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/60'
                       }`}
                     >
@@ -386,17 +958,24 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
                       </h3>
 
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                        <div className="flex items-center gap-1">
-                          {prob.streams.map((s) => (
-                            <span
-                              key={s}
-                              className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                            >
-                              {s}
+                        <div className="flex items-center gap-1 truncate">
+                          {regional ? (
+                            <span className="inline-flex items-center gap-1 truncate rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-200">
+                              <MapPin className="h-2.5 w-2.5 shrink-0" />
+                              <span className="truncate">{prob.region[lang]}</span>
                             </span>
-                          ))}
+                          ) : (
+                            prob.streams.map((s) => (
+                              <span
+                                key={s}
+                                className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                              >
+                                {s}
+                              </span>
+                            ))
+                          )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2">
                           {earned > 0 && (
                             <span
                               className={`inline-flex items-center gap-1 font-mono text-[11px] font-bold ${
@@ -432,11 +1011,21 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
                 <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/50 p-4 shadow-sm dark:border-slate-700/80 dark:from-slate-800/70 dark:via-slate-900 dark:to-emerald-950/20 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-slate-700/70">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white dark:bg-emerald-500 dark:text-slate-950">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-white ${
+                          isRegionalProblem(activeProblem)
+                            ? 'bg-sky-700 dark:bg-sky-500 dark:text-slate-950'
+                            : 'bg-slate-900 dark:bg-emerald-500 dark:text-slate-950'
+                        }`}
+                      >
                         <FileText className="h-3.5 w-3.5" />
-                        {isAr
-                          ? `الامتحان الوطني ${activeProblem.year} — ${getSessionLabel(activeProblem.session, true)}`
-                          : `Examen National ${activeProblem.year} — ${getSessionLabel(activeProblem.session, false)}`}
+                        {isRegionalProblem(activeProblem)
+                          ? isAr
+                            ? `الامتحان الجهوي ${activeProblem.year} — ${getSessionLabel(activeProblem.session, true)}`
+                            : `Examen Régional ${activeProblem.year} — ${getSessionLabel(activeProblem.session, false)}`
+                          : isAr
+                            ? `الامتحان الوطني ${activeProblem.year} — ${getSessionLabel(activeProblem.session, true)}`
+                            : `Examen National ${activeProblem.year} — ${getSessionLabel(activeProblem.session, false)}`}
                       </span>
                       <span
                         className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${DOMAIN_BADGE_STYLES[activeProblem.domain]}`}
@@ -469,18 +1058,62 @@ export function BacAnnalesModal({ lang, onClose, onOpenLab }: BacAnnalesModalPro
                     {activeProblem.title[lang]}
                   </h3>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
-                    <span className="font-semibold">
-                      {isAr ? 'المسالك المعنية :' : 'Filières concernées :'}
-                    </span>
-                    {activeProblem.streams.map((st) => (
-                      <span
-                        key={st}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  {/* Streams/Region + 1-Click Print Exam Sheet Controls */}
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                      {isRegionalProblem(activeProblem) ? (
+                        <>
+                          <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-200">
+                            3AC Collège
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <MapPin className="h-3 w-3 text-sky-500" />
+                            {isAr
+                              ? `جهة ${activeProblem.region.ar}`
+                              : `Académie ${activeProblem.region.fr}`}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-semibold">
+                            {isAr ? 'المسالك المعنية :' : 'Filières concernées :'}
+                          </span>
+                          {activeProblem.streams.map((st) => (
+                            <span
+                              key={st}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            >
+                              2BAC {st}
+                            </span>
+                          ))}
+                        </>
+                      )}
+                    </div>
+
+                    {/* Printable Exam Sheet Controls */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80">
+                        <input
+                          type="checkbox"
+                          checked={includeSolutionsInPrint}
+                          onChange={(e) => {
+                            playClick();
+                            setIncludeSolutionsInPrint(e.target.checked);
+                          }}
+                          className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span>{isAr ? 'تضمين التصحيح' : 'Inclure le corrigé'}</span>
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={handlePrintExam}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] dark:border-slate-600 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
                       >
-                        2BAC {st}
-                      </span>
-                    ))}
+                        <Printer className="h-3.5 w-3.5" />
+                        {isAr ? 'طباعة / PDF' : 'Imprimer / PDF'}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Prominent 3D Simulation Launch Box */}

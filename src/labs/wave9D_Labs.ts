@@ -850,29 +850,29 @@ export const WAVE9_D_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Avancement actuel x', ar: 'التقدم الحالي x' },
+            label: { fr: 'Avancement actuel', ar: 'التقدم الحالي' },
             symbol: 'x',
             value: (r.x * 1000).toFixed(1),
             unit: 'mmol',
             accent: 'sky',
           },
           {
-            label: { fr: 'Avancement maximal x_max', ar: 'التقدم الأقصى x_max' },
+            label: { fr: 'Avancement max', ar: 'التقدم الأقصى' },
             symbol: 'x_max',
             value: (r.xMax * 1000).toFixed(1),
             unit: 'mmol',
             accent: 'emerald',
           },
           {
-            label: { fr: 'Volume de H₂ dégagé', ar: 'حجم غاز H₂ المتصاعد' },
+            label: { fr: 'Volume H₂ dégagé', ar: 'حجم غاز H₂' },
             symbol: 'V(H₂)',
             value: r.vH2L.toFixed(3),
             unit: 'L',
             accent: 'amber',
           },
           {
-            label: { fr: 'Réactifs restants (Zn / H⁺)', ar: 'المتفاعلات المتبقية (Zn / H⁺)' },
-            symbol: 'n_rest',
+            label: { fr: 'Restants (Zn / H⁺)', ar: 'المتبقي (Zn / H⁺)' },
+            symbol: 'n_r',
             value: `${(r.nZnRem * 1000).toFixed(0)} / ${(r.nHRem * 1000).toFixed(0)}`,
             unit: 'mmol',
             accent: r.isStoich ? 'emerald' : 'rose',
@@ -883,8 +883,8 @@ export const WAVE9_D_LABS: LabDefinition[] = [
             fr: 'Bilan de matière n_i = f(x) — Tableau d’avancement',
             ar: 'حصيلة المادة n_i = f(x) — جدول التقدم',
           },
-          xLabel: 'Avancement x (mmol)',
-          yLabel: 'Quantité de matière n (mmol)',
+          xLabel: 'x (mmol)',
+          yLabel: 'n (mmol)',
           xMin: 0,
           xMax: Math.max(10, r.xMax * 1000),
           yMin: 0,
@@ -1040,8 +1040,15 @@ export const WAVE9_D_LABS: LabDefinition[] = [
       }
 
       const activeX = ab.pair.index === 0 ? ab.cAcid : ab.cBase;
-      const xLabel =
-        ab.pair.index === 0 ? 'Concentration acide C_A (mol/L)' : 'Concentration base C_B (mol/L)';
+      const xLabel = ab.pair.index === 0 ? 'C_A (mol/L)' : 'C_B (mol/L)';
+      const waterChemRole =
+        ab.pair.index === 0
+          ? '+ H⁺ → H₃O⁺'
+          : ab.pair.index === 1
+            ? '− H⁺ → HO⁻'
+            : ab.pair.index === 3
+              ? 'H₃O⁺ / HO⁻'
+              : '→ H₂O';
 
       return {
         outputs: [
@@ -1053,23 +1060,23 @@ export const WAVE9_D_LABS: LabDefinition[] = [
             accent: ab.pH < 6.0 ? 'amber' : ab.pH > 7.6 ? 'sky' : 'emerald',
           },
           {
-            label: { fr: 'Transfert de proton H⁺', ar: 'انتقال البروتون H⁺' },
+            label: { fr: 'Transfert H⁺', ar: 'انتقال البروتون H⁺' },
             symbol: 'H⁺',
             value: `${ab.pair.donor} → ${ab.pair.acceptor}`,
             unit: '',
             accent: 'rose',
           },
           {
-            label: { fr: 'Teinte indicateur BBT', ar: 'لون الكاشف BBT' },
+            label: { fr: 'Zone BBT', ar: 'مجال الكاشف BBT' },
             symbol: 'BBT',
-            value: ab.bbtFr.split(' ')[0],
+            value: ab.pH < 6.0 ? 'pH < 6.0' : ab.pH > 7.6 ? 'pH > 7.6' : '6.0 – 7.6',
             unit: '',
             accent: ab.pH < 6.0 ? 'amber' : ab.pH > 7.6 ? 'sky' : 'emerald',
           },
           {
-            label: { fr: 'Rôle de l’eau H₂O', ar: 'دور الماء H₂O' },
+            label: { fr: 'Rôle de H₂O', ar: 'دور الماء H₂O' },
             symbol: 'H₂O',
-            value: ab.pair.isAmpholyteWater ? 'Ampholyte' : 'Produit',
+            value: waterChemRole,
             unit: '',
             accent: 'sky',
           },
@@ -1086,9 +1093,9 @@ export const WAVE9_D_LABS: LabDefinition[] = [
           yMin: 0,
           yMax: 14,
           series: [
-            { label: 'pH du mélange', color: ab.bbtCss, data: curvePts },
-            { label: 'Zone BBT (6,0)', color: '#facc15', data: bbtLowPts, dashed: true },
-            { label: 'Zone BBT (7,6)', color: '#38bdf8', data: bbtHighPts, dashed: true },
+            { label: 'pH', color: ab.bbtCss, data: curvePts },
+            { label: 'BBT (6.0)', color: '#facc15', data: bbtLowPts, dashed: true },
+            { label: 'BBT (7.6)', color: '#38bdf8', data: bbtHighPts, dashed: true },
           ],
           markers: [
             {
@@ -1231,28 +1238,28 @@ export const WAVE9_D_LABS: LabDefinition[] = [
       return {
         outputs: [
           {
-            label: { fr: 'Formule & molécule', ar: 'الصيغة والجزيئة' },
+            label: { fr: 'Formule brute', ar: 'الصيغة الإجمالية' },
             symbol: 'Mol',
-            value: `${o.formula} (${o.nameFr})`,
+            value: `${o.formula} (${o.geom.hybridization.split(' ')[0]})`,
             unit: '',
             accent: 'sky',
           },
           {
-            label: { fr: 'Angle de liaison', ar: 'زاوية الرابطة' },
+            label: { fr: 'Angle liaison', ar: 'زاوية الرابطة' },
             symbol: 'α',
             value: o.geom.angleDeg.toFixed(1),
             unit: '°',
             accent: 'amber',
           },
           {
-            label: { fr: 'Masse molaire M', ar: 'الكتلة المولية M' },
+            label: { fr: 'Masse molaire', ar: 'الكتلة المولية' },
             symbol: 'M',
             value: o.molarMass.toFixed(0),
             unit: 'g/mol',
             accent: 'emerald',
           },
           {
-            label: { fr: 'Pourcentage massique %C', ar: 'النسبة الكتلية للكربون %C' },
+            label: { fr: 'Teneur en C', ar: 'نسبة الكربون' },
             symbol: '%C',
             value: o.pctCarbon.toFixed(1),
             unit: '%',
@@ -1264,16 +1271,16 @@ export const WAVE9_D_LABS: LabDefinition[] = [
             fr: 'Teneur massique en carbone %C selon le degré d’insaturation',
             ar: 'النسبة الكتلية للكربون %C حسب درجة عدم التشبع',
           },
-          xLabel: 'Nombre de carbones n',
-          yLabel: '% massique de carbone (%)',
+          xLabel: 'n(C)',
+          yLabel: '%C (%)',
           xMin: 1,
           xMax: 6,
           yMin: 70,
           yMax: 96,
           series: [
-            { label: 'Alcanes CₙH₂ₙ₊₂', color: '#38bdf8', data: alkanePts },
-            { label: 'Alcènes CₙH₂ₙ (85,7%)', color: '#34d399', data: alkenePts },
-            { label: 'Alcynes CₙH₂ₙ₋₂', color: '#f59e0b', data: alkynePts },
+            { label: 'CₙH₂ₙ₊₂', color: '#38bdf8', data: alkanePts },
+            { label: 'CₙH₂ₙ (85.7%)', color: '#34d399', data: alkenePts },
+            { label: 'CₙH₂ₙ₋₂', color: '#f59e0b', data: alkynePts },
           ],
           markers: [
             {
@@ -1416,31 +1423,33 @@ export const WAVE9_D_LABS: LabDefinition[] = [
         y: computeCarbonSkeletons(n, 2, sk.temp).boilingC,
       }));
 
+      const isoPrefix = ['n-', 'iso-', 'c-', '(Z)-', '(E)-'][sk.isomer] ?? '';
+
       return {
         outputs: [
           {
-            label: { fr: 'Nom IUPAC & formule', ar: 'التسمية IUPAC والصيغة' },
-            symbol: 'IUPAC',
-            value: `${sk.iupacFr} (${sk.formula})`,
+            label: { fr: 'Formule / Isomère', ar: 'الصيغة / المتماكب' },
+            symbol: 'CₙHₘ',
+            value: `${isoPrefix}${sk.formula}`,
             unit: '',
             accent: 'sky',
           },
           {
-            label: { fr: 'Température d’ébullition T_éb', ar: 'درجة الغليان T_éb' },
+            label: { fr: 'Ébullition', ar: 'درجة الغليان' },
             symbol: 'T_éb',
             value: sk.boilingC.toFixed(1),
             unit: '°C',
             accent: 'amber',
           },
           {
-            label: { fr: 'État physique à T', ar: 'الحالة الفيزيائية عند T' },
-            symbol: 'État',
-            value: sk.isGas ? 'Gaz' : 'Liquide',
+            label: { fr: 'État physique', ar: 'الحالة الفيزيائية' },
+            symbol: 'Φ',
+            value: sk.isGas ? '(g) · T ≥ T_éb' : '(l) · T < T_éb',
             unit: '',
             accent: sk.isGas ? 'rose' : 'emerald',
           },
           {
-            label: { fr: 'Indice d’octane (RON)', ar: 'مؤشر الأوكتان (RON)' },
+            label: { fr: 'Indice octane', ar: 'مؤشر الأوكتان' },
             symbol: 'RON',
             value: String(sk.octane),
             unit: '',
@@ -1452,21 +1461,21 @@ export const WAVE9_D_LABS: LabDefinition[] = [
             fr: 'Température d’ébullition T_éb selon le squelette carboné',
             ar: 'درجة الغليان T_éb حسب بنية الهيكل الكربوني',
           },
-          xLabel: 'Nombre de carbones n',
-          yLabel: 'Température (°C)',
+          xLabel: 'n(C)',
+          yLabel: 'T (°C)',
           xMin: 4,
           xMax: 6,
           yMin: -20,
           yMax: 92,
           series: [
-            { label: 'Cycloalcane', color: '#a855f7', data: cycPts },
-            { label: 'Alcane linéaire', color: '#38bdf8', data: linPts },
-            { label: 'Alcane ramifié', color: '#34d399', data: brPts },
+            { label: 'c-CₙH₂ₙ', color: '#a855f7', data: cycPts },
+            { label: 'n-CₙH₂ₙ₊₂', color: '#38bdf8', data: linPts },
+            { label: 'iso-CₙH₂ₙ₊₂', color: '#34d399', data: brPts },
           ],
           markers: [
             {
               y: sk.temp,
-              label: `T = ${sk.temp} °C (${sk.isGas ? 'Gaz' : 'Liquide'})`,
+              label: `T = ${sk.temp}°C (${sk.isGas ? 'g' : 'l'})`,
               color: sk.isGas ? '#f43f5e' : '#38bdf8',
             },
           ],
@@ -1602,7 +1611,7 @@ export const WAVE9_D_LABS: LabDefinition[] = [
       const thirdOutput =
         m.proc.index === 0
           ? {
-              label: { fr: 'Fraction d’alcènes légers', ar: 'نسبة الألكينات الخفيفة' },
+              label: { fr: 'Alcènes légers', ar: 'الألكينات الخفيفة' },
               symbol: '%Alc',
               value: String(m.alkeneFractionPct),
               unit: '%',
@@ -1610,14 +1619,14 @@ export const WAVE9_D_LABS: LabDefinition[] = [
             }
           : m.proc.index === 1
             ? {
-                label: { fr: 'Indice d’octane obtenu', ar: 'مؤشر الأوكتان المحصل' },
+                label: { fr: 'Indice octane', ar: 'مؤشر الأوكتان' },
                 symbol: 'RON',
                 value: String(m.octaneIndex),
                 unit: '',
                 accent: 'emerald' as const,
               }
             : {
-                label: { fr: 'Masse molaire polymère M_p', ar: 'الكتلة المولية للبوليمير M_p' },
+                label: { fr: 'Masse polymère', ar: 'كتلة البوليمير' },
                 symbol: 'M_p',
                 value: m.polymerMassKg.toFixed(1),
                 unit: 'kg/mol',
@@ -1627,31 +1636,38 @@ export const WAVE9_D_LABS: LabDefinition[] = [
       const fourthOutput =
         m.proc.index === 2
           ? {
-              label: { fr: 'Degré de polymérisation n', ar: 'درجة البلمرة n' },
+              label: { fr: 'Degré polymér.', ar: 'درجة البلمرة' },
               symbol: 'n',
               value: String(m.degreeN),
-              unit: 'motifs',
+              unit: '×C₂H₄',
               accent: 'amber' as const,
             }
           : {
-              label: { fr: 'Température optimale T_opt', ar: 'الحرارة المثلى T_opt' },
+              label: { fr: 'T optimale', ar: 'الحرارة المثلى' },
               symbol: 'T_opt',
               value: String(m.proc.optTempC),
               unit: '°C',
               accent: 'sky' as const,
             };
 
+      const procChemTag =
+        m.proc.index === 0
+          ? 'C₁₀ → C₆ + C₄'
+          : m.proc.index === 1
+            ? 'C₆H₁₄ → C₆H₆'
+            : 'n C₂H₄ → PE';
+
       return {
         outputs: [
           {
-            label: { fr: 'Procédé actif', ar: 'العملية النشطة' },
-            symbol: 'Type',
-            value: m.proc.shortFr,
+            label: { fr: 'Réaction active', ar: 'التفاعل النشط' },
+            symbol: 'Rxn',
+            value: procChemTag,
             unit: '',
             accent: 'sky',
           },
           {
-            label: { fr: 'Rendement de conversion η', ar: 'مردود التحويل η' },
+            label: { fr: 'Rendement', ar: 'مردود التحويل' },
             symbol: 'η',
             value: m.yieldPct.toFixed(1),
             unit: '%',
@@ -1665,21 +1681,21 @@ export const WAVE9_D_LABS: LabDefinition[] = [
             fr: 'Rendement de conversion η(T) selon le procédé pétrochimique',
             ar: 'مردود التحويل η(T) حسب العملية البتروكيميائية',
           },
-          xLabel: 'Température du réacteur T (°C)',
-          yLabel: 'Rendement η (%)',
+          xLabel: 'T (°C)',
+          yLabel: 'η (%)',
           xMin: 100,
           xMax: 650,
           yMin: 0,
           yMax: 105,
           series: [
-            { label: 'Craquage (C₁₀ → C₆ + C₄)', color: '#f97316', data: crackPts },
-            { label: 'Reformage (octane ↑)', color: '#a855f7', data: refPts },
-            { label: 'Polymérisation (PE)', color: '#38bdf8', data: polyPts },
+            { label: 'C₁₀ → C₆ + C₄', color: '#f97316', data: crackPts },
+            { label: 'C₆H₁₄ → C₆H₆', color: '#a855f7', data: refPts },
+            { label: 'n C₂H₄ → PE', color: '#38bdf8', data: polyPts },
           ],
           markers: [
             {
               x: m.temp,
-              label: `${m.proc.shortFr} : ${m.yieldPct.toFixed(0)} %`,
+              label: `T=${m.temp}°C · ${m.yieldPct.toFixed(0)}%`,
               color: '#34d399',
             },
           ],

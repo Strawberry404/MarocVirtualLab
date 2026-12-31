@@ -3,6 +3,17 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+
+  html.dark {
+    scrollbar-width: thin;
+    scrollbar-color: #253252 transparent;
+  }
+
   html,
   body,
   #root {
@@ -14,12 +25,27 @@
     transition: background-color 0.28s ease, color 0.28s ease;
   }
 
+  button,
+  a,
+  [role='button'],
+  select,
+  input[type='range'] {
+    touch-action: manipulation;
+  }
+
   [dir='rtl'] {
     font-family: 'Cairo', 'Inter', system-ui, sans-serif;
   }
 }
 
 /* Custom scrollbars — Light & Dark aware */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.dark * {
+  scrollbar-color: #253252 transparent;
+}
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -39,6 +65,28 @@
 }
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #38bdf8;
+}
+
+/* Comfortable touch targets on smartphones & tablets */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (pointer: coarse) {
+  input[type='range'].lab-slider {
+    height: 8px;
+  }
+
+  input[type='range'].lab-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  input[type='range'].lab-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 /* Tactile Range Sliders */
@@ -387,4 +435,155 @@ html:not(.dark) .light-adaptive-panel [class*='text-indigo-200'] {
 html:not(.dark) .light-adaptive-panel [class*='text-rose-300'],
 html:not(.dark) .light-adaptive-panel [class*='text-rose-200'] {
   color: #be123c !important;
+}
+
+/* ==========================================================================
+   Print Utility Styles — Magazine-Clean Worksheets, Courses & Annales PDF
+   ========================================================================== */
+.print-only {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 12mm 14mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    text-shadow: none !important;
+  }
+
+  .no-print,
+  [data-no-print='true'] {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Neutralize dark mode surfaces for crisp white paper contrast */
+  .dark,
+  .dark body,
+  .print-paper,
+  .print-sheet,
+  .print-card,
+  .light-adaptive-panel {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+
+  .print-sheet [class*='bg-[#'],
+  .print-sheet [class*='bg-slate-9'],
+  .print-sheet [class*='bg-slate-8'],
+  .print-paper [class*='bg-[#'],
+  .print-paper [class*='bg-slate-9'],
+  .print-paper [class*='bg-slate-8'],
+  .light-adaptive-panel [class*='bg-[#'],
+  .light-adaptive-panel [class*='bg-slate-9'],
+  .light-adaptive-panel [class*='bg-slate-8'] {
+    background-color: #f8fafc !important;
+    color: #0f172a !important;
+  }
+
+  .print-sheet [class*='text-white'],
+  .print-sheet [class*='text-slate-1'],
+  .print-sheet [class*='text-slate-2'],
+  .print-sheet [class*='text-slate-3'],
+  .print-paper [class*='text-white'],
+  .print-paper [class*='text-slate-1'],
+  .print-paper [class*='text-slate-2'],
+  .print-paper [class*='text-slate-3'],
+  .light-adaptive-panel [class*='text-white'],
+  .light-adaptive-panel [class*='text-slate-1'],
+  .light-adaptive-panel [class*='text-slate-2'],
+  .light-adaptive-panel [class*='text-slate-3'] {
+    color: #0f172a !important;
+  }
+
+  .print-sheet [class*='border-slate-8'],
+  .print-sheet [class*='border-slate-7'],
+  .print-paper [class*='border-slate-8'],
+  .print-paper [class*='border-slate-7'],
+  .light-adaptive-panel [class*='border-slate-8'],
+  .light-adaptive-panel [class*='border-slate-7'] {
+    border-color: #cbd5e1 !important;
+  }
+
+  /* Allow printable modals/containers to paginate cleanly across A4 pages */
+  .print-container,
+  .print-sheet {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Prevent awkward page splits inside exam questions, worksheet cards & table rows */
+  .break-inside-avoid,
+  .print-card,
+  .print-question,
+  .print-section,
+  article,
+  blockquote,
+  pre,
+  figure,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+    color: #0f172a !important;
+  }
+
+  .print-break-before {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  th,
+  td {
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+
+  .katex {
+    color: #0f172a !important;
+  }
 }

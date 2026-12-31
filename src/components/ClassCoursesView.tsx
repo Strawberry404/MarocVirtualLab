@@ -31,7 +31,7 @@ export interface ClassCoursesViewProps {
   onLaunchLab: (lab: LabDefinition, initialMode?: 'lab' | 'real') => void;
   onOpenFullIndex: () => void;
   onStartExam?: () => void;
-  onOpenBacAnnales?: () => void;
+  onOpenBacAnnales?: (track?: '2BAC' | '3AC') => void;
 }
 
 type SemesterFilter = 'all' | 'S1' | 'S2';
@@ -291,14 +291,22 @@ export function ClassCoursesView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {onOpenBacAnnales && level === '2BAC' && (
+              {onOpenBacAnnales && (level === '2BAC' || level === '3AC') && (
                 <button
                   type="button"
-                  onClick={onOpenBacAnnales}
+                  onClick={() => onOpenBacAnnales(level === '3AC' ? '3AC' : '2BAC')}
                   className="btn-shimmer inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-violet-600/25 transition hover:from-violet-500 hover:to-indigo-500"
                 >
                   <GraduationCap className="h-3.5 w-3.5 shrink-0" />
-                  <span>{isAr ? 'حوليات الوطني 2BAC' : 'Annales Bac National'}</span>
+                  <span>
+                    {level === '3AC'
+                      ? isAr
+                        ? 'حوليات الجهوي 3AC'
+                        : 'Annales Régional 3AC'
+                      : isAr
+                        ? 'حوليات الوطني 2BAC'
+                        : 'Annales Bac National'}
+                  </span>
                 </button>
               )}
               {onStartExam && (
