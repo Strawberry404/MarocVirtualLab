@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createGlassMaterial,
@@ -166,6 +167,7 @@ function createForceArrow(
   const head = new THREE.Mesh(headGeo, mat);
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setArrow = (origin: THREE.Vector3, dir: THREE.Vector3, length: number, hexColor?: number) => {

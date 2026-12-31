@@ -340,7 +340,9 @@ html:not(.dark) .light-adaptive-panel [class*='bg-[#0d1426]'],
 html:not(.dark) .light-adaptive-panel [class*='bg-[#0b1020]'],
 html:not(.dark) .light-adaptive-panel [class*='bg-[#0f172a]'],
 html:not(.dark) .light-adaptive-panel [class*='bg-[#11182c]'],
-html:not(.dark) .light-adaptive-panel [class*='bg-[#080d1a]'] {
+html:not(.dark) .light-adaptive-panel [class*='bg-[#080d1a]'],
+html:not(.dark) .light-adaptive-panel [class*='bg-slate-900'],
+html:not(.dark) .light-adaptive-panel [class*='bg-slate-950'] {
   background-color: #f8fafc !important;
 }
 html:not(.dark) .light-adaptive-panel [class*='bg-[#15203b]'],

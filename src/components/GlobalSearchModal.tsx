@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { OFFICIAL_COURSES, OfficialCourseEntry } from '../data/courseCatalog';
 import { CURRICULUM_SUMMARY } from '../data/curriculumSummary';
+import { DOMAIN_META, countByDomain } from '../data/domains';
 import { ALL_LABS } from '../labs';
 import { Domain, LabDefinition, Lang } from '../types/lab';
+import { DomainFilter } from './DomainFilter';
 
 export interface GlobalSearchModalProps {
   lang: Lang;
@@ -21,33 +23,6 @@ export interface GlobalSearchModalProps {
   onSelectLab: (lab: LabDefinition) => void;
   onSelectLevel: (level: string) => void;
 }
-
-const DOMAIN_LABELS_AR: Record<Domain, string> = {
-  Mécanique: 'الميكانيك',
-  Électricité: 'الكهرباء',
-  Optique: 'البصريات',
-  Chimie: 'الكيمياء',
-  Ondes: 'الموجات',
-  Nucléaire: 'النووي',
-  Matière: 'المادة',
-};
-
-const DOMAIN_PILL_STYLES: Record<Domain, string> = {
-  Mécanique:
-    'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  Électricité:
-    'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  Optique:
-    'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  Chimie:
-    'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  Ondes:
-    'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
-  Nucléaire:
-    'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-  Matière:
-    'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
-};
 
 function normalizeText(value: string): string {
   return value
@@ -92,6 +67,7 @@ export function GlobalSearchModal({
 }: GlobalSearchModalProps) {
   const isAr = lang === 'ar';
   const [query, setQuery] = useState('');
+  const [domains, setDomains] = useState<Domain[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -127,9 +103,12 @@ export function GlobalSearchModal({
     return map;
   }, []);
 
-  const { levelItems, labItems, courseItems, flatItems } = useMemo(() => {
+  const { levelItems, labItems, courseItems, flatItems, domainCounts } = useMemo(() => {
     const q = normalizeText(query);
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+
+    const hasTags = domains.length > 0;
+    const inTags = (d: Domain) => !hasTags || domains.includes(d);
 
     const matchesAllTokens = (haystack: string) =>
       tokens.every((tok) => haystack.includes(tok));
@@ -163,7 +142,7 @@ export function GlobalSearchModal({
         continue;
       }
 
-      const domainAr = DOMAIN_LABELS_AR[lab.domain] ?? '';
+      const domainAr = DOMAIN_META[lab.domain].ar;
       const labHay = normalizeText(
         [
           lab.title.fr,
@@ -214,34 +193,42 @@ export function GlobalSearchModal({
     }
 
     scoredLabs.sort((a, b) => b.score - a.score);
+    // A tag lists everything it covers; without one, the list stays short
     const matchedLabs = scoredLabs
-      .slice(0, tokens.length === 0 ? 12 : 24)
-      .map((s) => s.item);
+      .map((s) => s.item)
+      .filter((item) => item.kind === 'lab' && inTags(item.lab.domain))
+      .slice(0, hasTags ? undefined : tokens.length === 0 ? 12 : 24);
 
-    // 3. Matching Official Courses (shown when user types a query)
+    // 3. Matching Official Courses (shown when user types a query or picks a tag)
     const matchedCourses: SearchActionItem[] = [];
-    if (tokens.length > 0) {
+    const courseHits: OfficialCourseEntry[] = [];
+    if (tokens.length > 0 || hasTags) {
       for (const course of OFFICIAL_COURSES) {
-        const domainAr = DOMAIN_LABELS_AR[course.domain] ?? '';
+        const domainAr = DOMAIN_META[course.domain].ar;
         const hay = normalizeText(
           `${course.title.fr} ${course.title.ar} ${course.curriculumId} ${course.level} ${course.cycle} ${course.domain} ${domainAr} ${course.streams.join(' ')}`
         );
-        if (matchesAllTokens(hay)) {
-          const linkedLab = course.labIds
-            .map((id) => labById.get(id))
-            .find((l): l is LabDefinition => Boolean(l));
-          matchedCourses.push({
-            kind: 'course',
-            id: `course-${course.curriculumId}-${course.level}-${course.number}`,
-            course,
-            linkedLab,
-          });
-        }
-        if (matchedCourses.length >= 12) break;
+        if (!matchesAllTokens(hay)) continue;
+        courseHits.push(course);
+        if (!inTags(course.domain) || (!hasTags && matchedCourses.length >= 12)) continue;
+        const linkedLab = course.labIds
+          .map((id) => labById.get(id))
+          .find((l): l is LabDefinition => Boolean(l));
+        matchedCourses.push({
+          kind: 'course',
+          id: `course-${course.curriculumId}-${course.level}-${course.number}`,
+          course,
+          linkedLab,
+        });
       }
     }
 
-    const levelsToShow = tokens.length === 0 ? matchedLevels : matchedLevels.slice(0, 6);
+    // Results behind each tag for the current text: simulations + courses
+    const labHits = scoredLabs.flatMap((s) => (s.item.kind === 'lab' ? [s.item.lab] : []));
+    const counts = countByDomain([...labHits, ...(tokens.length > 0 ? courseHits : OFFICIAL_COURSES)]);
+
+    // Levels carry no tag: leave them out while filtering by tag
+    const levelsToShow = hasTags ? [] : tokens.length === 0 ? matchedLevels : matchedLevels.slice(0, 6);
     const flat = [...levelsToShow, ...matchedLabs, ...matchedCourses];
 
     return {
@@ -249,8 +236,9 @@ export function GlobalSearchModal({
       labItems: matchedLabs,
       courseItems: matchedCourses,
       flatItems: flat,
+      domainCounts: counts,
     };
-  }, [query, coursesByLabId, labById, labsCountByLevel, lang]);
+  }, [query, domains, coursesByLabId, labById, labsCountByLevel, lang]);
 
   // Auto-focus search input on mount
   useEffect(() => {
@@ -260,7 +248,7 @@ export function GlobalSearchModal({
   // Clamp selected index when results change
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query]);
+  }, [query, domains]);
 
   // Scroll active item into view
   useEffect(() => {
@@ -295,6 +283,8 @@ export function GlobalSearchModal({
         onClose();
         return;
       }
+      // Enter on a focused tag toggles that tag instead of opening the highlighted result
+      if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-domain-filter]')) return;
       if (flatItems.length === 0) return;
 
       if (e.key === 'ArrowDown') {
@@ -367,6 +357,14 @@ export function GlobalSearchModal({
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        <DomainFilter
+          lang={lang}
+          selected={domains}
+          onChange={setDomains}
+          counts={domainCounts}
+          className="border-b border-slate-200 px-4 py-2.5 dark:border-slate-800"
+        />
 
         {/* Results Body */}
         <div className="flex-1 overflow-y-auto p-3 space-y-4">
@@ -444,7 +442,7 @@ export function GlobalSearchModal({
                   <div className="mb-2 flex items-center justify-between px-2">
                     <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       <FlaskConical className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                      {query.trim()
+                      {query.trim() || domains.length > 0
                         ? isAr
                           ? `المختبرات ثلاثية الأبعاد المطابقة (${labItems.length})`
                           : `TP 3D correspondants (${labItems.length})`
@@ -480,9 +478,9 @@ export function GlobalSearchModal({
                                 {lab.title[lang]}
                               </span>
                               <span
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${DOMAIN_PILL_STYLES[lab.domain]}`}
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${DOMAIN_META[lab.domain].badgeClass}`}
                               >
-                                {isAr ? DOMAIN_LABELS_AR[lab.domain] : lab.domain}
+                                {DOMAIN_META[lab.domain][lang]}
                               </span>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -564,9 +562,9 @@ export function GlobalSearchModal({
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
                               <span
-                                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-semibold ${DOMAIN_PILL_STYLES[course.domain]}`}
+                                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-semibold ${DOMAIN_META[course.domain].badgeClass}`}
                               >
-                                {isAr ? DOMAIN_LABELS_AR[course.domain] : course.domain}
+                                {DOMAIN_META[course.domain][lang]}
                               </span>
                               <span className="font-mono">{course.curriculumId}</span>
                               {linkedLab ? (

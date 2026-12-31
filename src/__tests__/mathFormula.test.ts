@@ -96,6 +96,32 @@ describe('toScientificLatex', () => {
     expect(isLikelyFormula('تبقى جميع المقادير المقاسة ثابتة دائماً')).toBe(false);
   });
 
+  it('keeps French words upright and separated inside a formula', () => {
+    const latex = toScientificLatex('F = G·m₁·m₂ / d² avec m₁, m₂ en kg et d en m');
+    expect(latex).toContain('\\text{ en }');
+    expect(latex).toContain('\\text{ et }');
+    expect(toScientificLatex('Solide ⇌ Liquide')).toMatch(/\\text\{Solide ?\}.*\\text\{ ?Liquide\}/);
+    expect(toScientificLatex('v = distance / temps')).toContain('\\frac{\\text{distance}}{\\text{temps}}');
+  });
+
+  it('keeps a unit with its number, and the percent sign', () => {
+    expect(toScientificLatex('ρ = 0,87 g/mL')).not.toContain('\\frac');
+    expect(toScientificLatex('E = 7,07 MeV/nucléon')).toContain('nucléon');
+    expect(toScientificLatex('τ = (h / C) × 100 %')).toContain('100 \\%');
+  });
+
+  it('renders plain-text vectors and very large comparisons', () => {
+    expect(toScientificLatex('vec(F_{A/B}) = −vec(F_{B/A})')).toBe('\\vec{F}_{A/B} = -\\vec{F}_{B/A}');
+    expect(toScientificLatex('m₁ >> m₂')).toBe('m_{1} \\gg m_{2}');
+    const segs = tokenizeMathText('Actions réciproques : vec(F_{A/B}) = −vec(F_{B/A}), même si m₁ >> m₂.');
+    expect(segs.filter((x) => x.type === 'math').map((x) => x.value)).toEqual([
+      'vec(F_{A/B}) = −vec(F_{B/A})',
+      'm₁ >> m₂',
+    ]);
+    const braced = tokenizeMathText('égalité stricte des intensités F_{A/B} = F_{B/A}.');
+    expect(braced.filter((x) => x.type === 'math').map((x) => x.value)).toEqual(['F_{A/B} = F_{B/A}']);
+  });
+
   it('renders EVERY equation across all labs in ALL_LABS with KaTeX throwOnError: true', () => {
     const failures: { labId: string; raw: string; latex: string; err: string }[] = [];
     for (const lab of ALL_LABS) {

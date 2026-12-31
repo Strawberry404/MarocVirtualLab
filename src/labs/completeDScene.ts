@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createLabTable,
   disposeScene,
+  makeSeeThrough,
 } from './sceneHelpers';
 import {
   createBrushedMetalTexture,
@@ -44,6 +46,7 @@ function createVectorArrow(
   const head = new THREE.Mesh(headGeo, mat);
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number) => {
@@ -213,7 +216,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     disposableTextures.push(metalTex, crateWoodTex);
 
     if (!isReal) {
-      scene.add(createLabTable(8.4, 4.4));
+      scene.add(createLabTable(8.4, 4.4, 0.4));
       const benchWoodTex = createLabWoodTexture('#443020', '#2b1c12');
       disposableTextures.push(benchWoodTex);
       const woodTop = new THREE.Mesh(
@@ -222,6 +225,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       );
       woodTop.position.set(0, 0.164, 0);
       woodTop.receiveShadow = true;
+      makeSeeThrough(woodTop, 0.38);
       scene.add(woodTop);
     }
     const baseY = isReal ? 0.0 : 0.16;
@@ -251,7 +255,8 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
 
     const gantry = new THREE.Group();
     gantry.position.y = baseY;
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.8), darkSteelMat);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.8), darkSteelMat.clone());
+    makeSeeThrough(foot, 0.45);
     foot.position.set(0, 0.08, 0);
     foot.castShadow = true;
     foot.receiveShadow = true;
@@ -373,8 +378,8 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
 
     return {
       scene,
-      cameraPos: [0.3, 3.0, 7.6] as [number, number, number],
-      targetPos: [0.0, 2.1, 0.0] as [number, number, number],
+      cameraPos: [0.3, 3.0, 8.6] as [number, number, number],
+      targetPos: [0.0, 1.95, 0.0] as [number, number, number],
       update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
         const m = Math.max(2, params.m ?? 10);
         const pulleyType = params.pulleyType === 4 ? 4 : params.pulleyType === 2 ? 2 : 1;
@@ -975,18 +980,11 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         const tau = 0.25;
         for (let i = 0; i < chronoCount; i++) {
           const ti = i * tau;
-          if (ti <= simT + 1e-4 && (airCushion === 1 || ti <= tStop + 0.25)) {
-            const te = airCushion === 1 ? ti : Math.min(ti, tStop);
-            const dm = v0 * te + 0.5 * a * te * te;
-            if (dm <= trackMeters) {
-              chronoDots[i].visible = true;
-              chronoDots[i].position.set(mToX(dm), 0.36, 0.65);
-            } else {
-              chronoDots[i].visible = false;
-            }
-          } else {
-            chronoDots[i].visible = false;
-          }
+          const te = airCushion === 1 ? ti : Math.min(ti, tStop);
+          const dotX = mToX(v0 * te + 0.5 * a * te * te);
+          // Left on the puck's own path, and only once the puck has moved clear of the spot
+          chronoDots[i].visible = ti <= simT + 1e-4 && dotX < puckX - 0.42;
+          chronoDots[i].position.set(dotX, 0.33, 0);
         }
 
         // Velocity vector arrow
@@ -1016,7 +1014,7 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
   // ==========================================================================
   if (labId === 'torque-equilibrium') {
     const disposableTextures: THREE.Texture[] = [];
-    scene.add(createLabTable(8.4, 4.4));
+    scene.add(createLabTable(8.4, 4.4, 0.4));
 
     const woodTex = createLabWoodTexture('#443020', '#2b1c12');
     const metalTex = createBrushedMetalTexture('#cbd5e1');
@@ -1028,9 +1026,11 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
     );
     woodTop.position.set(0, 0.164, 0);
     woodTop.receiveShadow = true;
+    makeSeeThrough(woodTop, 0.38);
     scene.add(woodTop);
 
-    const hubY = 2.45;
+    // High enough for the force vectors of the heaviest masses (20 N) to end above the bench
+    const hubY = 3.05;
     const scaleM = 3.0; // 0.5 m -> 1.5 units
 
     // Stand behind disc + soft contact shadow
@@ -1044,13 +1044,14 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
       metalness: 0.78,
       roughness: 0.26,
     });
-    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.5), standMat);
+    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.5), standMat.clone());
     basePlate.position.set(0, 0.23, -0.45);
     basePlate.castShadow = true;
     basePlate.receiveShadow = true;
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.55, 18), standMat);
-    column.position.set(0, 1.5, -0.55);
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.15, 18), standMat);
+    column.position.set(0, 1.8, -0.55);
     column.castShadow = true;
+    makeSeeThrough(basePlate, 0.5);
     const axle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.08, 0.95, 18),
       new THREE.MeshStandardMaterial({
@@ -1133,8 +1134,8 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
 
     return {
       scene,
-      cameraPos: [0.0, 2.7, 7.6] as [number, number, number],
-      targetPos: [0.0, 2.2, 0.0] as [number, number, number],
+      cameraPos: [0.0, 3.1, 8.3] as [number, number, number],
+      targetPos: [0.0, 2.6, 0.0] as [number, number, number],
       update: (dt: number, _elapsed: number, params: Record<string, number>, playing: boolean) => {
         const F1 = Math.max(2, params.F1 ?? 10);
         const r1 = Math.max(0.1, params.r1 ?? 0.3);
@@ -1168,8 +1169,8 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         const x1 = -r1 * scaleM;
         const x2 = r2 * scaleM;
         const zCord = 0.26;
-        const yMass1 = 0.95;
-        const yMass2 = 0.95;
+        const yMass1 = 1.55;
+        const yMass2 = 1.55;
 
         pin1.position.set(x1, hubY, zCord);
         pin2.position.set(x2, hubY, zCord);
@@ -1195,9 +1196,9 @@ export function createCompleteDScene(labId: string, labMode: LabMode = 'lab') {
         );
 
         lbl1.setText(`M₁ = +${M1.toFixed(2)} N·m`, '#38bdf8');
-        lbl1.sprite.position.set(x1 - 0.95, 1.45, 0.35);
+        lbl1.sprite.position.set(x1 - 0.95, 2.05, 0.35);
         lbl2.setText(`M₂ = ${M2.toFixed(2)} N·m`, '#fbbf24');
-        lbl2.sprite.position.set(x2 + 0.95, 1.45, 0.35);
+        lbl2.sprite.position.set(x2 + 0.95, 2.05, 0.35);
 
         sumLbl.setText(
           balanced

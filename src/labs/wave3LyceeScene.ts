@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createGlassMaterial,
@@ -8,6 +9,7 @@ import {
   createLiquidMaterial,
   createWire,
   disposeScene,
+  makeSeeThrough,
 } from './sceneHelpers';
 
 const UP_VEC = new THREE.Vector3(0, 1, 0);
@@ -61,6 +63,7 @@ function createVectorArrow(
   const head = new THREE.Mesh(headGeo, material);
 
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number) => {
@@ -1287,6 +1290,10 @@ export function createWave3LyceeScene(labId: string, labMode: LabMode = 'lab') {
       mirrorGroup.add(foot);
     });
 
+    // Translucent silvering: the virtual image A' and the extended rays are seen "in" the mirror
+    makeSeeThrough(mirrorSurface, 0.32);
+    makeSeeThrough(mirrorBack, 0.25);
+    mirrorGlass.material.depthWrite = false;
     mirrorGroup.add(mirrorSurface, mirrorGlass, mirrorBack);
     scene.add(mirrorGroup);
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LabMode } from '../types/lab';
 import {
+  addHiddenArrowGhost,
   createBaseLabScene,
   createDynamicLabel,
   createGlassMaterial,
@@ -233,6 +234,7 @@ function createVectorArrow(
   headGeo.translate(0, headLength / 2, 0);
   const head = new THREE.Mesh(headGeo, mat);
   group.add(shaft, head);
+  addHiddenArrowGhost(group);
 
   const tmpDir = new THREE.Vector3();
   const setVector = (origin: THREE.Vector3, dir: THREE.Vector3, length: number, newColor?: number) => {
@@ -896,8 +898,8 @@ export function createCompleteAScene(labId: string, labMode: LabMode = 'lab'): S
 
     return {
       scene,
-      cameraPos: [0, 3.0, 5.8],
-      targetPos: [0, 1.5, 0],
+      cameraPos: [0, 3.1, 6.5],
+      targetPos: [0, 1.75, 0],
       update: (dt, elapsed, params, playing) => {
         const mix = Math.max(0, Math.min(3, Math.round(params.mix ?? 0)));
         const stir = Math.max(0, Math.min(100, params.stir ?? 60));
@@ -1553,7 +1555,8 @@ export function createCompleteAScene(labId: string, labMode: LabMode = 'lab'): S
     const neutronMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.35 });
     const nucGeo = new THREE.SphereGeometry(0.145, 14, 14);
 
-    // Deterministic Fibonacci sphere offsets for tight packing
+    // Deterministic Fibonacci sphere offsets for tight packing (even slots: protons, odd slots: 22 neutrons)
+    const NUCLEON_SLOTS = 44;
     const makeNucPos = (idx: number, total: number, rad: number) => {
       const phi = Math.acos(1 - (2 * (idx + 0.5)) / total);
       const theta = Math.PI * (1 + Math.sqrt(5)) * idx;
@@ -1566,13 +1569,13 @@ export function createCompleteAScene(labId: string, labMode: LabMode = 'lab'): S
 
     const protons = Array.from({ length: 18 }, (_, i) => {
       const m = new THREE.Mesh(nucGeo, protonMat);
-      m.position.copy(makeNucPos(i * 2, 40, i === 0 ? 0 : 0.18 + (i / 18) * 0.22));
+      m.position.copy(makeNucPos(i * 2, NUCLEON_SLOTS, i === 0 ? 0 : 0.18 + (i / 18) * 0.22));
       nucleusGroup.add(m);
       return m;
     });
     const neutrons = Array.from({ length: 22 }, (_, i) => {
       const m = new THREE.Mesh(nucGeo, neutronMat);
-      m.position.copy(makeNucPos(i * 2 + 1, 40, 0.17 + (i / 22) * 0.23));
+      m.position.copy(makeNucPos(i * 2 + 1, NUCLEON_SLOTS, 0.17 + (i / 22) * 0.23));
       nucleusGroup.add(m);
       return m;
     });
@@ -1626,8 +1629,8 @@ export function createCompleteAScene(labId: string, labMode: LabMode = 'lab'): S
 
     return {
       scene,
-      cameraPos: [0, 3.3, 6.8],
-      targetPos: [0, 2.3, 0],
+      cameraPos: [0, 3.4, 7.2],
+      targetPos: [0, 2.4, 0],
       update: (dt, elapsed, params, playing) => {
         const z = Math.max(1, Math.min(18, Math.round(params.Z ?? 6)));
         const info = ATOM_INFO[z - 1];
@@ -1869,8 +1872,8 @@ export function createCompleteAScene(labId: string, labMode: LabMode = 'lab'): S
 
   return {
     scene,
-    cameraPos: [0.3, 2.9, 6.6],
-    targetPos: [0.1, 1.35, 0],
+    cameraPos: [0.3, 3.0, 7.0],
+    targetPos: [0.1, 1.6, 0],
     update: (dt, elapsed, params, playing) => {
       const ion = Math.max(0, Math.min(4, Math.round(params.ion ?? 0)));
       const reagent = Math.max(0, Math.min(2, Math.round(params.reagent ?? 0)));
