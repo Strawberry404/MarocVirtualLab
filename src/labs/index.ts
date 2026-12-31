@@ -27,6 +27,10 @@ import { WAVE7_C_LABS } from './wave7C_Labs';
 import { WAVE8_A_LABS } from './wave8A_Labs';
 import { WAVE8_B_LABS } from './wave8B_Labs';
 import { WAVE8_C_LABS } from './wave8C_Labs';
+import { WAVE9_A_LABS } from './wave9A_Labs';
+import { WAVE9_B_LABS } from './wave9B_Labs';
+import { WAVE9_C_LABS } from './wave9C_Labs';
+import { WAVE9_D_LABS } from './wave9D_Labs';
 
 const EXTRA_IDS = new Set(EXTRA_LABS.map((l) => l.id));
 const EXTENDED_IDS = new Set(EXTENDED_LABS.map((l) => l.id));
@@ -51,6 +55,10 @@ const WAVE7_C_IDS = new Set(WAVE7_C_LABS.map((l) => l.id));
 const WAVE8_A_IDS = new Set(WAVE8_A_LABS.map((l) => l.id));
 const WAVE8_B_IDS = new Set(WAVE8_B_LABS.map((l) => l.id));
 const WAVE8_C_IDS = new Set(WAVE8_C_LABS.map((l) => l.id));
+const WAVE9_A_IDS = new Set(WAVE9_A_LABS.map((l) => l.id));
+const WAVE9_B_IDS = new Set(WAVE9_B_LABS.map((l) => l.id));
+const WAVE9_C_IDS = new Set(WAVE9_C_LABS.map((l) => l.id));
+const WAVE9_D_IDS = new Set(WAVE9_D_LABS.map((l) => l.id));
 
 const LAB_STREAMS: Record<string, string[]> = {
   'ohm-law': ['Commun', 'TCS', 'TCT'],
@@ -118,6 +126,10 @@ const ALL_SOURCE = [
   ...WAVE8_A_LABS,
   ...WAVE8_B_LABS,
   ...WAVE8_C_LABS,
+  ...WAVE9_A_LABS,
+  ...WAVE9_B_LABS,
+  ...WAVE9_C_LABS,
+  ...WAVE9_D_LABS,
 ];
 
 const RAW_LABS: LabDefinition[] = [1, 2, 3, 4, 5].flatMap((b) =>
@@ -130,6 +142,22 @@ export const ALL_LABS: LabDefinition[] = RAW_LABS.map((l) => ({
 }));
 
 export async function createSceneForLab(lab: LabDefinition, labMode: LabMode = 'lab') {
+  if (WAVE9_A_IDS.has(lab.id)) {
+    const { createWave9AScene } = await import('./wave9A_Scene');
+    return createWave9AScene(lab.id, labMode);
+  }
+  if (WAVE9_B_IDS.has(lab.id)) {
+    const { createWave9BScene } = await import('./wave9B_Scene');
+    return createWave9BScene(lab.id, labMode);
+  }
+  if (WAVE9_C_IDS.has(lab.id)) {
+    const { createWave9CScene } = await import('./wave9C_Scene');
+    return createWave9CScene(lab.id, labMode);
+  }
+  if (WAVE9_D_IDS.has(lab.id)) {
+    const { createWave9DScene } = await import('./wave9D_Scene');
+    return createWave9DScene(lab.id, labMode);
+  }
   if (WAVE8_A_IDS.has(lab.id)) {
     const { createWave8AScene } = await import('./wave8A_Scene');
     return createWave8AScene(lab.id, labMode);

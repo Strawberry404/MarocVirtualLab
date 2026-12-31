@@ -283,7 +283,7 @@ function PhysicsShowcaseCard({ isAr, isLight }: { isAr: boolean; isLight: boolea
             <span dir="ltr" className="font-mono text-sky-700 dark:text-sky-300">
               y(t) = A·sin(ωt + φ)
             </span>
-            <span>{isAr ? '124 تجربة • 1AP ← 2BAC' : '124 Labs • 1AP → 2BAC'}</span>
+            <span>{isAr ? '144 تجربة • 1AP ← 2BAC' : '144 Labs • 1AP → 2BAC'}</span>
           </div>
           <div dir="ltr" className="relative h-7 w-full overflow-hidden">
             <div className="absolute inset-0 flex w-[200%] items-center">
@@ -354,8 +354,8 @@ export function WelcomeScreen({
   const handleShare = async () => {
     const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
     const shortText = isAr
-      ? 'المختبر الافتراضي 3D — 124 تجربة مجانية في الفيزياء والكيمياء ثلاثية الأبعاد (1AP ← 2BAC)'
-      : 'Maroc VirtualLab 3D — 124 expériences de Physique-Chimie en 3D gratuites (1AP → 2BAC BIOF)';
+      ? 'المختبر الافتراضي 3D — 144 تجربة مجانية و165 درساً رسمياً (100% من المنهاج المغربي 1AP ← 2BAC)'
+      : 'Maroc VirtualLab 3D — 144 expériences 3D et 165/165 cours officiels gratuits (100 % du programme marocain 1AP → 2BAC)';
     const fullMessage = `${shortText} : ${shareUrl}`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -563,7 +563,7 @@ export function WelcomeScreen({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                    {isAr ? '124 محاكاة فيزيائية 3D' : '124 Simulations Physiques 3D'}
+                    {isAr ? '144 محاكاة فيزيائية 3D' : '144 Simulations Physiques 3D'}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
                     {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}
