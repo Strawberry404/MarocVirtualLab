@@ -7,6 +7,7 @@ import {
   Globe2,
   GraduationCap,
   Layers,
+  Loader2,
   Play,
   Search,
   Sparkles,
@@ -14,8 +15,9 @@ import {
 } from 'lucide-react';
 import { OFFICIAL_COURSES, OfficialCourseEntry } from '../data/courseCatalog';
 import { ALL_DOMAINS, DOMAIN_META, countByDomain, filterByDomains } from '../data/domains';
-import { ALL_LABS } from '../labs';
-import { Domain, LabDefinition, Lang } from '../types/lab';
+import { LAB_METADATA_INDEX, type LabMetadataEntry } from '../data/labMetadataIndex';
+import { loadLabDefinitionById } from '../labs/lazyLoaders';
+import type { Domain, LabDefinition, Lang } from '../types/lab';
 import { DomainFilter } from './DomainFilter';
 import { PhysicsBackdrop } from './PhysicsBackdrop';
 
@@ -31,7 +33,7 @@ export interface ClassCoursesViewProps {
   onLaunchLab: (lab: LabDefinition, initialMode?: 'lab' | 'real') => void;
   onOpenFullIndex: () => void;
   onStartExam?: () => void;
-  onOpenBacAnnales?: (track?: '2BAC' | '3AC') => void;
+  onOpenBacAnnales?: (track?: '2BAC' | '1BAC' | '3AC') => void;
 }
 
 type SemesterFilter = 'all' | 'S1' | 'S2';
@@ -112,14 +114,21 @@ export function ClassCoursesView({
   const [semester, setSemester] = useState<SemesterFilter>('all');
   const [query, setQuery] = useState('');
   const [selectedDomains, setSelectedDomains] = useState<Domain[]>([]);
+  const [loadingLabKey, setLoadingLabKey] = useState<string | null>(null);
 
-  const labsById = useMemo(() => {
-    const map = new Map<string, LabDefinition>();
-    for (const lab of ALL_LABS) {
-      map.set(lab.id, lab);
+  const handleLaunchLab = async (labId: string, mode: 'lab' | 'real') => {
+    const key = `${labId}:${mode}`;
+    if (loadingLabKey) return;
+    setLoadingLabKey(key);
+    try {
+      const loadedLab = await loadLabDefinitionById(labId);
+      if (loadedLab) {
+        onLaunchLab(loadedLab, mode);
+      }
+    } finally {
+      setLoadingLabKey(null);
     }
-    return map;
-  }, []);
+  };
 
   const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
 
@@ -156,7 +165,7 @@ export function ClassCoursesView({
     const uniqueLabIds = new Set<string>();
     for (const course of classCourses) {
       for (const labId of course.labIds) {
-        if (labsById.has(labId)) {
+        if (LAB_METADATA_INDEX[labId]) {
           uniqueLabIds.add(labId);
         }
       }
@@ -166,7 +175,7 @@ export function ClassCoursesView({
       if (completedSet.has(id)) completedCount += 1;
     }
     return { totalLabs: uniqueLabIds.size, completedLabs: completedCount };
-  }, [classCourses, labsById, completedSet]);
+  }, [classCourses, completedSet]);
 
   // Semester + text search; the tags are applied on top, so each tag can show its own count
   const searchedCourses = useMemo(() => {
@@ -186,7 +195,7 @@ export function ClassCoursesView({
       if (matchesTitle) return true;
 
       return course.labIds.some((labId) => {
-        const lab = labsById.get(labId);
+        const lab = LAB_METADATA_INDEX[labId];
         if (!lab) return false;
         return (
           lab.title.fr.toLowerCase().includes(normalizedQuery) ||
@@ -194,7 +203,7 @@ export function ClassCoursesView({
         );
       });
     });
-  }, [classCourses, semester, query, labsById]);
+  }, [classCourses, semester, query]);
 
   const domainCounts = useMemo(() => countByDomain(searchedCourses), [searchedCourses]);
   const visibleCourses = useMemo(
@@ -291,10 +300,12 @@ export function ClassCoursesView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {onOpenBacAnnales && (level === '2BAC' || level === '3AC') && (
+              {onOpenBacAnnales && (level === '2BAC' || level === '1BAC' || level === '3AC') && (
                 <button
                   type="button"
-                  onClick={() => onOpenBacAnnales(level === '3AC' ? '3AC' : '2BAC')}
+                  onClick={() =>
+                    onOpenBacAnnales(level === '3AC' ? '3AC' : level === '1BAC' ? '1BAC' : '2BAC')
+                  }
                   className="btn-shimmer inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-violet-600/25 transition hover:from-violet-500 hover:to-indigo-500"
                 >
                   <GraduationCap className="h-3.5 w-3.5 shrink-0" />
@@ -303,9 +314,13 @@ export function ClassCoursesView({
                       ? isAr
                         ? 'حوليات الجهوي 3AC'
                         : 'Annales Régional 3AC'
-                      : isAr
-                        ? 'حوليات الوطني 2BAC'
-                        : 'Annales Bac National'}
+                      : level === '1BAC'
+                        ? isAr
+                          ? 'فروض وحوليات 1BAC'
+                          : 'Annales & DS 1BAC'
+                        : isAr
+                          ? 'حوليات الوطني 2BAC'
+                          : 'Annales Bac National'}
                   </span>
                 </button>
               )}
@@ -487,8 +502,8 @@ export function ClassCoursesView({
               const courseNum = String(course.number).padStart(2, '0');
               const domainInfo = DOMAIN_META[course.domain];
               const resolvedLabs = course.labIds
-                .map((id) => labsById.get(id))
-                .filter((lab): lab is LabDefinition => Boolean(lab));
+                .map((id) => LAB_METADATA_INDEX[id])
+                .filter((lab): lab is LabMetadataEntry => Boolean(lab));
 
               return (
                 <article
@@ -564,18 +579,28 @@ export function ClassCoursesView({
                             <div className="flex shrink-0 flex-wrap items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => onLaunchLab(lab, 'lab')}
-                                className="btn-shimmer inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-sky-600/20 hover:bg-sky-500 dark:bg-sky-500 dark:text-slate-950 dark:shadow-sky-500/20 dark:hover:bg-sky-400"
+                                disabled={loadingLabKey !== null}
+                                onClick={() => void handleLaunchLab(lab.id, 'lab')}
+                                className="btn-shimmer inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm shadow-sky-600/20 hover:bg-sky-500 disabled:cursor-wait disabled:opacity-75 dark:bg-sky-500 dark:text-slate-950 dark:shadow-sky-500/20 dark:hover:bg-sky-400"
                               >
-                                <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+                                {loadingLabKey === `${lab.id}:lab` ? (
+                                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                                ) : (
+                                  <Play className="h-3.5 w-3.5 shrink-0 fill-current" />
+                                )}
                                 <span>{isAr ? 'تشغيل المحاكاة' : 'Lancer en 3D'}</span>
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onLaunchLab(lab, 'real')}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:border-amber-400/60 dark:hover:bg-amber-500/20"
+                                disabled={loadingLabKey !== null}
+                                onClick={() => void handleLaunchLab(lab.id, 'real')}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100 disabled:cursor-wait disabled:opacity-75 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:border-amber-400/60 dark:hover:bg-amber-500/20"
                               >
-                                <Globe2 className="h-3.5 w-3.5 shrink-0" />
+                                {loadingLabKey === `${lab.id}:real` ? (
+                                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                                ) : (
+                                  <Globe2 className="h-3.5 w-3.5 shrink-0" />
+                                )}
                                 <span>{isAr ? 'تطبيق واقعي' : 'Application Réelle'}</span>
                               </button>
                             </div>

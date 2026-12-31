@@ -35,5 +35,46 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "2ème Bac (2BAC)",
+      "short_name": "2BAC",
+      "description": "Accès direct aux cours, Labs 3D et annales 2BAC BIOF",
+      "url": "/cours/2bac",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "3ème Collège (3AC)",
+      "short_name": "3AC",
+      "description": "Accès direct aux cours, Labs 3D et examens régionaux 3AC",
+      "url": "/cours/3ac",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Programme 100 % (165 cours)",
+      "short_name": "Programme",
+      "description": "Parcourir les 165/165 cours officiels MEN (1AP à 2BAC)",
+      "url": "/programme",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

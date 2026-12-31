@@ -57,6 +57,7 @@ const LabViewport = lazy(() => import('./components/LabViewport').then((m) => ({
 const CourseModal = lazy(() => import('./components/CourseModal').then((m) => ({ default: m.CourseModal })));
 const ExamModeModal = lazy(() => import('./components/ExamModeModal').then((m) => ({ default: m.ExamModeModal })));
 const BacAnnalesModal = lazy(() => import('./components/BacAnnalesModal').then((m) => ({ default: m.BacAnnalesModal })));
+const FormulaireBiofModal = lazy(() => import('./components/FormulaireBiofModal').then((m) => ({ default: m.FormulaireBiofModal })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
 const ProgressModal = lazy(() => import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal })));
 // Chargée à la première ouverture (éditeur mathématique MathLive)
@@ -343,7 +344,8 @@ export default function App() {
   );
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showExamModal, setShowExamModal] = useState(false);
-  const [bacAnnalesTrack, setBacAnnalesTrack] = useState<'2BAC' | '3AC' | null>(null);
+  const [bacAnnalesTrack, setBacAnnalesTrack] = useState<'2BAC' | '1BAC' | '3AC' | null>(null);
+  const [showFormulaire, setShowFormulaire] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [showChrono, setShowChrono] = useState(false);
@@ -633,6 +635,7 @@ export default function App() {
       setShowCourseModal(false);
       setShowExamModal(false);
       setBacAnnalesTrack(null);
+      setShowFormulaire(false);
       setShowSearchModal(false);
       setShowProgressModal(false);
       if (route.screen === 'welcome') {
@@ -1046,17 +1049,32 @@ export default function App() {
             </kbd>
           </button>
 
-          {/* Annales Officiels Maroc : 2BAC National & 3AC Régional (v2.1) */}
+          {/* Formulaire SI & Glossaire BIOF FR↔AR (v2.2) */}
           <button
             onClick={() => {
               playClick();
-              setBacAnnalesTrack(currentLevel === '3AC' ? '3AC' : '2BAC');
+              setShowFormulaire(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200/90 bg-sky-50/85 px-2.5 py-1.5 text-xs font-semibold text-sky-700 transition hover:border-sky-400 hover:bg-sky-100 active:scale-95 dark:border-sky-500/35 dark:bg-sky-500/15 dark:text-sky-200 dark:hover:border-sky-400/60 dark:hover:bg-sky-500/25"
+            title={isAr ? 'استمارة القوانين والمعجم الثنائي BIOF' : 'Formulaire SI & Glossaire BIOF (FR ↔ AR)'}
+          >
+            <ClipboardList className="h-3.5 w-3.5 text-sky-600 dark:text-sky-300" />
+            <span className="hidden xl:inline">{isAr ? 'القوانين والمعجم' : 'Formulaire BIOF'}</span>
+          </button>
+
+          {/* Annales Officiels Maroc : 2BAC National, 1BAC & 3AC Régional (v2.2) */}
+          <button
+            onClick={() => {
+              playClick();
+              setBacAnnalesTrack(
+                currentLevel === '3AC' ? '3AC' : currentLevel === '1BAC' ? '1BAC' : '2BAC'
+              );
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200/90 bg-violet-50/85 px-2.5 py-1.5 text-xs font-semibold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 active:scale-95 dark:border-violet-500/35 dark:bg-violet-500/15 dark:text-violet-200 dark:hover:border-violet-400/60 dark:hover:bg-violet-500/25"
-            title={isAr ? 'حوليات الامتحان الوطني 2BAC والجهوي 3AC' : 'Annales Officiels : 2BAC National & 3AC Régional'}
+            title={isAr ? 'حوليات الامتحانات: 2BAC و 1BAC و 3AC' : 'Annales Officiels : 2BAC, 1BAC & 3AC (30 examens)'}
           >
             <BookOpen className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
-            <span className="hidden lg:inline">{isAr ? 'حوليات 2BAC/3AC' : 'Annales'}</span>
+            <span className="hidden lg:inline">{isAr ? 'الحوليات (30)' : 'Annales'}</span>
           </button>
 
           {/* Student Progress & Certificate ("Mon Parcours") */}
@@ -1218,7 +1236,9 @@ export default function App() {
               }}
               onOpenBacAnnales={(track) => {
                 playClick();
-                setBacAnnalesTrack(track ?? (currentLevel === '3AC' ? '3AC' : '2BAC'));
+                setBacAnnalesTrack(
+                  track ?? (currentLevel === '3AC' ? '3AC' : currentLevel === '1BAC' ? '1BAC' : '2BAC')
+                );
               }}
             />
           </Suspense>
@@ -1799,6 +1819,19 @@ export default function App() {
             initialTrack={bacAnnalesTrack}
             onClose={() => setBacAnnalesTrack(null)}
             onOpenLab={handleOpenLabFromAnnales}
+          />
+        </Suspense>
+      )}
+
+      {showFormulaire && (
+        <Suspense fallback={null}>
+          <FormulaireBiofModal
+            lang={lang}
+            onClose={() => setShowFormulaire(false)}
+            onOpenLab={(labId) => {
+              setShowFormulaire(false);
+              handleOpenLabFromAnnales(labId);
+            }}
           />
         </Suspense>
       )}
