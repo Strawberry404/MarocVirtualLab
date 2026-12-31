@@ -12,15 +12,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('pedagogicalCoach')) return 'data-coach';
-          if (
-            id.includes('Pedagogy') ||
-            id.includes('courseSheetsData') ||
-            id.includes('realWorldData') ||
-            id.includes('pedagogyData')
-          ) {
-            return 'data-pedagogy';
-          }
-          if (id.includes('Labs.ts')) return 'data-labs';
+          // Let Vite/Rollup split each dynamically imported *Labs.ts and *Pedagogy.ts
+          // module into its own lightweight chunk (~10–55 kB) instead of forcing all
+          // 144 labs and course sheets into two monolithic bundles.
           if (!id.includes('node_modules')) return;
           if (id.includes('/three/') || id.includes('\\three\\')) return 'vendor-three';
           if (id.includes('/katex/') || id.includes('\\katex\\')) return 'vendor-katex';

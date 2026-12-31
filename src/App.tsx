@@ -33,7 +33,13 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import type { LabPedagogy } from './labs/pedagogyData';
+import type { LabPedagogy } from './labs/lazyLoaders';
+import {
+  TOTAL_LABS_COUNT,
+  createSceneForLabLazy,
+  loadLabDefinitionById,
+  loadLabPedagogyById,
+} from './labs/lazyLoaders';
 import { LabDefinition, LabMode, Lang } from './types/lab';
 import type { StudentProfile, UserRole } from './components/WelcomeScreen';
 import { BrandLogo } from './components/BrandLogo';
@@ -50,6 +56,7 @@ const CurriculumOverview = lazy(() => import('./components/CurriculumOverview').
 const LabViewport = lazy(() => import('./components/LabViewport').then((m) => ({ default: m.LabViewport })));
 const CourseModal = lazy(() => import('./components/CourseModal').then((m) => ({ default: m.CourseModal })));
 const ExamModeModal = lazy(() => import('./components/ExamModeModal').then((m) => ({ default: m.ExamModeModal })));
+const BacAnnalesModal = lazy(() => import('./components/BacAnnalesModal').then((m) => ({ default: m.BacAnnalesModal })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
 const ProgressModal = lazy(() => import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal })));
 // Chargée à la première ouverture (éditeur mathématique MathLive)
@@ -226,20 +233,6 @@ function getOfficialFileFallback(lab: LabDefinition): string {
   return `docs/curriculum/lycee/${lv}.md`;
 }
 
-type LabsModule = typeof import('./labs');
-let labsModulePromise: Promise<LabsModule> | null = null;
-let cachedLabsModule: LabsModule | null = null;
-
-function loadLabsModule(): Promise<LabsModule> {
-  if (!labsModulePromise) {
-    labsModulePromise = import('./labs').then((mod) => {
-      cachedLabsModule = mod;
-      return mod;
-    });
-  }
-  return labsModulePromise;
-}
-
 type CoachModule = typeof import('./data/pedagogicalCoach');
 let coachModulePromise: Promise<CoachModule> | null = null;
 let cachedCoachModule: CoachModule | null = null;
@@ -254,19 +247,7 @@ function loadCoachModule(): Promise<CoachModule> {
   return coachModulePromise;
 }
 
-type PedagogyModule = typeof import('./labs/pedagogyData');
-let pedagogyModulePromise: Promise<PedagogyModule> | null = null;
-let cachedPedagogyModule: PedagogyModule | null = null;
-
-function loadPedagogyModule(): Promise<PedagogyModule> {
-  if (!pedagogyModulePromise) {
-    pedagogyModulePromise = import('./labs/pedagogyData').then((mod) => {
-      cachedPedagogyModule = mod;
-      return mod;
-    });
-  }
-  return pedagogyModulePromise;
-}
+const cachedLabPedagogy = new Map<string, LabPedagogy>();
 
 function buildFallbackPedagogy(lab: LabDefinition): LabPedagogy {
   return {
@@ -362,6 +343,7 @@ export default function App() {
   );
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showExamModal, setShowExamModal] = useState(false);
+  const [showBacAnnales, setShowBacAnnales] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [showChrono, setShowChrono] = useState(false);
@@ -373,9 +355,9 @@ export default function App() {
     initialRoute.screen === 'lab' ? Boolean(initialRoute.hide) : false
   );
   const [projectorMode, setProjectorMode] = useState(false);
-  const [pedagogyMod, setPedagogyMod] = useState<PedagogyModule | null>(() => cachedPedagogyModule);
+  const [loadedPedagogy, setLoadedPedagogy] = useState<{ labId: string; data: LabPedagogy } | null>(null);
   const [coachMod, setCoachMod] = useState<CoachModule | null>(() => cachedCoachModule);
-  const [totalLabsCount, setTotalLabsCount] = useState<number>(() => cachedLabsModule?.ALL_LABS.length ?? 144);
+  const totalLabsCount = TOTAL_LABS_COUNT;
   const [measureTool, setMeasureTool] = useState<'ruler' | 'protractor' | null>(null);
   const [shareToast, setShareToast] = useState<{ text: string } | null>(null);
   const shareTimerRef = useRef<number | null>(null);
@@ -479,17 +461,29 @@ export default function App() {
   const currentLevel = profile?.level ?? '2BAC';
   const currentStream = profile?.stream ?? 'PC';
 
-  // True lazy-loading of pedagogyData & pedagogicalCoach ONLY when entering a 3D lab
+  // True per-lab lazy-loading of pedagogy & pedagogicalCoach ONLY when entering a 3D lab
   useEffect(() => {
-    if (screen !== 'lab' || pedagogyMod) return;
+    if (screen !== 'lab' || !activeLab) return;
+    const cached = cachedLabPedagogy.get(activeLab.id);
+    if (cached) {
+      setLoadedPedagogy((curr) =>
+        curr && curr.labId === activeLab.id && curr.data === cached
+          ? curr
+          : { labId: activeLab.id, data: cached }
+      );
+      return;
+    }
     let cancelled = false;
-    loadPedagogyModule().then((mod) => {
-      if (!cancelled) setPedagogyMod(mod);
+    loadLabPedagogyById(activeLab).then((ped) => {
+      cachedLabPedagogy.set(activeLab.id, ped);
+      if (!cancelled) {
+        setLoadedPedagogy({ labId: activeLab.id, data: ped });
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [screen, pedagogyMod]);
+  }, [screen, activeLab]);
 
   useEffect(() => {
     if (screen !== 'lab' || coachMod) return;
@@ -502,30 +496,20 @@ export default function App() {
     };
   }, [screen, coachMod]);
 
-  // Apply realWorld presetParams once pedagogyData finishes loading on a direct real-mode lab open
+  // Apply realWorld presetParams once per-lab pedagogy finishes loading on a direct real-mode lab open
   useEffect(() => {
-    if (!pedagogyMod || !pendingRealPresetRef.current || !activeLab) return;
+    if (!loadedPedagogy || !pendingRealPresetRef.current || !activeLab) return;
+    if (loadedPedagogy.labId !== activeLab.id) return;
     const pending = pendingRealPresetRef.current;
     pendingRealPresetRef.current = null;
     if (pending.labId !== activeLab.id || labMode !== 'real') return;
-    const ped = pedagogyMod.getLabPedagogy(
-      activeLab.id,
-      activeLab.curriculumId,
-      activeLab.title.fr,
-      activeLab.title.ar,
-      activeLab.hypothesis.fr,
-      activeLab.hypothesis.ar,
-      getOfficialFileFallback(activeLab),
-      activeLab.levels,
-      activeLab.equations,
-      getDefaultParams(activeLab)
-    );
+    const ped = loadedPedagogy.data;
     setParams(
       pending.sharedParams
         ? { ...ped.realWorld.presetParams, ...pending.sharedParams }
         : { ...ped.realWorld.presetParams }
     );
-  }, [pedagogyMod, activeLab, labMode]);
+  }, [loadedPedagogy, activeLab, labMode]);
 
   useEffect(() => {
     return () => {
@@ -588,20 +572,9 @@ export default function App() {
       setLabMode(mode);
       let baseParams = getDefaultParams(lab);
       if (mode === 'real') {
-        if (cachedPedagogyModule) {
-          const ped = cachedPedagogyModule.getLabPedagogy(
-            lab.id,
-            lab.curriculumId,
-            lab.title.fr,
-            lab.title.ar,
-            lab.hypothesis.fr,
-            lab.hypothesis.ar,
-            getOfficialFileFallback(lab),
-            lab.levels,
-            lab.equations,
-            baseParams
-          );
-          baseParams = { ...ped.realWorld.presetParams };
+        const cachedPed = cachedLabPedagogy.get(lab.id);
+        if (cachedPed) {
+          baseParams = { ...cachedPed.realWorld.presetParams };
           pendingRealPresetRef.current = null;
         } else {
           pendingRealPresetRef.current = { labId: lab.id, sharedParams: opts?.sharedParams };
@@ -627,17 +600,13 @@ export default function App() {
     []
   );
 
-  // Lazily resolve direct /lab/:id visits or popstate lab routes without bundling ./labs on /home
+  // Lazily resolve direct /lab/:id visits or popstate lab routes by loading ONLY that single lab's chunk
   useEffect(() => {
     if (!pendingLabRoute) return;
     let cancelled = false;
     const target = pendingLabRoute;
-    loadLabsModule().then((mod) => {
+    loadLabDefinitionById(target.labId).then((lab) => {
       if (cancelled) return;
-      setTotalLabsCount(mod.ALL_LABS.length);
-      const lab = mod.ALL_LABS.find(
-        (l) => l.id === target.labId || l.id.toLowerCase() === target.labId.toLowerCase()
-      );
       if (lab) {
         openLabInternal(lab, target.mode, false, {
           hide: target.hide,
@@ -663,6 +632,7 @@ export default function App() {
       setProjectorMode(false);
       setShowCourseModal(false);
       setShowExamModal(false);
+      setShowBacAnnales(false);
       setShowSearchModal(false);
       setShowProgressModal(false);
       if (route.screen === 'welcome') {
@@ -744,20 +714,25 @@ export default function App() {
 
   const pedagogy = useMemo<LabPedagogy | null>(() => {
     if (!activeLab) return null;
-    if (!pedagogyMod) return buildFallbackPedagogy(activeLab);
-    return pedagogyMod.getLabPedagogy(
-      activeLab.id,
-      activeLab.curriculumId,
-      activeLab.title.fr,
-      activeLab.title.ar,
-      activeLab.hypothesis.fr,
-      activeLab.hypothesis.ar,
-      getOfficialFileFallback(activeLab),
-      activeLab.levels,
-      activeLab.equations,
-      getDefaultParams(activeLab)
-    );
-  }, [activeLab, pedagogyMod]);
+    if (loadedPedagogy && loadedPedagogy.labId === activeLab.id) {
+      return loadedPedagogy.data;
+    }
+    const cached = cachedLabPedagogy.get(activeLab.id);
+    if (cached) return cached;
+    return buildFallbackPedagogy(activeLab);
+  }, [activeLab, loadedPedagogy]);
+
+  const handleOpenLabFromAnnales = useCallback(
+    (labId: string, preset?: Record<string, number>) => {
+      playClick();
+      setShowBacAnnales(false);
+      loadLabDefinitionById(labId).then((lab) => {
+        if (!lab) return;
+        openLabInternal(lab, 'lab', true, preset ? { sharedParams: preset } : undefined);
+      });
+    },
+    [openLabInternal]
+  );
 
   const launchLab = (lab: LabDefinition, mode: LabMode = 'lab') => {
     openLabInternal(lab, mode, true);
@@ -1071,6 +1046,19 @@ export default function App() {
             </kbd>
           </button>
 
+          {/* Annales Bac National 2BAC (v2.0) */}
+          <button
+            onClick={() => {
+              playClick();
+              setShowBacAnnales(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200/90 bg-violet-50/85 px-2.5 py-1.5 text-xs font-semibold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 active:scale-95 dark:border-violet-500/35 dark:bg-violet-500/15 dark:text-violet-200 dark:hover:border-violet-400/60 dark:hover:bg-violet-500/25"
+            title={isAr ? 'حوليات الامتحان الوطني للباكالوريا 2BAC' : 'Annales du Bac National 2BAC (PC / SVT / SM)'}
+          >
+            <BookOpen className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
+            <span className="hidden lg:inline">{isAr ? 'حوليات الباك' : 'Annales Bac'}</span>
+          </button>
+
           {/* Student Progress & Certificate ("Mon Parcours") */}
           <button
             onClick={() => {
@@ -1227,6 +1215,10 @@ export default function App() {
               onStartExam={() => {
                 playClick();
                 setShowExamModal(true);
+              }}
+              onOpenBacAnnales={() => {
+                playClick();
+                setShowBacAnnales(true);
               }}
             />
           </Suspense>
@@ -1409,12 +1401,7 @@ export default function App() {
                     hideLabels={hideResults}
                     resetSignal={resetSignal}
                     cameraResetSignal={cameraResetSignal}
-                    createScene={() =>
-                      loadLabsModule().then((m) => {
-                        setTotalLabsCount(m.ALL_LABS.length);
-                        return m.createSceneForLab(activeLab, labMode);
-                      })
-                    }
+                    createScene={() => createSceneForLabLazy(activeLab, labMode)}
                     onSimTime={setSimTime}
                     onScreenshotReady={(fn) => {
                       screenshotFnRef.current = fn;
@@ -1801,6 +1788,16 @@ export default function App() {
             stream={currentStream}
             studentName={profile?.name}
             onClose={() => setShowExamModal(false)}
+          />
+        </Suspense>
+      )}
+
+      {showBacAnnales && (
+        <Suspense fallback={null}>
+          <BacAnnalesModal
+            lang={lang}
+            onClose={() => setShowBacAnnales(false)}
+            onOpenLab={handleOpenLabFromAnnales}
           />
         </Suspense>
       )}

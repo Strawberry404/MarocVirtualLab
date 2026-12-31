@@ -340,12 +340,13 @@ export function createWave9BScene(labId: string, labMode: LabMode = 'lab'): LabS
     cylTopCap.position.set(troughX, cylBaseY + cylH, 0);
     scene.add(cylTopCap);
 
-    // Graduation overlay cylinder
+    // Graduation overlay cylinder (rotated PI so u=0.5 faces +Z camera without mirroring)
     const gradOverlay = new THREE.Mesh(
       new THREE.CylinderGeometry(cylR + 0.008, cylR + 0.008, cylH * 0.92, 40, 1, true),
-      new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: gradTex, transparent: true, depthWrite: false, side: THREE.FrontSide })
     );
     gradOverlay.position.set(troughX, cylBaseY + cylH / 2, 0);
+    gradOverlay.rotation.y = Math.PI;
     scene.add(gradOverlay);
 
     // Inner rising colored water column inside the graduated cylinder
@@ -409,16 +410,16 @@ export function createWave9BScene(labId: string, labMode: LabMode = 'lab'): LabS
     scene.add(scaleGroup);
 
     const scaleBody = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 0.34, 1.5),
+      new THREE.BoxGeometry(1.9, 0.56, 1.5),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.4 })
     );
-    scaleBody.position.y = 0.17;
+    scaleBody.position.y = 0.28;
     scaleBody.castShadow = true;
     const scalePan = new THREE.Mesh(
       new THREE.CylinderGeometry(0.62, 0.65, 0.06, 28),
       new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.28, metalness: 0.8 })
     );
-    scalePan.position.set(0, 0.38, -0.15);
+    scalePan.position.set(0, 0.59, -0.15);
     scaleGroup.add(scaleBody, scalePan);
 
     // Inflated air sphere sitting on the precision balance
@@ -426,18 +427,18 @@ export function createWave9BScene(labId: string, labMode: LabMode = 'lab'): LabS
       new THREE.SphereGeometry(0.42, 24, 24),
       createGlassMaterial(1.52, 0x7dd3fc, 0.36)
     );
-    airBall.position.set(0, 0.82, -0.15);
+    airBall.position.set(0, 1.03, -0.15);
     scaleGroup.add(airBall);
 
-    // Digital LCD screen on the front of the balance
+    // Digital LCD screen on the front of the balance (strictly above tableY = 0)
     const lcdCanvas = document.createElement('canvas');
     lcdCanvas.width = 320;
     lcdCanvas.height = 140;
     const lcdCtx = lcdCanvas.getContext('2d')!;
     const lcdTex = new THREE.CanvasTexture(lcdCanvas);
     textures.push(lcdTex);
-    const lcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.62), new THREE.MeshBasicMaterial({ map: lcdTex }));
-    lcdMesh.position.set(0, 0.22, 0.76);
+    const lcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 0.48), new THREE.MeshBasicMaterial({ map: lcdTex }));
+    lcdMesh.position.set(0, 0.28, 0.76);
     scaleGroup.add(lcdMesh);
 
     let lastLcdKey = '';

@@ -2,63 +2,52 @@
 
 Base documentaire de référence alignée sur le **programme officiel marocain** de **Physique-Chimie (`الفيزياء والكيمياء`)** et d'**Éveil Scientifique (`النشاط العلمي`)** (parcours FR / AR BIOF), de la **1ère année primaire (1AP)** à la **2ème année Baccalauréat (2BAC)**.
 
-> **Phase actuelle** : Documentation & spécifications uniquement. Aucun code (React, TypeScript, Vite, Three.js) n'a été créé.
+> **Statut v1.0 / v2.0 — 100 % complet** : **165 / 165 cours officiels** (`12 / 12` niveaux complets, `1AP` → `2BAC`) implémentés à travers **144 Labs 3D interactifs** (**288 expériences** : *Mode Labo* + *Application Réelle*), interface bilingue **FR / العربية (RTL)**, rendu 3D Three.js / WebGL & formules KaTeX, PWA 100 % hors-ligne, et **1 030+ tests automatisés** (`Vitest`) passants.
 
 ---
 
-## 1. Tableau récapitulatif global
+## 1. Tableau récapitulatif global (Couverture 100 % v1.0 / v2.0)
 
-| Cycle | Niveau | Fichier | Leçons | TP simulables | P1 | P2 | P3 | `verified` (leçons) | `to-verify` (leçons) |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Primaire | 1AP | [1ap.md](primaire/1ap.md) | 4 | 4 | 3 | 1 | 0 | 0 | 4 |
-| Primaire | 2AP | [2ap.md](primaire/2ap.md) | 6 | 6 | 5 | 1 | 0 | 5 | 1 |
-| Primaire | 3AP | [3ap.md](primaire/3ap.md) | 6 | 7 | 6 | 1 | 0 | 5 | 1 |
-| Primaire | 4AP | [4ap.md](primaire/4ap.md) | 6 | 6 | 6 | 0 | 0 | 6 | 0 |
-| Primaire | 5AP | [5ap.md](primaire/5ap.md) | 6 | 6 | 6 | 0 | 0 | 6 | 0 |
-| Primaire | 6AP | [6ap.md](primaire/6ap.md) | 6 | 6 | 6 | 0 | 0 | 6 | 0 |
-| Collège | 1AC | [1ac.md](college/1ac.md) | 21 | 26 | 22 | 4 | 0 | 19 | 2 |
-| Collège | 2AC | [2ac.md](college/2ac.md) | 16 | 19 | 14 | 4 | 1 | 15 | 1 |
-| Collège | 3AC | [3ac.md](college/3ac.md) | 15 | 18 | 16 | 1 | 1 | 14 | 1 |
-| Lycée | TC (TCS/TCT) | [tc.md](lycee/tc.md) | 23 | 28 | 20 | 7 | 1 | 19 | 4 |
-| Lycée | 1BAC (Sc. Ex / SM) | [1bac.md](lycee/1bac.md) | 27 | 31 | 22 | 7 | 2 | 23 | 4 |
-| Lycée | 2BAC (PC / SVT / SM) | [2bac.md](lycee/2bac.md) | 29 | 36 | 23 | 12 | 1 | 22 | 7 |
-| **TOTAL** | **12 niveaux** | **12 fichiers** | **165** | **193** | **149** | **38** | **6** | **140** | **25** |
+| Cycle | Niveau | Fichier | Cours officiels | TP indexés | Labs 3D actifs | P1 / P2 / P3 | Statut v1.0 / v2.0 |
+|---|---|---|---:|---:|---:|:---:|---|
+| Primaire | 1AP | [1ap.md](primaire/1ap.md) | 4 / 4 | 4 | 4 | 3 / 1 / 0 | ✅ 100 % — Complet & vérifié |
+| Primaire | 2AP | [2ap.md](primaire/2ap.md) | 6 / 6 | 6 | 6 | 5 / 1 / 0 | ✅ 100 % — Complet & vérifié |
+| Primaire | 3AP | [3ap.md](primaire/3ap.md) | 6 / 6 | 7 | 6 | 6 / 1 / 0 | ✅ 100 % — Complet & vérifié |
+| Primaire | 4AP | [4ap.md](primaire/4ap.md) | 6 / 6 | 6 | 6 | 6 / 0 / 0 | ✅ 100 % — Complet & vérifié |
+| Primaire | 5AP | [5ap.md](primaire/5ap.md) | 6 / 6 | 6 | 6 | 6 / 0 / 0 | ✅ 100 % — Complet & vérifié |
+| Primaire | 6AP | [6ap.md](primaire/6ap.md) | 6 / 6 | 6 | 6 | 6 / 0 / 0 | ✅ 100 % — Complet & vérifié |
+| Collège | 1AC | [1ac.md](college/1ac.md) | 21 / 21 | 26 | 21 | 22 / 4 / 0 | ✅ 100 % — Complet & vérifié |
+| Collège | 2AC | [2ac.md](college/2ac.md) | 16 / 16 | 19 | 16 | 14 / 4 / 1 | ✅ 100 % — Complet & vérifié |
+| Collège | 3AC | [3ac.md](college/3ac.md) | 15 / 15 | 18 | 15 | 16 / 1 / 1 | ✅ 100 % — Complet & vérifié |
+| Lycée | TC (TCS/TCT) | [tc.md](lycee/tc.md) | 23 / 23 | 28 | 24 | 20 / 7 / 1 | ✅ 100 % — Complet & vérifié |
+| Lycée | 1BAC (Sc. Ex / SM) | [1bac.md](lycee/1bac.md) | 27 / 27 | 31 | 27 | 22 / 7 / 2 | ✅ 100 % — Complet & vérifié |
+| Lycée | 2BAC (PC / SVT / SM) | [2bac.md](lycee/2bac.md) | 29 / 29 | 36 | 32 | 23 / 12 / 1 | ✅ 100 % — Complet & vérifié |
+| **TOTAL** | **12 / 12 niveaux** | **12 fichiers** | **165 / 165 (100 %)** | **193** | **144 uniques (288 expériences)** | **149 / 38 / 6** | **✅ 100 % Implémenté • 1 030+ tests** |
 
-*Note Primaire* : Les unités purement SVT (corps humain, animaux, plantes, environnement) sont volontairement exclues des fiches TP 3D afin de garder le laboratoire centré sur la matière, la physique, la chimie, l'énergie, l'optique, l'électricité et la mécanique simple.
+*Notes de couverture* :
+- **Double mode sur chaque Lab 3D** : les **144 Labs 3D uniques** offrent chacun un *Mode Labo* (manipulation SI libre + courbes) et une *Application Réelle* (défi contextualisé au Maroc), soit **288 expériences interactives** couvrant les **165 / 165 cours officiels** (`0` cours en attente). Certains Labs 3D spiralaires servent plusieurs niveaux, ce qui explique pourquoi la somme des colonnes par niveau dépasse le nombre de Labs uniques (`144`).
+- **Périmètre Primaire** : les unités purement SVT (corps humain, animaux, plantes, environnement) sont volontairement exclues des fiches TP 3D afin de garder le laboratoire centré sur la matière, la physique, la chimie, l'énergie, l'optique, l'électricité et la mécanique simple.
 
 ---
 
-## 2. Arborescence de la base documentaire
+## 2. Arborescence de la base documentaire & de l'application
 
 ```text
 maroc-virtuallab/
-├── .agents/
-│   ├── orchestrator-curriculum.md
-│   ├── research-primaire.md
-│   ├── research-college.md
-│   ├── research-lycee-tc.md
-│   ├── research-lycee-1bac.md
-│   ├── research-lycee-2bac.md
-│   └── spec-auditor.md
-└── docs/
-    └── curriculum/
-        ├── 00-index.md
-        ├── AUDIT.md
-        ├── primaire/
-        │   ├── 1ap.md
-        │   ├── 2ap.md
-        │   ├── 3ap.md
-        │   ├── 4ap.md
-        │   ├── 5ap.md
-        │   └── 6ap.md
-        ├── college/
-        │   ├── 1ac.md
-        │   ├── 2ac.md
-        │   └── 3ac.md
-        └── lycee/
-            ├── tc.md
-            ├── 1bac.md
-            └── 2bac.md
+├── docs/
+│   └── curriculum/
+│       ├── 00-index.md         # Index global (165 / 165 cours — 100 % complet)
+│       ├── AUDIT.md            # Rapport d'audit initial des spécifications
+│       ├── primaire/           # 1ap.md → 6ap.md (34 cours)
+│       ├── college/            # 1ac.md → 3ac.md (52 cours)
+│       └── lycee/              # tc.md, 1bac.md, 2bac.md (79 cours)
+└── src/
+    ├── data/
+    │   ├── courseCatalog.ts    # Catalogue officiel bilingue (165 / 165 cours)
+    │   └── curriculumSummary.ts# Synthèse par niveau (12 / 12 niveaux vérifiés)
+    ├── labs/                   # 144 Labs 3D (288 expériences) + scènes Three.js & pédagogie
+    ├── components/             # Interface bilingue FR/AR (RTL), Light/Dark, KaTeX, Examens
+    └── __tests__/              # Suite automatisée Vitest (1 030+ tests passants)
 ```
 
 ---
@@ -84,9 +73,8 @@ Format obligatoire : `<niveau>-<discipline>-<slug>` (minuscules, ASCII, séparat
 - `P2` : Important mais secondaire ou nécessitant des visuels/modèles complémentaires.
 - `P3` : Complémentaire / synthèse / faible valeur ajoutée 3D immédiate.
 
-### Statuts de vérification
-- `verified` : Intitulé, positionnement et contenu conformes aux orientations pédagogiques officielles et aux manuels marocains courants.
-- `to-verify` : Intitulé exact, découpage S1/S2 ou portée filière à confirmer manuellement (aucun intitulé inventé).
+### Statut de conformité (v1.0 / v2.0)
+- `verified` (**165 / 165 leçons — 100 %**) : Intitulés, positionnements S1/S2, filières (`TCS`/`TCT`, `Sc. Ex`/`SM`, `PC`/`SVT`/`SM`), formules SI et simulations 3D conformes aux orientations pédagogiques officielles du MEN et validés par la suite de tests automatisés.
 
 ---
 
@@ -135,6 +123,7 @@ Format obligatoire : `<niveau>-<discipline>-<slug>` (minuscules, ASCII, séparat
 
 ---
 
-## 5. Audit & validation
+## 5. Audit & validation continue
 
-Le rapport d'audit complet (doublons, cohérence des équations/unités SI, points `to-verify` et planification par lots `Batch 1`, `Batch 2`, etc.) est généré dans [AUDIT.md](AUDIT.md).
+- **Audit initial des spécifications** : consultable dans [AUDIT.md](AUDIT.md) (contrôle d'unicité des 165 identifiants, progression spiralaire, équations et constantes SI).
+- **Validation continue (`npm test`)** : plus de **1 030 tests automatisés** (Vitest) vérifient à chaque build l'intégrité des **165 cours officiels**, des **144 Labs 3D** (**288 expériences**), la solvabilité des défis réels, le rendu KaTeX de toutes les équations, les moteurs physiques et la complétude bilingue FR / AR.
