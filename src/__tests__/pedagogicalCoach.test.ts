@@ -25,9 +25,9 @@ function assertValidToast(toast: CoachToastMessage | null, context: string) {
   expect(toast!.body.ar.trim().length, `${context}: body.ar vide`).toBeGreaterThan(0);
 }
 
-describe('Pedagogical Coach — Couverture des 100 TP', () => {
-  it('couvre exactement 100 simulations dans ALL_LABS', () => {
-    expect(ALL_LABS).toHaveLength(100);
+describe('Pedagogical Coach — Couverture des 112 TP', () => {
+  it('couvre exactement 112 simulations dans ALL_LABS', () => {
+    expect(ALL_LABS).toHaveLength(112);
   });
 
   for (const lab of ALL_LABS) {

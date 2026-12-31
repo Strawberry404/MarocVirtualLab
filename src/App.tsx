@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
+  Compass,
   Download,
   FlaskConical,
   Globe2,
@@ -20,6 +21,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Ruler,
   Search,
   Share2,
   Sliders,
@@ -40,6 +42,7 @@ import { isSoundEnabled, playClick, playSuccess, playVictory, setSoundEnabled } 
 
 // Lazy-loaded components
 const CoachingToast = lazy(() => import('./components/CoachingToast').then((m) => ({ default: m.CoachingToast })));
+const VirtualMeasureOverlay = lazy(() => import('./components/VirtualMeasureOverlay').then((m) => ({ default: m.VirtualMeasureOverlay })));
 const ChartPanel = lazy(() => import('./components/ChartPanel').then((m) => ({ default: m.ChartPanel })));
 const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then((m) => ({ default: m.WelcomeScreen })));
 const ClassCoursesView = lazy(() => import('./components/ClassCoursesView').then((m) => ({ default: m.ClassCoursesView })));
@@ -372,7 +375,8 @@ export default function App() {
   const [projectorMode, setProjectorMode] = useState(false);
   const [pedagogyMod, setPedagogyMod] = useState<PedagogyModule | null>(() => cachedPedagogyModule);
   const [coachMod, setCoachMod] = useState<CoachModule | null>(() => cachedCoachModule);
-  const [totalLabsCount, setTotalLabsCount] = useState<number>(() => cachedLabsModule?.ALL_LABS.length ?? 100);
+  const [totalLabsCount, setTotalLabsCount] = useState<number>(() => cachedLabsModule?.ALL_LABS.length ?? 112);
+  const [measureTool, setMeasureTool] = useState<'ruler' | 'protractor' | null>(null);
   const [shareToast, setShareToast] = useState<{ text: string } | null>(null);
   const shareTimerRef = useRef<number | null>(null);
   const pendingRealPresetRef = useRef<{ labId: string; sharedParams?: Record<string, number> } | null>(null);
@@ -446,6 +450,30 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [cameraResetSignal, setCameraResetSignal] = useState(0);
   const [simTime, setSimTime] = useState(0);
+
+  // Lab keyboard shortcuts: Space (Play/Pause), R (Reset), C (Recenter Camera)
+  useEffect(() => {
+    if (screen !== 'lab') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'math-field' || target?.isContentEditable) {
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.key.toLowerCase() === 'r') {
+        setResetSignal((n) => n + 1);
+        setSimTime(0);
+      } else if (e.key.toLowerCase() === 'c') {
+        setCameraResetSignal((n) => n + 1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [screen]);
 
   const isAr = lang === 'ar';
   const currentLevel = profile?.level ?? '2BAC';
@@ -1315,6 +1343,34 @@ export default function App() {
                       <Timer className="h-3.5 w-3.5" />
                     </button>
                     <button
+                      onClick={() => {
+                        playClick();
+                        setMeasureTool((t) => (t === 'ruler' ? null : 'ruler'));
+                      }}
+                      className={`rounded-lg border p-1.5 transition ${
+                        measureTool === 'ruler'
+                          ? 'border-sky-400 bg-sky-100 text-sky-700 dark:border-sky-500/60 dark:bg-sky-500/20 dark:text-sky-300'
+                          : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                      title={isAr ? 'مسطرة افتراضية مدرجة' : 'Règle graduée virtuelle'}
+                    >
+                      <Ruler className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        playClick();
+                        setMeasureTool((t) => (t === 'protractor' ? null : 'protractor'));
+                      }}
+                      className={`rounded-lg border p-1.5 transition ${
+                        measureTool === 'protractor'
+                          ? 'border-sky-400 bg-sky-100 text-sky-700 dark:border-sky-500/60 dark:bg-sky-500/20 dark:text-sky-300'
+                          : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                      title={isAr ? 'منقلة افتراضية 180°' : 'Rapporteur optique 180°'}
+                    >
+                      <Compass className="h-3.5 w-3.5" />
+                    </button>
+                    <button
                       onClick={handleCapturePng}
                       className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
                       title={isAr ? 'التقاط صورة PNG للمختبر 3D' : 'Capturer en PNG 3D'}
@@ -1383,6 +1439,16 @@ export default function App() {
                   <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
                     {computed.statusNote[lang].replace(/\u20D7/g, '')}
                   </div>
+                )}
+
+                {measureTool && (
+                  <Suspense fallback={null}>
+                    <VirtualMeasureOverlay
+                      mode={measureTool}
+                      lang={lang}
+                      onClose={() => setMeasureTool(null)}
+                    />
+                  </Suspense>
                 )}
 
                 {coachToast && (

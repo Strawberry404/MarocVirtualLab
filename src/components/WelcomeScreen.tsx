@@ -283,7 +283,7 @@ function PhysicsShowcaseCard({ isAr, isLight }: { isAr: boolean; isLight: boolea
             <span dir="ltr" className="font-mono text-sky-700 dark:text-sky-300">
               y(t) = A·sin(ωt + φ)
             </span>
-            <span>{isAr ? '100 تجربة • 1AP ← 2BAC' : '100 Labs • 1AP → 2BAC'}</span>
+            <span>{isAr ? '112 تجربة • 1AP ← 2BAC' : '112 Labs • 1AP → 2BAC'}</span>
           </div>
           <div dir="ltr" className="relative h-7 w-full overflow-hidden">
             <div className="absolute inset-0 flex w-[200%] items-center">
@@ -563,7 +563,7 @@ export function WelcomeScreen({
                 </div>
                 <div className="min-w-0">
                   <p className="text-xs font-bold leading-snug text-slate-900 dark:text-white">
-                    {isAr ? '100 محاكاة فيزيائية 3D' : '100 Simulations Physiques 3D'}
+                    {isAr ? '112 محاكاة فيزيائية 3D' : '112 Simulations Physiques 3D'}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
                     {isAr ? 'تجارب تفاعلية في الوقت الفعلي' : 'Expériences interactives en direct'}

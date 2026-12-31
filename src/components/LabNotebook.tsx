@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ClipboardList, Copy, PlusCircle, Printer, Trash2 } from 'lucide-react';
+import { Check, ClipboardList, Copy, FileSpreadsheet, PlusCircle, Printer, Trash2 } from 'lucide-react';
 import { LabDefinition, LabOutput, LabParamDef, Lang } from '../types/lab';
 import { playClick, playMeasure } from '../utils/soundFx';
 import { renderMathToHtml } from './MathFormula';
@@ -31,6 +31,43 @@ function formatParamValue(param: LabParamDef, value: number | undefined, lang: L
 
 function escapeMdCell(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+}
+
+function escapeCsvCell(value: string): string {
+  const cleaned = value.replace(/\r?\n/g, ' ').trim();
+  if (cleaned.includes(';') || cleaned.includes('"') || cleaned.includes(',')) {
+    return `"${cleaned.replace(/"/g, '""')}"`;
+  }
+  return cleaned;
+}
+
+function buildCsvReport(
+  lab: LabDefinition,
+  entries: MeasurementEntry[],
+  lang: Lang
+): string {
+  const isAr = lang === 'ar';
+  const paramSymbols = new Set(lab.params.map((p) => p.symbol));
+  const referenceOutputs = entries[0]?.outputs ?? [];
+
+  const paramHeaders = lab.params.map((p) => (p.unit ? `${p.symbol} (${p.unit})` : p.symbol));
+  const outputHeaders = referenceOutputs.map((o) => {
+    const sym = paramSymbols.has(o.symbol) ? `${o.symbol} [${isAr ? 'قياس' : 'mes.'}]` : o.symbol;
+    return o.unit ? `${sym} (${o.unit})` : sym;
+  });
+
+  const headers = [isAr ? 'الوقت' : 'Horodatage', ...paramHeaders, ...outputHeaders].map(escapeCsvCell);
+
+  const rows = entries.map((entry) => {
+    const paramCells = lab.params.map((p) => formatParamValue(p, entry.params[p.key], lang));
+    const outputCells = referenceOutputs.map((refOut, oIdx) => {
+      const matched = entry.outputs[oIdx] ?? entry.outputs.find((o) => o.symbol === refOut.symbol);
+      return matched ? matched.value : '—';
+    });
+    return [entry.recordedAt, ...paramCells, ...outputCells].map(escapeCsvCell).join(';');
+  });
+
+  return `\uFEFF${[headers.join(';'), ...rows].join('\r\n')}`;
 }
 
 function escapeHtml(value: string): string {
@@ -634,6 +671,22 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
     }
   };
 
+  const handleExportCsv = () => {
+    if (visibleEntries.length === 0 || typeof window === 'undefined') return;
+    playClick();
+    const csvContent = buildCsvReport(lab, visibleEntries, lang);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `MarocVirtualLab-${lab.id}-mesures.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const handlePrintPdf = () => {
     if (visibleEntries.length === 0 || typeof window === 'undefined') return;
     playClick();
@@ -827,7 +880,7 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
         </div>
       )}
 
-      {/* Export Actions: Copy Markdown Report + Print / PDF */}
+      {/* Export Actions: Copy Markdown Report + Export CSV + Print / PDF */}
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <button
           type="button"
@@ -850,6 +903,21 @@ export function LabNotebook({ lab, params, outputs, lang, studentName }: LabNote
               <span className="truncate">{isAr ? 'نسخ تقرير التجربة' : 'Copier le compte-rendu TP'}</span>
             </>
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={visibleEntries.length === 0}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+          title={
+            isAr
+              ? 'تصدير جدول القياسات بصيغة CSV متوافقة مع Excel'
+              : 'Exporter le tableau de mesures en CSV compatible Excel'
+          }
+        >
+          <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+          <span>{isAr ? 'تصدير CSV' : 'Exporter CSV'}</span>
         </button>
 
         <button

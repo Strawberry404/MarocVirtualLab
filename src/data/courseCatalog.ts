@@ -132,6 +132,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['vertical-up-down-motion'],
   },
+  {
+    number: 6,
+    curriculumId: '2ap-ev-intensite-son-bruit',
+    level: '2AP',
+    cycle: 'Primaire',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Ondes',
+    title: {
+      fr: 'Intensité du son (décibels) et bruit gênant',
+      ar: 'شدة الصوت (الديسيبل) والضجيج المزعج',
+    },
+    labIds: ['sound-decibel-noise'],
+  },
 
   // =========================================================================
   // PRIMAIRE — 3AP (3ème Année Primaire / السنة الثالثة ابتدائي)
@@ -656,6 +670,62 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['voltage-voltmeter'],
   },
+  {
+    number: 13,
+    curriculumId: '1ac-chim-eau-environnement',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: "L'eau dans notre environnement (Cycle naturel de l'eau)",
+      ar: 'الماء في محيطنا (الدورة الطبيعية للماء)',
+    },
+    labIds: ['water-cycle-environment'],
+  },
+  {
+    number: 14,
+    curriculumId: '1ac-chim-corps-pur',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Le corps pur et ses caractéristiques (Palier d’ébullition)',
+      ar: 'الجسم الخالص ومميزاته (ثبات درجة الغليان)',
+    },
+    labIds: ['pure-substance-boiling'],
+  },
+  {
+    number: 15,
+    curriculumId: '1ac-phys-loi-additivite-tensions',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: "Loi d'additivité des tensions en série et unicité en dérivation",
+      ar: 'قانون إضافية التوترات على التوالي وتساويها على التوازي',
+    },
+    labIds: ['voltage-additivity-series'],
+  },
+  {
+    number: 16,
+    curriculumId: '1ac-phys-prevention-dangers-electricite',
+    level: '1AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Électricité',
+    title: {
+      fr: 'Prévention des dangers du courant électrique (Court-circuit & fusible)',
+      ar: 'الوقاية من أخطار التيار الكهربائي (الدارة القصيرة والصهيرة)',
+    },
+    labIds: ['short-circuit-safety'],
+  },
 
   // =========================================================================
   // COLLÈGE — 2AC (2ème Année Collège / الثانية إعدادي)
@@ -800,6 +870,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
     },
     labIds: ['pinhole-camera-obscura'],
   },
+  {
+    number: 11,
+    curriculumId: '2ac-chim-air-autour-nous',
+    level: '2AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: "L'air qui nous entoure et les couches de l'atmosphère",
+      ar: 'الهواء من حولنا وطبقات الغلاف الجوي',
+    },
+    labIds: ['atmosphere-layers-3d'],
+  },
 
   // =========================================================================
   // COLLÈGE — 3AC (3ème Année Collège / الثالثة إعدادي)
@@ -943,6 +1027,34 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'الحركة والسكون (نسبية الحركة والجسم المرجعي)',
     },
     labIds: ['motion-relativity-frame'],
+  },
+  {
+    number: 11,
+    curriculumId: '3ac-chim-exemples-materiaux',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S1',
+    streams: ['Commun'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Exemples de matériaux utilisés au quotidien (Tests d’identification)',
+      ar: 'أمثلة لبعض المواد المستعملة في حياتنا اليومية (روائز التمييز)',
+    },
+    labIds: ['materials-identification-lab'],
+  },
+  {
+    number: 12,
+    curriculumId: '3ac-phys-actions-mecaniques-forces',
+    level: '3AC',
+    cycle: 'Collège',
+    semester: 'S2',
+    streams: ['Commun'],
+    domain: 'Mécanique',
+    title: {
+      fr: 'Les actions mécaniques — Notion de force et dynamomètre',
+      ar: 'التأثيرات الميكانيكية — مفهوم القوة والدينامومتر',
+    },
+    labIds: ['mechanical-force-vector'],
   },
 
   // =========================================================================
@@ -1171,6 +1283,20 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'نمذجة التحول الكيميائي — حصيلة المادة وجدول التقدم',
     },
     labIds: ['chemical-stoichiometry-bilan'],
+  },
+  {
+    number: 17,
+    curriculumId: 'tc-chim-synthese-especes-chimiques',
+    level: 'TC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['TCS', 'TCT'],
+    domain: 'Chimie',
+    title: {
+      fr: "Synthèse d'espèces chimiques (Chauffage à reflux)",
+      ar: 'تصنيع الأنواع الكيميائية (التسخين بالارتداد)',
+    },
+    labIds: ['reflux-synthesis-ester'],
   },
 
   // =========================================================================
@@ -1754,5 +1880,47 @@ export const OFFICIAL_COURSES: OfficialCourseEntry[] = [
       ar: 'الموجات الكهرمغنطيسية ونقل المعلومات',
     },
     labIds: ['em-waves-transmission'],
+  },
+  {
+    number: 24,
+    curriculumId: '2bac-phys-ondes-mecaniques-progressives',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Ondes',
+    title: {
+      fr: 'Les ondes mécaniques progressives (Impulsion & retard temporel τ)',
+      ar: 'الموجات الميكانيكية المتوالية (التأخر الزمني τ)',
+    },
+    labIds: ['progressive-wave-delay'],
+  },
+  {
+    number: 25,
+    curriculumId: '2bac-chim-transformations-rapides-lentes',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: 'Transformations rapides et transformations lentes (Facteurs cinétiques)',
+      ar: 'التحولات السريعة والتحولات البطيئة (العوامل الحركية)',
+    },
+    labIds: ['fast-slow-kinetics'],
+  },
+  {
+    number: 26,
+    curriculumId: '2bac-chim-transformations-deux-sens',
+    level: '2BAC',
+    cycle: 'Lycée',
+    semester: 'S1',
+    streams: ['PC', 'SVT', 'SM'],
+    domain: 'Chimie',
+    title: {
+      fr: "Transformations dans les deux sens — Taux d'avancement final τ",
+      ar: 'التحولات الكيميائية التي تحدث في المنحيين — نسبة التقدم النهائي τ',
+    },
+    labIds: ['weak-strong-acid-tau'],
   },
 ];
