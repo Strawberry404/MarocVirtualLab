@@ -11,13 +11,14 @@ import {
   Play,
   Search,
   Sparkles,
+  Wrench,
   X,
 } from 'lucide-react';
 import { OFFICIAL_COURSES, OfficialCourseEntry } from '../data/courseCatalog';
 import { ALL_DOMAINS, DOMAIN_META, countByDomain, filterByDomains } from '../data/domains';
 import { LAB_METADATA_INDEX, type LabMetadataEntry } from '../data/labMetadataIndex';
 import { loadLabDefinitionById } from '../labs/lazyLoaders';
-import type { Domain, LabDefinition, Lang } from '../types/lab';
+import type { Domain, LabDefinition, LabMode, Lang } from '../types/lab';
 import { DomainFilter } from './DomainFilter';
 import { PhysicsBackdrop } from './PhysicsBackdrop';
 
@@ -30,7 +31,7 @@ export interface ClassCoursesViewProps {
   studentName?: string;
   completedIds: string[];
   onChangeLevel: (level: string, stream: string) => void;
-  onLaunchLab: (lab: LabDefinition, initialMode?: 'lab' | 'real') => void;
+  onLaunchLab: (lab: LabDefinition, initialMode?: LabMode) => void;
   onOpenFullIndex: () => void;
   onStartExam?: () => void;
   onOpenBacAnnales?: (track?: '2BAC' | '1BAC' | 'TC' | '3AC') => void;
@@ -118,7 +119,7 @@ export function ClassCoursesView({
   const [selectedDomains, setSelectedDomains] = useState<Domain[]>([]);
   const [loadingLabKey, setLoadingLabKey] = useState<string | null>(null);
 
-  const handleLaunchLab = async (labId: string, mode: 'lab' | 'real') => {
+  const handleLaunchLab = async (labId: string, mode: LabMode) => {
     const key = `${labId}:${mode}`;
     if (loadingLabKey) return;
     setLoadingLabKey(key);
@@ -626,6 +627,20 @@ export function ClassCoursesView({
                                   <Globe2 className="h-3.5 w-3.5 shrink-0" />
                                 )}
                                 <span>{isAr ? 'تطبيق واقعي' : 'Application Réelle'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={loadingLabKey !== null}
+                                onClick={() => void handleLaunchLab(lab.id, 'build')}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-wait disabled:opacity-75 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:border-emerald-400/60 dark:hover:bg-emerald-500/20"
+                                title={isAr ? 'ركّب مكونات التجربة بنفسك قبل التشغيل' : 'Assembler le matériel soi-même avant de simuler'}
+                              >
+                                {loadingLabKey === `${lab.id}:build` ? (
+                                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                                ) : (
+                                  <Wrench className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                                <span>{isAr ? 'تركيب' : 'Monter'}</span>
                               </button>
                             </div>
                           </div>

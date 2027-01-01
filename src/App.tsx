@@ -33,8 +33,10 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  Wrench,
   X,
 } from 'lucide-react';
+import type { AssemblyBlueprint } from './types/assembly';
 import type { LabPedagogy } from './labs/lazyLoaders';
 import {
   TOTAL_LABS_COUNT,
@@ -62,6 +64,7 @@ const BacAnnalesModal = lazy(() => import('./components/BacAnnalesModal').then((
 const FormulaireBiofModal = lazy(() => import('./components/FormulaireBiofModal').then((m) => ({ default: m.FormulaireBiofModal })));
 const PeriodicConverterModal = lazy(() => import('./components/PeriodicConverterModal').then((m) => ({ default: m.PeriodicConverterModal })));
 const FlashcardsModal = lazy(() => import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal })));
+const LabAssemblyWorkbench = lazy(() => import('./components/LabAssemblyWorkbench').then((m) => ({ default: m.LabAssemblyWorkbench })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
 const ProgressModal = lazy(() => import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal })));
 // Chargée à la première ouverture (éditeur mathématique MathLive)
@@ -137,7 +140,8 @@ function parseBrowserRoute(pathname: string, search: string): ParsedRoute {
     const rawId = safeDecode(trimmed.slice('/lab/'.length).split('/')[0] || '');
     if (rawId) {
       const qs = new URLSearchParams(search);
-      const mode: LabMode = qs.get('mode') === 'real' ? 'real' : 'lab';
+      const rawMode = qs.get('mode');
+      const mode: LabMode = rawMode === 'real' ? 'real' : rawMode === 'build' ? 'build' : 'lab';
       const hide = qs.get('hide') === '1';
       let sharedParams: Record<string, number> | undefined;
       const rawP = qs.get('p');
@@ -364,6 +368,7 @@ export default function App() {
   );
   const [projectorMode, setProjectorMode] = useState(false);
   const [loadedPedagogy, setLoadedPedagogy] = useState<{ labId: string; data: LabPedagogy } | null>(null);
+  const [activeBlueprint, setActiveBlueprint] = useState<AssemblyBlueprint | null>(null);
   const [coachMod, setCoachMod] = useState<CoachModule | null>(() => cachedCoachModule);
   const totalLabsCount = TOTAL_LABS_COUNT;
   const [measureTool, setMeasureTool] = useState<'ruler' | 'protractor' | null>(null);
@@ -494,6 +499,20 @@ export default function App() {
   }, [screen, activeLab]);
 
   useEffect(() => {
+    if (screen !== 'lab' || labMode !== 'build' || !activeLab) return;
+    if (activeBlueprint && activeBlueprint.labId === activeLab.id) return;
+    let cancelled = false;
+    import('./data/assemblyBlueprints')
+      .then((m) => m.loadAssemblyBlueprint(activeLab))
+      .then((bp) => {
+        if (!cancelled) setActiveBlueprint(bp);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [screen, labMode, activeLab, activeBlueprint]);
+
+  useEffect(() => {
     if (screen !== 'lab' || coachMod) return;
     let cancelled = false;
     loadCoachModule().then((mod) => {
@@ -599,7 +618,7 @@ export default function App() {
       setScreen('lab');
       if (syncUrl) {
         const qs = new URLSearchParams();
-        if (mode === 'real') qs.set('mode', 'real');
+        if (mode === 'real' || mode === 'build') qs.set('mode', mode);
         if (opts?.hide) qs.set('hide', '1');
         const query = qs.toString();
         pushBrowserUrl(`/lab/${lab.id}${query ? `?${query}` : ''}`);
@@ -756,7 +775,7 @@ export default function App() {
     setSimTime(0);
     setParams(mode === 'real' ? { ...pedagogy.realWorld.presetParams } : getDefaultParams(activeLab));
     const qs = new URLSearchParams();
-    if (mode === 'real') qs.set('mode', 'real');
+    if (mode === 'real' || mode === 'build') qs.set('mode', mode);
     if (hideResults) qs.set('hide', '1');
     const query = qs.toString();
     pushBrowserUrl(`/lab/${activeLab.id}${query ? `?${query}` : ''}`);
@@ -1334,7 +1353,7 @@ export default function App() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Dual Mode Switcher */}
+                  {/* Triple Mode Switcher: Labo / Réel / Montage Libre */}
                   <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-[#0b1020]">
                     <button
                       onClick={() => switchLabMode('lab')}
@@ -1357,6 +1376,18 @@ export default function App() {
                     >
                       <Globe2 className="h-3 w-3" />
                       {isAr ? 'تطبيق واقعي' : 'Application Réelle'}
+                    </button>
+                    <button
+                      onClick={() => switchLabMode('build')}
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                        labMode === 'build'
+                          ? 'bg-white text-emerald-700 shadow-sm dark:bg-emerald-500/25 dark:text-emerald-200 dark:shadow-none'
+                          : 'text-slate-600 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-300'
+                      }`}
+                      title={isAr ? 'ركّب التجربة بنفسك أو أنشئ دارة حرة' : 'Assembler les composants soi-même ou paillasse libre'}
+                    >
+                      <Wrench className="h-3 w-3" />
+                      {isAr ? 'تركيب التجربة' : 'Mode Montage'}
                     </button>
                   </div>
 
@@ -1451,62 +1482,82 @@ export default function App() {
                 </div>
               </div>
 
-              {/* 3D Canvas */}
-              <div ref={viewportBoxRef} className="relative min-w-0 flex-1">
-                <Suspense
-                  fallback={
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0a0f1f] text-slate-200">
-                      <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-400" />
-                      <div className="text-xs font-medium tracking-wide text-sky-200">
-                        {isAr ? 'جاري تحميل المختبر 3D...' : 'Chargement de la scène 3D...'}
-                      </div>
-                    </div>
-                  }
-                >
-                  <LabViewport
-                    key={`${activeLab.id}-${labMode}`}
-                    labId={`${activeLab.id}-${labMode}`}
-                    lang={lang}
-                    params={safeParams}
-                    playing={playing}
-                    hideLabels={hideResults}
-                    resetSignal={resetSignal}
-                    cameraResetSignal={cameraResetSignal}
-                    createScene={() => createSceneForLabLazy(activeLab, labMode)}
-                    onSimTime={setSimTime}
-                    onScreenshotReady={(fn) => {
-                      screenshotFnRef.current = fn;
-                    }}
-                  />
-                </Suspense>
-
-                {showChrono && (
-                  <div className="absolute end-3 top-3 flex items-center gap-2 rounded-lg border border-sky-300/80 bg-white/92 px-3 py-1.5 font-mono text-xs font-bold text-slate-800 shadow-md backdrop-blur dark:border-sky-500/40 dark:bg-[#0b1020]/90 dark:text-sky-200">
-                    <Timer className="h-3.5 w-3.5 text-sky-500" />
-                    <span dir="ltr">{Math.max(0, simTime - chronoZero).toFixed(2)} s</span>
-                    <button
-                      onClick={() => setChronoZero(simTime)}
-                      className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-700 hover:bg-sky-200 dark:bg-sky-500/20 dark:text-sky-300"
-                    >
-                      0.00
-                    </button>
-                  </div>
-                )}
-
-                {computed.statusNote && !hideResults && (
-                  <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
-                    {computed.statusNote[lang].replace(/\u20D7/g, '')}
-                  </div>
-                )}
-
-                {measureTool && (
-                  <Suspense fallback={null}>
-                    <VirtualMeasureOverlay
-                      mode={measureTool}
-                      lang={lang}
-                      onClose={() => setMeasureTool(null)}
-                    />
+              {/* 3D Canvas OR Interactive Assembly Workbench (Mode Montage) */}
+              <div ref={viewportBoxRef} className="relative min-w-0 flex-1 overflow-y-auto">
+                {labMode === 'build' ? (
+                  <Suspense fallback={<PageLoader lang={lang} />}>
+                    {activeBlueprint && activeBlueprint.labId === activeLab.id ? (
+                      <LabAssemblyWorkbench
+                        lab={activeLab}
+                        blueprint={activeBlueprint}
+                        lang={lang}
+                        onLaunchAssembledLab={() => {
+                          playSuccess();
+                          switchLabMode('lab');
+                        }}
+                      />
+                    ) : (
+                      <PageLoader lang={lang} />
+                    )}
                   </Suspense>
+                ) : (
+                  <>
+                    <Suspense
+                      fallback={
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0a0f1f] text-slate-200">
+                          <div className="h-8 w-8 animate-spin rounded-full border-2 border-sky-400/30 border-t-sky-400" />
+                          <div className="text-xs font-medium tracking-wide text-sky-200">
+                            {isAr ? 'جاري تحميل المختبر 3D...' : 'Chargement de la scène 3D...'}
+                          </div>
+                        </div>
+                      }
+                    >
+                      <LabViewport
+                        key={`${activeLab.id}-${labMode}`}
+                        labId={`${activeLab.id}-${labMode}`}
+                        lang={lang}
+                        params={safeParams}
+                        playing={playing}
+                        hideLabels={hideResults}
+                        resetSignal={resetSignal}
+                        cameraResetSignal={cameraResetSignal}
+                        createScene={() => createSceneForLabLazy(activeLab, labMode)}
+                        onSimTime={setSimTime}
+                        onScreenshotReady={(fn) => {
+                          screenshotFnRef.current = fn;
+                        }}
+                      />
+                    </Suspense>
+
+                    {showChrono && (
+                      <div className="absolute end-3 top-3 flex items-center gap-2 rounded-lg border border-sky-300/80 bg-white/92 px-3 py-1.5 font-mono text-xs font-bold text-slate-800 shadow-md backdrop-blur dark:border-sky-500/40 dark:bg-[#0b1020]/90 dark:text-sky-200">
+                        <Timer className="h-3.5 w-3.5 text-sky-500" />
+                        <span dir="ltr">{Math.max(0, simTime - chronoZero).toFixed(2)} s</span>
+                        <button
+                          onClick={() => setChronoZero(simTime)}
+                          className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-700 hover:bg-sky-200 dark:bg-sky-500/20 dark:text-sky-300"
+                        >
+                          0.00
+                        </button>
+                      </div>
+                    )}
+
+                    {computed.statusNote && !hideResults && (
+                      <div className="pointer-events-none absolute start-3 top-3 max-w-[75%] rounded-lg border border-sky-300/80 bg-white/90 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-md backdrop-blur dark:border-sky-500/30 dark:bg-[#0b1020]/85 dark:text-sky-300 dark:shadow-lg">
+                        {computed.statusNote[lang].replace(/\u20D7/g, '')}
+                      </div>
+                    )}
+
+                    {measureTool && (
+                      <Suspense fallback={null}>
+                        <VirtualMeasureOverlay
+                          mode={measureTool}
+                          lang={lang}
+                          onClose={() => setMeasureTool(null)}
+                        />
+                      </Suspense>
+                    )}
+                  </>
                 )}
 
                 {coachToast && (
@@ -1808,7 +1859,7 @@ export default function App() {
                             projectorMode={projectorMode}
                             onToggleProjectorMode={() => setProjectorMode((p) => !p)}
                             params={safeParams}
-                            labMode={labMode}
+                            labMode={labMode === 'real' ? 'real' : 'lab'}
                           />
                         </div>
                       )}

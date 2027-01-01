@@ -1,6 +1,6 @@
 export type Lang = 'fr' | 'ar';
 export type Cycle = 'Primaire' | 'Collège' | 'Lycée';
-export type LabMode = 'lab' | 'real';
+export type LabMode = 'lab' | 'real' | 'build';
 export type Domain =
   | 'Électricité'
   | 'Optique'
