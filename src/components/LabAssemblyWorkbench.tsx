@@ -7,7 +7,10 @@ import {
   Check,
   CheckCircle2,
   Cpu,
+  Droplets,
+  Eye,
   Flame,
+  FlaskConical,
   Gauge,
   HelpCircle,
   Lightbulb,
@@ -41,6 +44,11 @@ import {
   SandboxWire,
   solveSandboxCircuit,
 } from '../data/assemblyEngine';
+import {
+  CHEM_REAGENTS,
+  solveChemistrySandbox,
+  solveOpticsSandbox,
+} from '../data/sandboxOpticsChemEngine';
 import { Assembly3DPreview } from './Assembly3DPreview';
 import { playClick, playError, playSuccess, playVictory } from '../utils/soundFx';
 
@@ -52,7 +60,14 @@ export interface LabAssemblyWorkbenchProps {
 }
 
 type WorkbenchTab = 'guided' | 'sandbox';
+type SandboxDiscipline = 'electricity' | 'optics' | 'chemistry';
 type FeedbackTone = 'info' | 'success' | 'warning' | 'error';
+
+function getDefaultSandboxDiscipline(domain: LabDefinition['domain']): SandboxDiscipline {
+  if (domain === 'Optique') return 'optics';
+  if (domain === 'Chimie' || domain === 'Matière') return 'chemistry';
+  return 'electricity';
+}
 
 interface FeedbackBanner {
   tone: FeedbackTone;
@@ -241,6 +256,50 @@ export function LabAssemblyWorkbench({
 }: LabAssemblyWorkbenchProps): JSX.Element {
   const isAr = lang === 'ar';
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('guided');
+  const [sandboxDiscipline, setSandboxDiscipline] = useState<SandboxDiscipline>(() =>
+    getDefaultSandboxDiscipline(lab.domain),
+  );
+
+  useEffect(() => {
+    setSandboxDiscipline(getDefaultSandboxDiscipline(lab.domain));
+  }, [lab.id, lab.domain]);
+
+  // ==================== OPTICS SANDBOX STATE ====================
+  const [opticsObjectX, setOpticsObjectX] = useState<number>(10);
+  const [opticsObjectHeight, setOpticsObjectHeight] = useState<number>(4);
+  const [opticsLensX, setOpticsLensX] = useState<number>(40);
+  const [opticsFocalCm, setOpticsFocalCm] = useState<number>(15);
+  const [opticsScreenX, setOpticsScreenX] = useState<number>(70);
+
+  const opticsResult = useMemo(
+    () =>
+      solveOpticsSandbox({
+        objectX: opticsObjectX,
+        objectHeight: opticsObjectHeight,
+        lensX: opticsLensX,
+        focalLengthCm: opticsFocalCm,
+        screenX: opticsScreenX,
+      }),
+    [opticsObjectX, opticsObjectHeight, opticsLensX, opticsFocalCm, opticsScreenX],
+  );
+
+  // ==================== CHEMISTRY SANDBOX STATE ====================
+  const [chemAmounts, setChemAmounts] = useState<Record<string, number>>({ h2o: 20 });
+
+  const chemResult = useMemo(() => solveChemistrySandbox(chemAmounts), [chemAmounts]);
+
+  const handleAddReagent = useCallback((reagentId: string, dose: number) => {
+    playClick();
+    setChemAmounts((prev) => ({
+      ...prev,
+      [reagentId]: Math.min(100, (prev[reagentId] ?? 0) + dose),
+    }));
+  }, []);
+
+  const handleClearBeaker = useCallback(() => {
+    playClick();
+    setChemAmounts({});
+  }, []);
 
   // ==================== GUIDED ASSEMBLY STATE ====================
   const [placedBySlot, setPlacedBySlot] = useState<Record<string, AssemblyPart>>({});
@@ -934,10 +993,6 @@ export function LabAssemblyWorkbench({
           <div className="grid min-h-[340px] flex-1 grid-cols-1 gap-3 lg:grid-cols-2">
             {/* Live 3D Workbench */}
             <div className="relative flex min-h-[260px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-900 shadow-sm dark:border-slate-800">
-              <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-full bg-slate-950/75 px-2.5 py-1 text-[10px] font-semibold text-sky-200 backdrop-blur">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                {isAr ? 'معاينة 3D فورية للتركيب' : 'Paillasse 3D en temps réel'}
-              </div>
               <div className="h-full min-h-[260px] w-full flex-1">
                 <Assembly3DPreview
                   blueprint={blueprint}
@@ -1188,8 +1243,65 @@ export function LabAssemblyWorkbench({
           </div>
         </div>
       ) : (
-        /* ==================== TAB 2: FREE SANDBOX CIRCUIT BUILDER ==================== */
+        /* ==================== TAB 2: FREE SANDBOX (ÉLECTRICITÉ · OPTIQUE · CHIMIE) ==================== */
         <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-3">
+          {/* 3-Pill Discipline Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+              <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+              {isAr ? 'اختر مجال المختبر الحر :' : 'Discipline de la Paillasse Libre :'}
+            </div>
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setSandboxDiscipline('electricity');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  sandboxDiscipline === 'electricity'
+                    ? 'bg-white text-amber-700 shadow-sm dark:bg-amber-500/20 dark:text-amber-200'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <Zap className="h-3.5 w-3.5" />
+                {isAr ? '⚡ الكهرباء' : '⚡ Électricité'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setSandboxDiscipline('optics');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  sandboxDiscipline === 'optics'
+                    ? 'bg-white text-sky-700 shadow-sm dark:bg-sky-500/20 dark:text-sky-200'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                {isAr ? '🔭 البصريات' : '🔭 Optique'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setSandboxDiscipline('chemistry');
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  sandboxDiscipline === 'chemistry'
+                    ? 'bg-white text-emerald-700 shadow-sm dark:bg-emerald-500/20 dark:text-emerald-200'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                {isAr ? '🧪 الكيمياء' : '🧪 Chimie'}
+              </button>
+            </div>
+          </div>
+
+          {sandboxDiscipline === 'electricity' && (
+            <>
           {/* Sandbox Top Controls: Presets + Wire Mode + Colors */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1722,6 +1834,659 @@ export function LabAssemblyWorkbench({
               </div>
             </div>
           </div>
+            </>
+          )}
+
+          {/* ==================== OPTICS FREE SANDBOX ==================== */}
+          {sandboxDiscipline === 'optics' && (
+            <div className="grid min-h-[380px] flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
+              {/* Left + Center: Interactive Optical Bench SVG */}
+              <div className="flex flex-col gap-2.5 lg:col-span-8">
+                {/* Quick Optics Presets & Lens Type Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      {isAr ? 'أمثلة :' : 'Montages :'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setOpticsObjectX(10);
+                        setOpticsObjectHeight(4);
+                        setOpticsLensX(40);
+                        setOpticsFocalCm(15);
+                        setOpticsScreenX(70);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {isAr ? 'صورة حقيقية (2f)' : 'Image réelle (2f)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setOpticsObjectX(30);
+                        setOpticsObjectHeight(2.5);
+                        setOpticsLensX(40);
+                        setOpticsFocalCm(15);
+                        setOpticsScreenX(80);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {isAr ? 'تأثير المكبّرة' : 'Effet Loupe'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setOpticsObjectX(12);
+                        setOpticsObjectHeight(5);
+                        setOpticsLensX(45);
+                        setOpticsFocalCm(-15);
+                        setOpticsScreenX(80);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:border-sky-400 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      {isAr ? 'عدسة مفرّقة' : 'Lentille divergente'}
+                    </button>
+                  </div>
+
+                  {/* Converging vs Diverging toggle */}
+                  <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setOpticsFocalCm(Math.abs(opticsFocalCm));
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                        opticsFocalCm > 0
+                          ? 'bg-sky-600 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      {isAr ? 'مجمّعة (+f′)' : 'Convergente (+f′)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClick();
+                        setOpticsFocalCm(-Math.abs(opticsFocalCm));
+                      }}
+                      className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                        opticsFocalCm < 0
+                          ? 'bg-indigo-600 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      {isAr ? 'مفرّقة (−f′)' : 'Divergente (−f′)'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live SVG Optical Bench */}
+                <div className="relative flex flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-950 p-3 shadow-sm dark:border-slate-800">
+                  <div className="mb-1 flex items-center justify-between text-[11px] text-slate-300">
+                    <span className="font-semibold">
+                      {isAr ? 'منضدة بصرية تفاعلية (0 – 100 cm)' : 'Banc optique interactif (0 – 100 cm)'}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        opticsResult.sharpOnScreen
+                          ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/50'
+                          : opticsResult.imageKind === 'virtual'
+                            ? 'bg-violet-500/20 text-violet-300 ring-1 ring-violet-400/50'
+                            : 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50'
+                      }`}
+                    >
+                      {opticsResult.sharpOnScreen
+                        ? isAr
+                          ? 'صورة واضحة على الشاشة ✓'
+                          : 'Image NETTE sur l’écran ✓'
+                        : opticsResult.imageKind === 'virtual'
+                          ? isAr
+                            ? 'صورة وهمية'
+                            : 'Image virtuelle'
+                          : opticsResult.imageKind === 'at-infinity'
+                            ? isAr
+                              ? 'في اللانهاية'
+                              : 'À l’infini'
+                            : isAr
+                              ? 'صورة غير مضبوطة على الشاشة'
+                              : 'Écran à ajuster'}
+                    </span>
+                  </div>
+
+                  <svg
+                    viewBox="0 0 100 44"
+                    className="h-full min-h-[250px] w-full select-none"
+                    preserveAspectRatio="xMidYMid meet"
+                  >
+                    {/* Optical axis */}
+                    <line x1={0} y1={22} x2={100} y2={22} stroke="#475569" strokeWidth={0.3} strokeDasharray="1.5 1" />
+
+                    {/* Ruler ticks every 10 cm */}
+                    {[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((cm) => (
+                      <g key={cm}>
+                        <line x1={cm} y1={39} x2={cm} y2={41} stroke="#64748b" strokeWidth={0.3} />
+                        <text x={cm} y={43.2} textAnchor="middle" fill="#94a3b8" fontSize={2.1}>
+                          {cm}
+                        </text>
+                      </g>
+                    ))}
+                    <line x1={0} y1={40} x2={100} y2={40} stroke="#334155" strokeWidth={0.4} />
+
+                    {/* Principal Rays */}
+                    {opticsResult.rays.map((ray) => {
+                      const solidPts = ray.solid
+                        .map((p) => `${p.x},${22 - p.y * 1.9}`)
+                        .join(' ');
+                      const virtPts = ray.virtual
+                        ?.map((p) => `${p.x},${22 - p.y * 1.9}`)
+                        .join(' ');
+                      return (
+                        <g key={ray.id}>
+                          <polyline
+                            points={solidPts}
+                            fill="none"
+                            stroke={ray.color}
+                            strokeWidth={0.55}
+                            strokeOpacity={0.92}
+                          />
+                          {virtPts && (
+                            <polyline
+                              points={virtPts}
+                              fill="none"
+                              stroke={ray.color}
+                              strokeWidth={0.45}
+                              strokeDasharray="1.2 1.2"
+                              strokeOpacity={0.7}
+                            />
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {/* Thin Lens Graphic at lensX */}
+                    <g>
+                      <line x1={opticsLensX} y1={5} x2={opticsLensX} y2={39} stroke="#38bdf8" strokeWidth={0.7} />
+                      {opticsFocalCm > 0 ? (
+                        <>
+                          <polyline
+                            points={`${opticsLensX - 1.4},7 ${opticsLensX},5 ${opticsLensX + 1.4},7`}
+                            fill="none"
+                            stroke="#38bdf8"
+                            strokeWidth={0.7}
+                          />
+                          <polyline
+                            points={`${opticsLensX - 1.4},37 ${opticsLensX},39 ${opticsLensX + 1.4},37`}
+                            fill="none"
+                            stroke="#38bdf8"
+                            strokeWidth={0.7}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <polyline
+                            points={`${opticsLensX - 1.4},5 ${opticsLensX},7 ${opticsLensX + 1.4},5`}
+                            fill="none"
+                            stroke="#818cf8"
+                            strokeWidth={0.7}
+                          />
+                          <polyline
+                            points={`${opticsLensX - 1.4},39 ${opticsLensX},37 ${opticsLensX + 1.4},39`}
+                            fill="none"
+                            stroke="#818cf8"
+                            strokeWidth={0.7}
+                          />
+                        </>
+                      )}
+                      <circle cx={opticsLensX} cy={22} r={0.8} fill="#38bdf8" />
+                      <text x={opticsLensX + 1.2} y={24.5} fill="#7dd3fc" fontSize={2.3} fontWeight="bold">
+                        O
+                      </text>
+                    </g>
+
+                    {/* Focal points F and F' */}
+                    {opticsResult.focusObjectX >= 0 && opticsResult.focusObjectX <= 100 && (
+                      <g>
+                        <circle cx={opticsResult.focusObjectX} cy={22} r={0.65} fill="#f43f5e" />
+                        <text x={opticsResult.focusObjectX} y={25.2} textAnchor="middle" fill="#fda4af" fontSize={2.2}>
+                          F
+                        </text>
+                      </g>
+                    )}
+                    {opticsResult.focusImageX >= 0 && opticsResult.focusImageX <= 100 && (
+                      <g>
+                        <circle cx={opticsResult.focusImageX} cy={22} r={0.65} fill="#f43f5e" />
+                        <text x={opticsResult.focusImageX} y={25.2} textAnchor="middle" fill="#fda4af" fontSize={2.2}>
+                          F′
+                        </text>
+                      </g>
+                    )}
+
+                    {/* Object Arrow AB */}
+                    <g>
+                      <line
+                        x1={opticsObjectX}
+                        y1={22}
+                        x2={opticsObjectX}
+                        y2={22 - opticsObjectHeight * 1.9}
+                        stroke="#facc15"
+                        strokeWidth={0.9}
+                      />
+                      <polygon
+                        points={`${opticsObjectX},${22 - opticsObjectHeight * 1.9 - 1.2} ${opticsObjectX - 1},${22 - opticsObjectHeight * 1.9 + 0.8} ${opticsObjectX + 1},${22 - opticsObjectHeight * 1.9 + 0.8}`}
+                        fill="#facc15"
+                      />
+                      <text x={opticsObjectX} y={25} textAnchor="middle" fill="#fde047" fontSize={2.2} fontWeight="bold">
+                        A
+                      </text>
+                      <text
+                        x={opticsObjectX}
+                        y={22 - opticsObjectHeight * 1.9 - 2}
+                        textAnchor="middle"
+                        fill="#fde047"
+                        fontSize={2.2}
+                        fontWeight="bold"
+                      >
+                        B
+                      </text>
+                    </g>
+
+                    {/* Image Arrow A'B' */}
+                    {opticsResult.imageX !== null &&
+                      opticsResult.imageHeight !== null &&
+                      opticsResult.imageX >= 0 &&
+                      opticsResult.imageX <= 100 && (
+                        <g>
+                          <line
+                            x1={opticsResult.imageX}
+                            y1={22}
+                            x2={opticsResult.imageX}
+                            y2={Math.max(3, Math.min(38, 22 - opticsResult.imageHeight * 1.9))}
+                            stroke={opticsResult.imageKind === 'real' ? '#34d399' : '#c084fc'}
+                            strokeWidth={0.9}
+                            strokeDasharray={opticsResult.imageKind === 'virtual' ? '1.3 0.9' : undefined}
+                          />
+                          <text
+                            x={opticsResult.imageX}
+                            y={opticsResult.imageHeight >= 0 ? 25 : 20.5}
+                            textAnchor="middle"
+                            fill={opticsResult.imageKind === 'real' ? '#6ee7b7' : '#d8b4fe'}
+                            fontSize={2.2}
+                            fontWeight="bold"
+                          >
+                            A′
+                          </text>
+                        </g>
+                      )}
+
+                    {/* Screen Bar at screenX */}
+                    <g>
+                      <line
+                        x1={opticsScreenX}
+                        y1={6}
+                        x2={opticsScreenX}
+                        y2={38}
+                        stroke={opticsResult.sharpOnScreen ? '#10b981' : '#94a3b8'}
+                        strokeWidth={opticsResult.sharpOnScreen ? 1.4 : 0.9}
+                      />
+                      <text
+                        x={opticsScreenX}
+                        y={4.5}
+                        textAnchor="middle"
+                        fill={opticsResult.sharpOnScreen ? '#34d399' : '#cbd5e1'}
+                        fontSize={2.1}
+                        fontWeight="bold"
+                      >
+                        {isAr ? 'شاشة' : 'Écran'}
+                      </text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+
+              {/* Right: Sliders + Descartes Live Metrics */}
+              <div className="flex flex-col gap-2.5 lg:col-span-4">
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    {isAr ? 'ضبط المنضدة البصرية' : 'Réglages du banc optique'}
+                  </div>
+
+                  {[
+                    {
+                      label: isAr ? 'موضع الشيء x(A)' : 'Position objet x(A)',
+                      value: opticsObjectX,
+                      min: 5,
+                      max: Math.max(10, opticsLensX - 5),
+                      step: 1,
+                      unit: 'cm',
+                      onChange: setOpticsObjectX,
+                    },
+                    {
+                      label: isAr ? 'طول الشيء AB' : 'Hauteur objet AB',
+                      value: opticsObjectHeight,
+                      min: 1,
+                      max: 6,
+                      step: 0.5,
+                      unit: 'cm',
+                      onChange: setOpticsObjectHeight,
+                    },
+                    {
+                      label: isAr ? 'موضع العدسة x(O)' : 'Position lentille x(O)',
+                      value: opticsLensX,
+                      min: 20,
+                      max: 70,
+                      step: 1,
+                      unit: 'cm',
+                      onChange: (val: number) => {
+                        setOpticsLensX(val);
+                        if (opticsObjectX >= val - 4) setOpticsObjectX(Math.max(5, val - 5));
+                      },
+                    },
+                    {
+                      label: isAr ? 'المسافة البؤرية |f′|' : 'Distance focale |f′|',
+                      value: Math.abs(opticsFocalCm),
+                      min: 5,
+                      max: 25,
+                      step: 1,
+                      unit: 'cm',
+                      onChange: (val: number) => setOpticsFocalCm(opticsFocalCm >= 0 ? val : -val),
+                    },
+                    {
+                      label: isAr ? 'موضع الشاشة' : 'Position écran',
+                      value: opticsScreenX,
+                      min: 40,
+                      max: 100,
+                      step: 1,
+                      unit: 'cm',
+                      onChange: setOpticsScreenX,
+                    },
+                  ].map((ctrl) => (
+                    <div key={ctrl.label} className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-slate-600 dark:text-slate-300">{ctrl.label}</span>
+                        <span className="font-mono font-bold text-sky-700 dark:text-sky-300">
+                          {ctrl.value} {ctrl.unit}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={ctrl.min}
+                        max={ctrl.max}
+                        step={ctrl.step}
+                        value={ctrl.value}
+                        onChange={(e) => ctrl.onChange(Number(e.target.value))}
+                        className="w-full accent-sky-600"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Descartes Metrics Card */}
+                <div className="flex-1 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    {isAr ? 'علاقة ديكارت للتوليف' : 'Relation de conjugaison (Descartes)'}
+                  </div>
+                  <div className="rounded-lg bg-slate-50 px-2 py-1 text-center font-mono text-[11px] font-bold text-sky-700 dark:bg-slate-800 dark:text-sky-300">
+                    1/OA′ − 1/OA = 1/f′
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-slate-800/70">
+                      <div className="text-[9px] text-slate-500">OA</div>
+                      <div className="font-bold">{opticsResult.oaCm} cm</div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-slate-800/70">
+                      <div className="text-[9px] text-slate-500">OA′</div>
+                      <div className="font-bold text-emerald-700 dark:text-emerald-300">
+                        {opticsResult.oaPrimeCm !== null ? `${opticsResult.oaPrimeCm} cm` : '∞'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-slate-800/70">
+                      <div className="text-[9px] text-slate-500">γ = OA′/OA</div>
+                      <div className="font-bold text-sky-700 dark:text-sky-300">
+                        {opticsResult.magnification !== null ? opticsResult.magnification : '—'}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 dark:border-slate-800 dark:bg-slate-800/70">
+                      <div className="text-[9px] text-slate-500">C = 1/f′</div>
+                      <div className="font-bold">{opticsResult.vergenceDiopters} δ</div>
+                    </div>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    {opticsResult.summary[lang]}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ==================== CHEMISTRY FREE SANDBOX ==================== */}
+          {sandboxDiscipline === 'chemistry' && (
+            <div className="grid min-h-[380px] flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
+              {/* Left: Reagent Dropper Buttons */}
+              <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm lg:col-span-4 dark:border-slate-800 dark:bg-slate-900/80">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <Droplets className="h-3.5 w-3.5 text-emerald-500" />
+                    {isAr ? 'الكواشف والمحاليل (قطّارة)' : 'Réactifs du laboratoire (10)'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleClearBeaker}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    {isAr ? 'إفراغ الكأس' : 'Vider'}
+                  </button>
+                </div>
+
+                {/* Quick Reaction Presets */}
+                <div className="flex flex-wrap gap-1">
+                  {([
+                    {
+                      label: 'Cu(OH)₂',
+                      mix: { cuso4: 20, naoh: 20 },
+                    },
+                    {
+                      label: 'Fe(OH)₃',
+                      mix: { fecl3: 20, naoh: 20 },
+                    },
+                    {
+                      label: 'AgCl↓',
+                      mix: { agno3: 15, nacl: 15 },
+                    },
+                    {
+                      label: 'CO₂↑',
+                      mix: { caco3: 5, hcl: 30 },
+                    },
+                    {
+                      label: 'HCl+NaOH+BBT',
+                      mix: { hcl: 20, naoh: 20, bbt: 2 },
+                    },
+                  ] as { label: string; mix: Record<string, number> }[]).map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => {
+                        playSuccess();
+                        setChemAmounts(p.mix);
+                      }}
+                      className="rounded-md border border-emerald-200 bg-emerald-50/80 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+                  {CHEM_REAGENTS.map((r) => {
+                    const current = chemAmounts[r.id] ?? 0;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => handleAddReagent(r.id, r.defaultDoseMl)}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-start transition hover:border-emerald-400 hover:bg-emerald-50/60 dark:border-slate-700/80 dark:bg-slate-800/70 dark:hover:border-emerald-500/60"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-4 w-4 shrink-0 rounded-full border border-slate-300 shadow-inner dark:border-slate-600"
+                            style={{ backgroundColor: r.colorHex }}
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-bold text-slate-900 dark:text-slate-100">
+                              {r.name[lang]}
+                            </div>
+                            <div className="font-mono text-[9px] text-slate-500 dark:text-slate-400">
+                              {r.formula} · +{r.defaultDoseMl} {r.unit}
+                            </div>
+                          </div>
+                        </div>
+                        {current > 0 ? (
+                          <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                            {current} {r.unit}
+                          </span>
+                        ) : (
+                          <Plus className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Center: Animated Colored Beaker */}
+              <div className="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:col-span-4 dark:border-slate-800 dark:bg-slate-900/90">
+                <div className="flex w-full items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span>{isAr ? 'كأس المزج التفاعلي' : 'Bécher de mélange'}</span>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    V = {chemResult.totalVolumeMl} mL
+                  </span>
+                </div>
+
+                {/* SVG Beaker with Liquid, Bubbles & Precipitates */}
+                <svg viewBox="0 0 120 140" className="my-2 h-56 w-48 select-none">
+                  {/* Liquid Fill */}
+                  {!chemResult.isEmpty && (
+                    <rect
+                      x={22}
+                      y={Math.max(30, 122 - Math.min(88, chemResult.totalVolumeMl * 0.75 + 18))}
+                      width={76}
+                      height={Math.min(92, chemResult.totalVolumeMl * 0.75 + 18)}
+                      rx={4}
+                      fill={chemResult.solutionColorHex}
+                      fillOpacity={0.78}
+                      className="transition-all duration-300"
+                    />
+                  )}
+
+                  {/* Precipitate Particles at bottom */}
+                  {chemResult.precipitateColors.map((hex, pIdx) =>
+                    [0, 1, 2, 3, 4, 5, 6].map((dot) => (
+                      <circle
+                        key={`${pIdx}-${dot}`}
+                        cx={30 + dot * 10 + (pIdx % 2) * 3}
+                        cy={117 - (dot % 2) * 3 - pIdx * 3}
+                        r={3.2}
+                        fill={hex}
+                        stroke="#1e293b"
+                        strokeWidth={0.4}
+                      />
+                    )),
+                  )}
+
+                  {/* Rising CO2 Gas Bubbles */}
+                  {chemResult.hasBubbles &&
+                    [34, 48, 62, 76, 86].map((bx, idx) => (
+                      <circle
+                        key={bx}
+                        cx={bx}
+                        cy={95 - idx * 11}
+                        r={2.5 + (idx % 2)}
+                        fill="#ffffff"
+                        fillOpacity={0.85}
+                        className="animate-bounce"
+                      />
+                    ))}
+
+                  {/* Beaker Glass Outline */}
+                  <path
+                    d="M 18 18 L 22 122 Q 22 126 26 126 L 94 126 Q 98 126 98 122 L 102 18"
+                    fill="none"
+                    stroke="#64748b"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                  />
+                  {/* Graduation Marks */}
+                  {[40, 60, 80, 100].map((gy) => (
+                    <line key={gy} x1={24} y1={gy} x2={34} y2={gy} stroke="#94a3b8" strokeWidth={1.2} />
+                  ))}
+                </svg>
+
+                {/* Live pH Meter Bar */}
+                <div className="w-full space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/70">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-700 dark:text-slate-200">
+                      pH-mètre : <span className="font-mono text-base text-sky-600 dark:text-sky-300">{chemResult.pH.toFixed(2)}</span>
+                    </span>
+                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                      {chemResult.pHLabel[lang]}
+                    </span>
+                  </div>
+                  <div className="relative h-2.5 w-full rounded-full bg-gradient-to-r from-rose-500 via-emerald-500 to-blue-600">
+                    <div
+                      className="absolute top-1/2 h-4 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-slate-900 shadow"
+                      style={{ left: `${Math.min(100, Math.max(0, (chemResult.pH / 14) * 100))}%` }}
+                    />
+                  </div>
+                  {chemResult.deltaTempC > 0 && (
+                    <div className="flex items-center justify-between text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                      <span className="inline-flex items-center gap-1">
+                        <Flame className="h-3.5 w-3.5" />
+                        {isAr ? 'ارتفاع درجة الحرارة' : 'Réaction exothermique'}
+                      </span>
+                      <span className="font-mono">ΔT = +{chemResult.deltaTempC} °C</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Detected Chemical Equations & Observations */}
+              <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm lg:col-span-4 dark:border-slate-800 dark:bg-slate-900/80">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                  <FlaskConical className="h-3.5 w-3.5 text-emerald-500" />
+                  {isAr ? 'التفاعلات والمعادلات المكتشفة' : 'Réactions & Équations détectées'}
+                </div>
+
+                {chemResult.reactions.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                    {isAr
+                      ? 'أضف كاشفين متفاعلين (مثل CuSO₄ + NaOH أو CaCO₃ + HCl) لملاحظة التفاعل والمعادلة الموزونة.'
+                      : 'Mélangez deux réactifs (ex. CuSO₄ + NaOH ou CaCO₃ + HCl) pour observer le précipité, le gaz ou la neutralisation.'}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {chemResult.reactions.map((rx) => (
+                      <div
+                        key={rx.id}
+                        className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 dark:border-emerald-500/30 dark:bg-emerald-950/30"
+                      >
+                        <div className="font-mono text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                          {rx.equation}
+                        </div>
+                        <div className="mt-1 text-[11px] text-slate-700 dark:text-slate-300">
+                          {rx.observation[lang]}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
