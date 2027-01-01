@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Atom,
   BookOpen,
   BookOpenCheck,
   Calculator,
@@ -14,6 +15,7 @@ import {
   Globe2,
   GraduationCap,
   Languages,
+  Layers,
   Maximize2,
   MessageCircle,
   Minimize2,
@@ -58,6 +60,8 @@ const CourseModal = lazy(() => import('./components/CourseModal').then((m) => ({
 const ExamModeModal = lazy(() => import('./components/ExamModeModal').then((m) => ({ default: m.ExamModeModal })));
 const BacAnnalesModal = lazy(() => import('./components/BacAnnalesModal').then((m) => ({ default: m.BacAnnalesModal })));
 const FormulaireBiofModal = lazy(() => import('./components/FormulaireBiofModal').then((m) => ({ default: m.FormulaireBiofModal })));
+const PeriodicConverterModal = lazy(() => import('./components/PeriodicConverterModal').then((m) => ({ default: m.PeriodicConverterModal })));
+const FlashcardsModal = lazy(() => import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal })));
 const GlobalSearchModal = lazy(() => import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal })));
 const ProgressModal = lazy(() => import('./components/ProgressModal').then((m) => ({ default: m.ProgressModal })));
 // Chargée à la première ouverture (éditeur mathématique MathLive)
@@ -344,8 +348,10 @@ export default function App() {
   );
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showExamModal, setShowExamModal] = useState(false);
-  const [bacAnnalesTrack, setBacAnnalesTrack] = useState<'2BAC' | '1BAC' | '3AC' | null>(null);
+  const [bacAnnalesTrack, setBacAnnalesTrack] = useState<'2BAC' | '1BAC' | 'TC' | '3AC' | null>(null);
   const [showFormulaire, setShowFormulaire] = useState(false);
+  const [showPeriodicModal, setShowPeriodicModal] = useState(false);
+  const [showFlashcardsModal, setShowFlashcardsModal] = useState(false);
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showProgressModal, setShowProgressModal] = useState(false);
   const [showChrono, setShowChrono] = useState(false);
@@ -636,6 +642,8 @@ export default function App() {
       setShowExamModal(false);
       setBacAnnalesTrack(null);
       setShowFormulaire(false);
+      setShowPeriodicModal(false);
+      setShowFlashcardsModal(false);
       setShowSearchModal(false);
       setShowProgressModal(false);
       if (route.screen === 'welcome') {
@@ -1049,6 +1057,32 @@ export default function App() {
             </kbd>
           </button>
 
+          {/* Tableau Périodique, Masse Molaire & Convertisseur SI (v3.0) */}
+          <button
+            onClick={() => {
+              playClick();
+              setShowPeriodicModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200/90 bg-teal-50/85 px-2.5 py-1.5 text-xs font-semibold text-teal-700 transition hover:border-teal-400 hover:bg-teal-100 active:scale-95 dark:border-teal-500/35 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:border-teal-400/60 dark:hover:bg-teal-500/25"
+            title={isAr ? 'الجدول الدوري، الكتلة المولية ومحوّل الوحدات SI' : 'Tableau Périodique, Masse Molaire & Convertisseur SI'}
+          >
+            <Atom className="h-3.5 w-3.5 text-teal-600 dark:text-teal-300" />
+            <span className="hidden 2xl:inline">{isAr ? 'الجدول الدوري' : 'Périodique / SI'}</span>
+          </button>
+
+          {/* Flashcards Révision Active (v3.0) */}
+          <button
+            onClick={() => {
+              playClick();
+              setShowFlashcardsModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200/90 bg-rose-50/85 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:border-rose-400 hover:bg-rose-100 active:scale-95 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:border-rose-400/60 dark:hover:bg-rose-500/25"
+            title={isAr ? 'بطاقات المراجعة الذكية (60 بطاقة 1AC–2BAC)' : 'Flashcards Révision Active (60 cartes 1AC–2BAC)'}
+          >
+            <Layers className="h-3.5 w-3.5 text-rose-600 dark:text-rose-300" />
+            <span className="hidden 2xl:inline">{isAr ? 'بطاقات المراجعة' : 'Flashcards'}</span>
+          </button>
+
           {/* Formulaire SI & Glossaire BIOF FR↔AR (v2.2) */}
           <button
             onClick={() => {
@@ -1062,19 +1096,25 @@ export default function App() {
             <span className="hidden xl:inline">{isAr ? 'القوانين والمعجم' : 'Formulaire BIOF'}</span>
           </button>
 
-          {/* Annales Officiels Maroc : 2BAC National, 1BAC & 3AC Régional (v2.2) */}
+          {/* Annales Officiels Maroc : 2BAC, 1BAC, TC & 3AC (38 examens) */}
           <button
             onClick={() => {
               playClick();
               setBacAnnalesTrack(
-                currentLevel === '3AC' ? '3AC' : currentLevel === '1BAC' ? '1BAC' : '2BAC'
+                currentLevel === '3AC'
+                  ? '3AC'
+                  : currentLevel === 'TC'
+                    ? 'TC'
+                    : currentLevel === '1BAC'
+                      ? '1BAC'
+                      : '2BAC'
               );
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200/90 bg-violet-50/85 px-2.5 py-1.5 text-xs font-semibold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 active:scale-95 dark:border-violet-500/35 dark:bg-violet-500/15 dark:text-violet-200 dark:hover:border-violet-400/60 dark:hover:bg-violet-500/25"
-            title={isAr ? 'حوليات الامتحانات: 2BAC و 1BAC و 3AC' : 'Annales Officiels : 2BAC, 1BAC & 3AC (30 examens)'}
+            title={isAr ? 'حوليات الامتحانات: 2BAC و 1BAC و TC و 3AC (38 امتحاناً)' : 'Annales Officiels : 2BAC, 1BAC, TC & 3AC (38 examens)'}
           >
             <BookOpen className="h-3.5 w-3.5 text-violet-600 dark:text-violet-300" />
-            <span className="hidden lg:inline">{isAr ? 'الحوليات (30)' : 'Annales'}</span>
+            <span className="hidden lg:inline">{isAr ? 'الحوليات (38)' : 'Annales'}</span>
           </button>
 
           {/* Student Progress & Certificate ("Mon Parcours") */}
@@ -1237,8 +1277,19 @@ export default function App() {
               onOpenBacAnnales={(track) => {
                 playClick();
                 setBacAnnalesTrack(
-                  track ?? (currentLevel === '3AC' ? '3AC' : currentLevel === '1BAC' ? '1BAC' : '2BAC')
+                  track ??
+                    (currentLevel === '3AC'
+                      ? '3AC'
+                      : currentLevel === 'TC'
+                        ? 'TC'
+                        : currentLevel === '1BAC'
+                          ? '1BAC'
+                          : '2BAC')
                 );
+              }}
+              onOpenFlashcards={() => {
+                playClick();
+                setShowFlashcardsModal(true);
               }}
             />
           </Suspense>
@@ -1830,6 +1881,29 @@ export default function App() {
             onClose={() => setShowFormulaire(false)}
             onOpenLab={(labId) => {
               setShowFormulaire(false);
+              handleOpenLabFromAnnales(labId);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {showPeriodicModal && (
+        <Suspense fallback={null}>
+          <PeriodicConverterModal
+            lang={lang}
+            onClose={() => setShowPeriodicModal(false)}
+          />
+        </Suspense>
+      )}
+
+      {showFlashcardsModal && (
+        <Suspense fallback={null}>
+          <FlashcardsModal
+            lang={lang}
+            initialLevel={currentLevel}
+            onClose={() => setShowFlashcardsModal(false)}
+            onOpenLab={(labId) => {
+              setShowFlashcardsModal(false);
               handleOpenLabFromAnnales(labId);
             }}
           />

@@ -41,12 +41,19 @@ import {
   STREAMS_1BAC,
   Stream1Bac,
 } from '../data/annales1BacData';
+import {
+  ANNALES_TC_PROBLEMS,
+  AnnaleTcProblem,
+  DOMAINS_TC,
+  STREAMS_TC,
+  StreamTc,
+} from '../data/annalesTcData';
 import { ALL_LABS } from '../labs';
 import { LabDefinition, Lang } from '../types/lab';
 import { playClick, playSuccess } from '../utils/soundFx';
 import { MathFormula, MathText, renderMathToHtml, tokenizeMathText } from './MathFormula';
 
-export type ExamTrack = '2BAC' | '1BAC' | '3AC';
+export type ExamTrack = '2BAC' | '1BAC' | 'TC' | '3AC';
 
 export interface BacAnnalesModalProps {
   lang: Lang;
@@ -55,8 +62,8 @@ export interface BacAnnalesModalProps {
   initialTrack?: ExamTrack;
 }
 
-type AnyAnnaleProblem = AnnaleProblem | Annale1BacProblem;
-type StreamFilter = 'ALL' | BacStream | Stream1Bac;
+type AnyAnnaleProblem = AnnaleProblem | Annale1BacProblem | AnnaleTcProblem;
+type StreamFilter = 'ALL' | BacStream | Stream1Bac | StreamTc;
 type DomainFilterValue = 'ALL' | AllAnnaleDomain;
 
 const DOMAIN_LABELS: Record<AllAnnaleDomain, { fr: string; ar: string }> = {
@@ -91,10 +98,18 @@ function is1BacProblem(problem: AnyAnnaleProblem): problem is Annale1BacProblem 
   return 'semester' in problem && 'examKind' in problem;
 }
 
+function isTcProblem(problem: AnyAnnaleProblem): problem is AnnaleTcProblem {
+  return 'levelTag' in problem && problem.levelTag === 'TC';
+}
+
 function get1BacExamKindLabel(problem: Annale1BacProblem, isAr: boolean): string {
   if (problem.examKind === 'olympiade') {
     return isAr ? `أولمبياد (${problem.semester})` : `Olympiade (${problem.semester})`;
   }
+  return isAr ? `فرض محروس (${problem.semester})` : `Devoir Surveillé (${problem.semester})`;
+}
+
+function getTcExamKindLabel(problem: AnnaleTcProblem, isAr: boolean): string {
   return isAr ? `فرض محروس (${problem.semester})` : `Devoir Surveillé (${problem.semester})`;
 }
 
@@ -148,30 +163,39 @@ export function buildPrintableExamHtml(
   const sessionLabel = getSessionLabel(problem.session, isAr);
   const regional = isRegionalProblem(problem);
   const oneBac = is1BacProblem(problem);
+  const tc = isTcProblem(problem);
   const examBanner =
     track === '3AC'
       ? isAr
         ? `الامتحان الجهوي الموحد للسنة الثالثة إعدادي — ${problem.year} (${sessionLabel})`
         : `Examen Régional Normalisé 3AC — ${problem.year} (${sessionLabel})`
-      : track === '1BAC'
+      : track === 'TC'
         ? isAr
-          ? `فروض وأولمبياد الأولى باكالوريا 1BAC — ${problem.year} (${oneBac ? get1BacExamKindLabel(problem, true) : sessionLabel})`
-          : `Devoir Surveillé / Olympiade 1BAC — ${problem.year} (${oneBac ? get1BacExamKindLabel(problem, false) : sessionLabel})`
-        : isAr
-          ? `الامتحان الوطني الموحد للبكالوريا 2BAC — ${problem.year} (${sessionLabel})`
-          : `Examen National du Baccalauréat 2BAC — ${problem.year} (${sessionLabel})`;
+          ? `فروض محروسة للجذع المشترك العلمي والتكنولوجي TC — ${problem.year} (${tc ? getTcExamKindLabel(problem, true) : sessionLabel})`
+          : `Devoir Surveillé Tronc Commun TC — ${problem.year} (${tc ? getTcExamKindLabel(problem, false) : sessionLabel})`
+        : track === '1BAC'
+          ? isAr
+            ? `فروض وأولمبياد الأولى باكالوريا 1BAC — ${problem.year} (${oneBac ? get1BacExamKindLabel(problem, true) : sessionLabel})`
+            : `Devoir Surveillé / Olympiade 1BAC — ${problem.year} (${oneBac ? get1BacExamKindLabel(problem, false) : sessionLabel})`
+          : isAr
+            ? `الامتحان الوطني الموحد للبكالوريا 2BAC — ${problem.year} (${sessionLabel})`
+            : `Examen National du Baccalauréat 2BAC — ${problem.year} (${sessionLabel})`;
 
   const subMeta = regional
     ? isAr
       ? `الأكاديمية الجهوية: ${problem.region.ar} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
       : `Académie : ${problem.region.fr} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`
-    : oneBac
+    : tc
       ? isAr
-        ? `المسالك: 1BAC ${problem.streams.join(' / ')} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
-        : `Filières : 1BAC ${problem.streams.join(' / ')} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`
-      : isAr
-        ? `المسالك: ${problem.streams.join(' / ')} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
-        : `Filières : 2BAC ${problem.streams.join(' / ')} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`;
+        ? `المسالك: TC ${problem.streams.join(' / ')} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
+        : `Filières : TC ${problem.streams.join(' / ')} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`
+      : oneBac
+        ? isAr
+          ? `المسالك: 1BAC ${problem.streams.join(' / ')} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
+          : `Filières : 1BAC ${problem.streams.join(' / ')} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`
+        : isAr
+          ? `المسالك: ${problem.streams.join(' / ')} • المادة: الفيزياء والكيمياء • المجال: ${DOMAIN_LABELS[problem.domain].ar}`
+          : `Filières : 2BAC ${problem.streams.join(' / ')} • Physique-Chimie • Domaine : ${DOMAIN_LABELS[problem.domain].fr}`;
 
   const questionsHtml = problem.questions
     .map((q) => {
@@ -502,9 +526,11 @@ export function BacAnnalesModal({
   const [selectedProblemId, setSelectedProblemId] = useState<string>(() =>
     initialTrack === '3AC'
       ? REGIONAL_3AC_PROBLEMS[0]?.id ?? ''
-      : initialTrack === '1BAC'
-        ? ANNALES_1BAC_PROBLEMS[0]?.id ?? ''
-        : BAC_ANNALES_PROBLEMS[0]?.id ?? ''
+      : initialTrack === 'TC'
+        ? ANNALES_TC_PROBLEMS[0]?.id ?? ''
+        : initialTrack === '1BAC'
+          ? ANNALES_1BAC_PROBLEMS[0]?.id ?? ''
+          : BAC_ANNALES_PROBLEMS[0]?.id ?? ''
   );
 
   // Progressive toggles keyed by `${problemId}::${questionId}`
@@ -516,6 +542,7 @@ export function BacAnnalesModal({
   const totalExamsCount =
     BAC_ANNALES_PROBLEMS.length +
     ANNALES_1BAC_PROBLEMS.length +
+    ANNALES_TC_PROBLEMS.length +
     REGIONAL_3AC_PROBLEMS.length;
 
   const labsById = useMemo(() => {
@@ -528,12 +555,14 @@ export function BacAnnalesModal({
 
   const trackProblems: AnyAnnaleProblem[] = useMemo(() => {
     if (activeTrack === '3AC') return REGIONAL_3AC_PROBLEMS;
+    if (activeTrack === 'TC') return ANNALES_TC_PROBLEMS;
     if (activeTrack === '1BAC') return ANNALES_1BAC_PROBLEMS;
     return BAC_ANNALES_PROBLEMS;
   }, [activeTrack]);
 
   const availableDomains: AllAnnaleDomain[] = useMemo(() => {
     if (activeTrack === '3AC') return REGIONAL_3AC_DOMAINS;
+    if (activeTrack === 'TC') return DOMAINS_TC;
     if (activeTrack === '1BAC') return DOMAINS_1BAC;
     return BAC_DOMAINS;
   }, [activeTrack]);
@@ -545,6 +574,7 @@ export function BacAnnalesModal({
         streamFilter !== 'ALL' &&
         !isRegionalProblem(p) &&
         !is1BacProblem(p) &&
+        !isTcProblem(p) &&
         !p.streams.includes(streamFilter as BacStream)
       ) {
         return false;
@@ -554,6 +584,14 @@ export function BacAnnalesModal({
         streamFilter !== 'ALL' &&
         is1BacProblem(p) &&
         !p.streams.includes(streamFilter as Stream1Bac)
+      ) {
+        return false;
+      }
+      if (
+        activeTrack === 'TC' &&
+        streamFilter !== 'ALL' &&
+        isTcProblem(p) &&
+        !p.streams.includes(streamFilter as StreamTc)
       ) {
         return false;
       }
@@ -594,6 +632,8 @@ export function BacAnnalesModal({
     setStreamFilter('ALL');
     if (nextTrack === '3AC') {
       setSelectedProblemId(REGIONAL_3AC_PROBLEMS[0]?.id ?? '');
+    } else if (nextTrack === 'TC') {
+      setSelectedProblemId(ANNALES_TC_PROBLEMS[0]?.id ?? '');
     } else if (nextTrack === '1BAC') {
       setSelectedProblemId(ANNALES_1BAC_PROBLEMS[0]?.id ?? '');
     } else {
@@ -778,13 +818,17 @@ export function BacAnnalesModal({
           ? isAr
             ? 'حوليات الامتحان الجهوي — 3AC'
             : 'Annales de l’Examen Régional — 3AC'
-          : activeTrack === '1BAC'
+          : activeTrack === 'TC'
             ? isAr
-              ? 'فروض وأولمبياد الأولى باكالوريا — 1BAC'
-              : 'Devoirs Surveillés & Olympiades — 1BAC'
-            : isAr
-              ? 'حوليات الامتحان الوطني — 2BAC'
-              : 'Annales du Baccalauréat National — 2BAC'
+              ? 'فروض محروسة للجذع المشترك — TC'
+              : 'Devoirs Surveillés Tronc Commun — TC'
+            : activeTrack === '1BAC'
+              ? isAr
+                ? 'فروض وأولمبياد الأولى باكالوريا — 1BAC'
+                : 'Devoirs Surveillés & Olympiades — 1BAC'
+              : isAr
+                ? 'حوليات الامتحان الوطني — 2BAC'
+                : 'Annales du Baccalauréat National — 2BAC'
       }
     >
       <div className="relative flex max-h-[93vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-100">
@@ -795,9 +839,11 @@ export function BacAnnalesModal({
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md ${
                 activeTrack === '3AC'
                   ? 'bg-gradient-to-br from-sky-600 to-indigo-600 shadow-sky-600/25 dark:from-sky-500 dark:to-indigo-500 dark:text-slate-950'
-                  : activeTrack === '1BAC'
-                    ? 'bg-gradient-to-br from-violet-600 to-purple-600 shadow-violet-600/25 dark:from-violet-500 dark:to-purple-500 dark:text-slate-950'
-                    : 'bg-gradient-to-br from-emerald-600 to-teal-600 shadow-emerald-600/25 dark:from-emerald-500 dark:to-teal-500 dark:text-slate-950'
+                  : activeTrack === 'TC'
+                    ? 'bg-gradient-to-br from-amber-600 to-orange-600 shadow-amber-600/25 dark:from-amber-500 dark:to-orange-500 dark:text-slate-950'
+                    : activeTrack === '1BAC'
+                      ? 'bg-gradient-to-br from-violet-600 to-purple-600 shadow-violet-600/25 dark:from-violet-500 dark:to-purple-500 dark:text-slate-950'
+                      : 'bg-gradient-to-br from-emerald-600 to-teal-600 shadow-emerald-600/25 dark:from-emerald-500 dark:to-teal-500 dark:text-slate-950'
               }`}
             >
               <GraduationCap className="h-6 w-6" />
@@ -809,13 +855,17 @@ export function BacAnnalesModal({
                     ? isAr
                       ? 'الامتحان الجهوي الموحد — 3AC'
                       : 'Examen Régional — 3AC'
-                    : activeTrack === '1BAC'
+                    : activeTrack === 'TC'
                       ? isAr
-                        ? 'فروض وأولمبياد — 1BAC'
-                        : 'Devoirs & Olympiades — 1BAC'
-                      : isAr
-                        ? 'الامتحان الوطني الموحد — 2BAC'
-                        : 'Examen National — 2BAC'}
+                        ? 'فروض الجذع المشترك — TC'
+                        : 'Devoirs Surveillés — TC'
+                      : activeTrack === '1BAC'
+                        ? isAr
+                          ? 'فروض وأولمبياد — 1BAC'
+                          : 'Devoirs & Olympiades — 1BAC'
+                        : isAr
+                          ? 'الامتحان الوطني الموحد — 2BAC'
+                          : 'Examen National — 2BAC'}
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100/90 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/20 dark:text-emerald-200">
                   <Sparkles className="h-3 w-3" />
@@ -829,23 +879,27 @@ export function BacAnnalesModal({
                   ? isAr
                     ? 'حوليات الامتحانات الجهوية المغربية (2021–2025) • فيزياء وكيمياء • السنة الثالثة إعدادي'
                     : 'Annales officielles MEN Maroc (2021–2025) • Physique-Chimie • 3ème Année Collège'
-                  : activeTrack === '1BAC'
+                  : activeTrack === 'TC'
                     ? isAr
-                      ? 'فروض محروسة وأولمبياد الأولى باكالوريا (2022–2025) • فيزياء وكيمياء • مسلكا Sc. Ex و SM'
-                      : 'Devoirs Surveillés & Olympiades MEN Maroc (2022–2025) • Physique-Chimie • Filières Sc. Ex & SM'
-                    : isAr
-                      ? 'حوليات الامتحانات الوطنية المغربية (2020–2025) • فيزياء وكيمياء • مسالك PC و SVT و SM'
-                      : 'Annales officielles MEN Maroc (2020–2025) • Physique-Chimie • Filières PC, SVT & SM'}
+                      ? 'فروض محروسة للجذع المشترك العلمي والتكنولوجي (2022–2025) • فيزياء وكيمياء • مسلكا TCS و TCT'
+                      : 'Devoirs Surveillés MEN Maroc (2022–2025) • Physique-Chimie • Tronc Commun TCS & TCT'
+                    : activeTrack === '1BAC'
+                      ? isAr
+                        ? 'فروض محروسة وأولمبياد الأولى باكالوريا (2022–2025) • فيزياء وكيمياء • مسلكا Sc. Ex و SM'
+                        : 'Devoirs Surveillés & Olympiades MEN Maroc (2022–2025) • Physique-Chimie • Filières Sc. Ex & SM'
+                      : isAr
+                        ? 'حوليات الامتحانات الوطنية المغربية (2020–2025) • فيزياء وكيمياء • مسالك PC و SVT و SM'
+                        : 'Annales officielles MEN Maroc (2020–2025) • Physique-Chimie • Filières PC, SVT & SM'}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Sleek Top Track Toggle: 2BAC National (12) | 1BAC Sc.Ex/SM (8) | 3AC Régional (10) */}
+            {/* Sleek Top Track Toggle: 2BAC National (12) | 1BAC Sc.Ex/SM (8) | TC Sc/Tech (8) | 3AC Régional (10) */}
             <div
               role="tablist"
               aria-label={isAr ? 'اختر مستوى الامتحان' : 'Choisir le niveau d’examen'}
-              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-1 shadow-inner dark:border-slate-700 dark:bg-slate-800/90"
+              className="inline-flex flex-wrap items-center rounded-xl border border-slate-200 bg-slate-100/90 p-1 shadow-inner dark:border-slate-700 dark:bg-slate-800/90"
             >
               <button
                 type="button"
@@ -876,6 +930,21 @@ export function BacAnnalesModal({
                 {isAr
                   ? `1BAC ع.ت/ع.ر (${ANNALES_1BAC_PROBLEMS.length})`
                   : `1BAC Sc.Ex/SM (${ANNALES_1BAC_PROBLEMS.length})`}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTrack === 'TC'}
+                onClick={() => handleTrackSwitch('TC')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                  activeTrack === 'TC'
+                    ? 'bg-amber-600 text-white shadow-sm dark:bg-amber-500 dark:text-slate-950'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {isAr
+                  ? `TC ع/تك (${ANNALES_TC_PROBLEMS.length})`
+                  : `TC Sc/Tech (${ANNALES_TC_PROBLEMS.length})`}
               </button>
               <button
                 type="button"
@@ -962,6 +1031,33 @@ export function BacAnnalesModal({
                 );
               })}
             </div>
+          ) : activeTrack === 'TC' ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                <Filter className="h-3.5 w-3.5" />
+                {isAr ? 'المسلك :' : 'Filière :'}
+              </span>
+              {(['ALL', ...STREAMS_TC] as StreamFilter[]).map((st) => {
+                const active = streamFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setStreamFilter(st);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                      active
+                        ? 'bg-amber-600 text-white shadow-sm dark:bg-amber-500 dark:text-slate-950'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {st === 'ALL' ? (isAr ? 'الكل' : 'Toutes') : st}
+                  </button>
+                );
+              })}
+            </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-200">
@@ -1037,9 +1133,11 @@ export function BacAnnalesModal({
                         isSelected
                           ? activeTrack === '3AC'
                             ? 'border-sky-500 bg-white shadow-md ring-2 ring-sky-500/20 dark:border-sky-400 dark:bg-slate-800/90 dark:ring-sky-400/20'
-                            : activeTrack === '1BAC'
-                              ? 'border-violet-500 bg-white shadow-md ring-2 ring-violet-500/20 dark:border-violet-400 dark:bg-slate-800/90 dark:ring-violet-400/20'
-                              : 'border-emerald-500 bg-white shadow-md ring-2 ring-emerald-500/20 dark:border-emerald-400 dark:bg-slate-800/90 dark:ring-emerald-400/20'
+                            : activeTrack === 'TC'
+                              ? 'border-amber-500 bg-white shadow-md ring-2 ring-amber-500/20 dark:border-amber-400 dark:bg-slate-800/90 dark:ring-amber-400/20'
+                              : activeTrack === '1BAC'
+                                ? 'border-violet-500 bg-white shadow-md ring-2 ring-violet-500/20 dark:border-violet-400 dark:bg-slate-800/90 dark:ring-violet-400/20'
+                                : 'border-emerald-500 bg-white shadow-md ring-2 ring-emerald-500/20 dark:border-emerald-400 dark:bg-slate-800/90 dark:ring-emerald-400/20'
                           : 'border-slate-200/90 bg-white/80 hover:border-slate-300 hover:bg-white dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-800/60'
                       }`}
                     >
@@ -1124,9 +1222,11 @@ export function BacAnnalesModal({
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-white ${
                           isRegionalProblem(activeProblem)
                             ? 'bg-sky-700 dark:bg-sky-500 dark:text-slate-950'
-                            : is1BacProblem(activeProblem)
-                              ? 'bg-violet-700 dark:bg-violet-500 dark:text-slate-950'
-                              : 'bg-slate-900 dark:bg-emerald-500 dark:text-slate-950'
+                            : isTcProblem(activeProblem)
+                              ? 'bg-amber-700 dark:bg-amber-500 dark:text-slate-950'
+                              : is1BacProblem(activeProblem)
+                                ? 'bg-violet-700 dark:bg-violet-500 dark:text-slate-950'
+                                : 'bg-slate-900 dark:bg-emerald-500 dark:text-slate-950'
                         }`}
                       >
                         <FileText className="h-3.5 w-3.5" />
@@ -1134,13 +1234,17 @@ export function BacAnnalesModal({
                           ? isAr
                             ? `الامتحان الجهوي ${activeProblem.year} — ${getSessionLabel(activeProblem.session, true)}`
                             : `Examen Régional ${activeProblem.year} — ${getSessionLabel(activeProblem.session, false)}`
-                          : is1BacProblem(activeProblem)
+                          : isTcProblem(activeProblem)
                             ? isAr
-                              ? `1BAC ${activeProblem.year} — ${get1BacExamKindLabel(activeProblem, true)}`
-                              : `1BAC ${activeProblem.year} — ${get1BacExamKindLabel(activeProblem, false)}`
-                            : isAr
-                              ? `الامتحان الوطني ${activeProblem.year} — ${getSessionLabel(activeProblem.session, true)}`
-                              : `Examen National ${activeProblem.year} — ${getSessionLabel(activeProblem.session, false)}`}
+                              ? `TC ${activeProblem.year} — ${getTcExamKindLabel(activeProblem, true)}`
+                              : `TC ${activeProblem.year} — ${getTcExamKindLabel(activeProblem, false)}`
+                            : is1BacProblem(activeProblem)
+                              ? isAr
+                                ? `1BAC ${activeProblem.year} — ${get1BacExamKindLabel(activeProblem, true)}`
+                                : `1BAC ${activeProblem.year} — ${get1BacExamKindLabel(activeProblem, false)}`
+                              : isAr
+                                ? `الامتحان الوطني ${activeProblem.year} — ${getSessionLabel(activeProblem.session, true)}`
+                                : `Examen National ${activeProblem.year} — ${getSessionLabel(activeProblem.session, false)}`}
                       </span>
                       <span
                         className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${DOMAIN_BADGE_STYLES[activeProblem.domain]}`}
@@ -1187,6 +1291,20 @@ export function BacAnnalesModal({
                               ? `جهة ${activeProblem.region.ar}`
                               : `Académie ${activeProblem.region.fr}`}
                           </span>
+                        </>
+                      ) : isTcProblem(activeProblem) ? (
+                        <>
+                          <span className="font-semibold">
+                            {isAr ? 'المسالك المعنية :' : 'Filières concernées :'}
+                          </span>
+                          {activeProblem.streams.map((st) => (
+                            <span
+                              key={st}
+                              className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200"
+                            >
+                              TC {st}
+                            </span>
+                          ))}
                         </>
                       ) : is1BacProblem(activeProblem) ? (
                         <>

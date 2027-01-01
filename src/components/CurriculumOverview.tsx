@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
   FlaskConical,
+  Loader2,
   RotateCcw,
   Search,
   X,
@@ -12,7 +13,8 @@ import {
 import { OFFICIAL_COURSES } from '../data/courseCatalog';
 import { CURRICULUM_SUMMARY, CURRICULUM_TOTALS } from '../data/curriculumSummary';
 import { DOMAIN_META, countByDomain, filterByDomains } from '../data/domains';
-import { ALL_LABS, BATCH_INFO } from '../labs';
+import { LAB_METADATA_INDEX, type LabMetadataEntry } from '../data/labMetadataIndex';
+import { loadLabDefinitionById } from '../labs/lazyLoaders';
 import { CurriculumLevelSummary, Cycle, Domain, LabDefinition, Lang } from '../types/lab';
 import { DomainFilter } from './DomainFilter';
 
@@ -42,7 +44,27 @@ export interface CurriculumOverviewStats {
   levels: CurriculumLevelCoverage[];
 }
 
-const LAB_ID_SET = new Set(ALL_LABS.map((lab) => lab.id));
+const ALL_LAB_META: LabMetadataEntry[] = Object.values(LAB_METADATA_INDEX);
+
+const BATCH_INFO: Record<number, { fr: string; ar: string }> = {
+  1: { fr: 'Lot 1 — Banc Électrique 3D', ar: 'الدفعة 1 — المنصة الكهربائية 3D' },
+  2: { fr: 'Lot 2 — Banc Optique 3D', ar: 'الدفعة 2 — المنصة البصرية 3D' },
+  3: { fr: 'Lot 3 — Banc Mécanique 3D', ar: 'الدفعة 3 — المنصة الميكانيكية 3D' },
+  4: { fr: 'Lot 4 — Verrerie & Chimie 3D', ar: 'الدفعة 4 — الزجاجيات والكيمياء 3D' },
+  5: { fr: 'Lot 5 — Ondes, Nucléaire, EM & Primaire', ar: 'الدفعة 5 — الموجات والنووي والابتدائي' },
+};
+
+function inferCycleFromLevel(level: string): Cycle {
+  if (level.endsWith('AP')) return 'Primaire';
+  if (level.endsWith('AC')) return 'Collège';
+  return 'Lycée';
+}
+
+function labMatchesCycle(lab: LabMetadataEntry, cycle: Cycle): boolean {
+  return lab.levels.some((lvl) => inferCycleFromLevel(lvl) === cycle);
+}
+
+const LAB_ID_SET = new Set(Object.keys(LAB_METADATA_INDEX));
 
 export function getCurriculumOverviewStats(): CurriculumOverviewStats {
   const coursesByLevel = new Map<
@@ -84,7 +106,7 @@ export function getCurriculumOverviewStats(): CurriculumOverviewStats {
   });
 
   const totalCourses = OFFICIAL_COURSES.length;
-  const totalLabs = ALL_LABS.length;
+  const totalLabs = ALL_LAB_META.length;
   const totalLevels = levels.length;
   const completedLevels = levels.filter((r) => r.isComplete).length;
   const coveragePct = totalCourses > 0 ? Math.round((coveredCourses / totalCourses) * 100) : 100;
@@ -124,21 +146,45 @@ export function CurriculumOverview({ lang, onSelectLab, onSelectLevel }: Props) 
   const [domains, setDomains] = useState<Domain[]>([]);
   const [cycle, setCycle] = useState<CycleFilter>('all');
   const [query, setQuery] = useState('');
+  const [loadingLabId, setLoadingLabId] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const handleOpenLab = async (labId: string) => {
+    if (loadingLabId) return;
+    setLoadingLabId(labId);
+    try {
+      const loaded = await loadLabDefinitionById(labId);
+      if (loaded && mountedRef.current) {
+        onSelectLab(loaded);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoadingLabId(null);
+      }
+    }
+  };
 
   const trimmedQuery = query.trim().toLowerCase();
 
   const cycleAndQueryLabs = useMemo(() => {
-    return ALL_LABS.filter((lab) => {
-      if (cycle !== 'all' && lab.cycle !== cycle) return false;
+    return ALL_LAB_META.filter((lab) => {
+      if (cycle !== 'all' && !labMatchesCycle(lab, cycle)) return false;
       if (!trimmedQuery) return true;
       return (
         lab.title.fr.toLowerCase().includes(trimmedQuery) ||
         lab.title.ar.toLowerCase().includes(trimmedQuery) ||
-        lab.subtitle.fr.toLowerCase().includes(trimmedQuery) ||
-        lab.subtitle.ar.toLowerCase().includes(trimmedQuery) ||
         lab.curriculumId.toLowerCase().includes(trimmedQuery) ||
         lab.id.toLowerCase().includes(trimmedQuery) ||
-        lab.levels.some((lvl) => lvl.toLowerCase().includes(trimmedQuery))
+        lab.domain.toLowerCase().includes(trimmedQuery) ||
+        lab.levels.some((lvl) => lvl.toLowerCase().includes(trimmedQuery)) ||
+        lab.streams.some((st) => st.toLowerCase().includes(trimmedQuery))
       );
     });
   }, [cycle, trimmedQuery]);
@@ -376,48 +422,65 @@ export function CurriculumOverview({ lang, onSelectLab, onSelectLevel }: Props) 
             </div>
           ) : (
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {visibleLabs.map((lab) => (
-                <button
-                  key={lab.id}
-                  type="button"
-                  onClick={() => onSelectLab(lab)}
-                  className="group flex min-w-0 flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 text-start shadow-sm transition hover:border-sky-400 hover:bg-sky-50/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-slate-800/80 dark:bg-[#11182c] dark:shadow-none dark:hover:border-sky-500/50 dark:hover:bg-[#15203b]"
-                >
-                  <div className="min-w-0">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <span className="truncate rounded bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
-                        {BATCH_INFO[lab.batch][lang]}
+              {visibleLabs.map((lab) => {
+                const isLoading = loadingLabId === lab.id;
+                return (
+                  <button
+                    key={lab.id}
+                    type="button"
+                    disabled={loadingLabId !== null}
+                    onClick={() => void handleOpenLab(lab.id)}
+                    className={`group flex min-w-0 flex-col justify-between rounded-xl border bg-white p-4 text-start shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-[#11182c] dark:shadow-none ${
+                      isLoading
+                        ? 'border-sky-500 bg-sky-50/70 dark:border-sky-400 dark:bg-[#15203b]'
+                        : 'border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 dark:border-slate-800/80 dark:hover:border-sky-500/50 dark:hover:bg-[#15203b]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="truncate rounded bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                          {BATCH_INFO[lab.batch][lang]}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="shrink-0 font-mono text-[10px] text-slate-500 dark:text-slate-400"
+                        >
+                          {lab.levels.join(' · ')}
+                        </span>
+                      </div>
+                      <div className="text-sm font-semibold text-slate-900 group-hover:text-sky-700 dark:text-slate-100 dark:group-hover:text-sky-300">
+                        {lab.title[lang]}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                        {lab.streams.join(' · ')} • {lab.semester}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2.5 text-[11px] dark:border-slate-800/70">
+                      <span dir="ltr" className="truncate font-mono text-slate-500">
+                        {lab.curriculumId}
                       </span>
                       <span
-                        dir="ltr"
-                        className="shrink-0 font-mono text-[10px] text-slate-500 dark:text-slate-400"
+                        className={`ms-auto me-3 shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${DOMAIN_META[lab.domain].badgeClass}`}
                       >
-                        {lab.levels.join(' · ')}
+                        {DOMAIN_META[lab.domain][lang]}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-sky-600 dark:text-sky-400">
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            {isAr ? 'جاري الفتح...' : 'Chargement...'}
+                          </>
+                        ) : (
+                          <>
+                            {isAr ? 'فتح' : 'Ouvrir'}
+                            <ArrowRight className={`h-3 w-3 ${isAr ? 'rotate-180' : ''}`} />
+                          </>
+                        )}
                       </span>
                     </div>
-                    <div className="text-sm font-semibold text-slate-900 group-hover:text-sky-700 dark:text-slate-100 dark:group-hover:text-sky-300">
-                      {lab.title[lang]}
-                    </div>
-                    <div className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                      {lab.subtitle[lang]}
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2.5 text-[11px] dark:border-slate-800/70">
-                    <span dir="ltr" className="truncate font-mono text-slate-500">
-                      {lab.curriculumId}
-                    </span>
-                    <span
-                      className={`ms-auto me-3 shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${DOMAIN_META[lab.domain].badgeClass}`}
-                    >
-                      {DOMAIN_META[lab.domain][lang]}
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-medium text-sky-600 dark:text-sky-400">
-                      {isAr ? 'فتح' : 'Ouvrir'}
-                      <ArrowRight className={`h-3 w-3 ${isAr ? 'rotate-180' : ''}`} />
-                    </span>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

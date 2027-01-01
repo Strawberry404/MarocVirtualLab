@@ -6,6 +6,7 @@ import {
   FlaskConical,
   GraduationCap,
   Layers,
+  Loader2,
   Search,
   Sparkles,
   X,
@@ -13,9 +14,22 @@ import {
 import { OFFICIAL_COURSES, OfficialCourseEntry } from '../data/courseCatalog';
 import { CURRICULUM_SUMMARY } from '../data/curriculumSummary';
 import { DOMAIN_META, countByDomain } from '../data/domains';
-import { ALL_LABS } from '../labs';
+import { LAB_METADATA_INDEX, type LabMetadataEntry } from '../data/labMetadataIndex';
+import { loadLabDefinitionById } from '../labs/lazyLoaders';
 import { Domain, LabDefinition, Lang } from '../types/lab';
 import { DomainFilter } from './DomainFilter';
+
+const ALL_LAB_META: LabMetadataEntry[] = Object.values(LAB_METADATA_INDEX);
+
+function inferCycles(levels: string[]): string[] {
+  const cycles = new Set<string>();
+  for (const lvl of levels) {
+    if (lvl.endsWith('AP')) cycles.add('Primaire');
+    else if (lvl.endsWith('AC')) cycles.add('Collège');
+    else cycles.add('Lycée');
+  }
+  return Array.from(cycles);
+}
 
 export interface GlobalSearchModalProps {
   lang: Lang;
@@ -49,14 +63,14 @@ type SearchActionItem =
   | {
       kind: 'lab';
       id: string;
-      lab: LabDefinition;
+      lab: LabMetadataEntry;
       matchedCourseTitle?: string;
     }
   | {
       kind: 'course';
       id: string;
       course: OfficialCourseEntry;
-      linkedLab?: LabDefinition;
+      linkedLab?: LabMetadataEntry;
     };
 
 export function GlobalSearchModal({
@@ -69,20 +83,21 @@ export function GlobalSearchModal({
   const [query, setQuery] = useState('');
   const [domains, setDomains] = useState<Domain[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [loadingItemId, setLoadingItemId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const mountedRef = useRef(true);
 
-  const labById = useMemo(() => {
-    const map = new Map<string, LabDefinition>();
-    for (const lab of ALL_LABS) {
-      map.set(lab.id, lab);
-    }
-    return map;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   const labsCountByLevel = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const lab of ALL_LABS) {
+    for (const lab of ALL_LAB_META) {
       for (const lvl of lab.levels) {
         counts[lvl] = (counts[lvl] ?? 0) + 1;
       }
@@ -130,14 +145,14 @@ export function GlobalSearchModal({
       labCount: labsCountByLevel[lvl.code] ?? 0,
     }));
 
-    // 2. Matching 3D Labs (search across FR/AR titles, subtitle, curriculumId, levels, domain, linked official courses)
+    // 2. Matching 3D Labs (search across FR/AR titles, curriculumId, levels, domain, streams, linked official courses)
     const scoredLabs: { item: SearchActionItem; score: number }[] = [];
-    for (const lab of ALL_LABS) {
+    for (const lab of ALL_LAB_META) {
       const linkedCourses = coursesByLabId.get(lab.id) ?? [];
       if (tokens.length === 0) {
         scoredLabs.push({
           item: { kind: 'lab', id: `lab-${lab.id}`, lab },
-          score: lab.priority === 'P1' ? 2 : 1,
+          score: 1,
         });
         continue;
       }
@@ -147,15 +162,13 @@ export function GlobalSearchModal({
         [
           lab.title.fr,
           lab.title.ar,
-          lab.subtitle.fr,
-          lab.subtitle.ar,
           lab.curriculumId,
           lab.id,
           lab.domain,
           domainAr,
-          lab.cycle,
+          ...inferCycles(lab.levels),
           ...lab.levels,
-          ...(lab.streams ?? []),
+          ...lab.streams,
         ].join(' ')
       );
 
@@ -212,8 +225,8 @@ export function GlobalSearchModal({
         courseHits.push(course);
         if (!inTags(course.domain) || (!hasTags && matchedCourses.length >= 12)) continue;
         const linkedLab = course.labIds
-          .map((id) => labById.get(id))
-          .find((l): l is LabDefinition => Boolean(l));
+          .map((id) => LAB_METADATA_INDEX[id])
+          .find((l): l is LabMetadataEntry => Boolean(l));
         matchedCourses.push({
           kind: 'course',
           id: `course-${course.curriculumId}-${course.level}-${course.number}`,
@@ -238,7 +251,7 @@ export function GlobalSearchModal({
       flatItems: flat,
       domainCounts: counts,
     };
-  }, [query, domains, coursesByLabId, labById, labsCountByLevel, lang]);
+  }, [query, domains, coursesByLabId, labsCountByLevel, lang]);
 
   // Auto-focus search input on mount
   useEffect(() => {
@@ -258,20 +271,38 @@ export function GlobalSearchModal({
     }
   }, [selectedIndex]);
 
-  const executeItem = (item: SearchActionItem) => {
+  const executeItem = async (item: SearchActionItem) => {
+    if (loadingItemId) return;
     if (item.kind === 'level') {
       onSelectLevel(item.levelCode);
       onClose();
     } else if (item.kind === 'lab') {
-      onSelectLab(item.lab);
-      onClose();
+      setLoadingItemId(item.id);
+      try {
+        const loaded = await loadLabDefinitionById(item.lab.id);
+        if (loaded && mountedRef.current) {
+          onSelectLab(loaded);
+          onClose();
+        }
+      } finally {
+        if (mountedRef.current) setLoadingItemId(null);
+      }
     } else if (item.kind === 'course') {
       if (item.linkedLab) {
-        onSelectLab(item.linkedLab);
+        setLoadingItemId(item.id);
+        try {
+          const loaded = await loadLabDefinitionById(item.linkedLab.id);
+          if (loaded && mountedRef.current) {
+            onSelectLab(loaded);
+            onClose();
+          }
+        } finally {
+          if (mountedRef.current) setLoadingItemId(null);
+        }
       } else {
         onSelectLevel(item.course.level);
+        onClose();
       }
-      onClose();
     }
   };
 
@@ -296,13 +327,13 @@ export function GlobalSearchModal({
       } else if (e.key === 'Enter') {
         e.preventDefault();
         const target = flatItems[selectedIndex];
-        if (target) executeItem(target);
+        if (target) void executeItem(target);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [flatItems, selectedIndex, onClose]);
+  }, [flatItems, selectedIndex, onClose, loadingItemId]);
 
   const levelOffset = 0;
   const labOffset = levelItems.length;
@@ -447,8 +478,8 @@ export function GlobalSearchModal({
                           ? `المختبرات ثلاثية الأبعاد المطابقة (${labItems.length})`
                           : `TP 3D correspondants (${labItems.length})`
                         : isAr
-                          ? `مختبرات ثلاثية الأبعاد مقترحة (${ALL_LABS.length} إجمالاً)`
-                          : `TP 3D à explorer (${ALL_LABS.length} au total)`}
+                          ? `مختبرات ثلاثية الأبعاد مقترحة (${ALL_LAB_META.length} إجمالاً)`
+                          : `TP 3D à explorer (${ALL_LAB_META.length} au total)`}
                     </span>
                   </div>
                   <div className="space-y-1">
@@ -465,7 +496,8 @@ export function GlobalSearchModal({
                           }}
                           type="button"
                           onMouseEnter={() => setSelectedIndex(flatIdx)}
-                          onClick={() => executeItem(item)}
+                          onClick={() => void executeItem(item)}
+                          disabled={loadingItemId !== null}
                           className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-start transition ${
                             active
                               ? 'border-sky-500 bg-sky-50/90 shadow-sm dark:border-sky-400/70 dark:bg-sky-500/15'
@@ -503,15 +535,19 @@ export function GlobalSearchModal({
                               )}
                             </div>
                           </div>
-                          <ArrowRight
-                            className={`h-4 w-4 shrink-0 transition ${
-                              isAr ? 'rotate-180' : ''
-                            } ${
-                              active
-                                ? 'text-sky-600 dark:text-sky-400'
-                                : 'text-slate-400 dark:text-slate-600'
-                            }`}
-                          />
+                          {loadingItemId === item.id ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-600 dark:text-sky-400" />
+                          ) : (
+                            <ArrowRight
+                              className={`h-4 w-4 shrink-0 transition ${
+                                isAr ? 'rotate-180' : ''
+                              } ${
+                                active
+                                  ? 'text-sky-600 dark:text-sky-400'
+                                  : 'text-slate-400 dark:text-slate-600'
+                              }`}
+                            />
+                          )}
                         </button>
                       );
                     })}
@@ -544,7 +580,8 @@ export function GlobalSearchModal({
                           }}
                           type="button"
                           onMouseEnter={() => setSelectedIndex(flatIdx)}
-                          onClick={() => executeItem(item)}
+                          onClick={() => void executeItem(item)}
+                          disabled={loadingItemId !== null}
                           className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-start transition ${
                             active
                               ? 'border-indigo-500 bg-indigo-50/90 shadow-sm dark:border-indigo-400/70 dark:bg-indigo-500/15'
@@ -580,13 +617,17 @@ export function GlobalSearchModal({
                               )}
                             </div>
                           </div>
-                          <CornerDownLeft
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              active
-                                ? 'text-indigo-600 dark:text-indigo-400'
-                                : 'text-slate-400 dark:text-slate-600'
-                            }`}
-                          />
+                          {loadingItemId === item.id ? (
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" />
+                          ) : (
+                            <CornerDownLeft
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                active
+                                  ? 'text-indigo-600 dark:text-indigo-400'
+                                  : 'text-slate-400 dark:text-slate-600'
+                              }`}
+                            />
+                          )}
                         </button>
                       );
                     })}
@@ -623,7 +664,7 @@ export function GlobalSearchModal({
             </span>
           </div>
           <span className="font-medium text-slate-500 dark:text-slate-400">
-            {ALL_LABS.length} {isAr ? 'مختبر 3D' : 'TP 3D'} • {OFFICIAL_COURSES.length}{' '}
+            {ALL_LAB_META.length} {isAr ? 'مختبر 3D' : 'TP 3D'} • {OFFICIAL_COURSES.length}{' '}
             {isAr ? 'درس رسمي' : 'cours officiels'}
           </span>
         </div>

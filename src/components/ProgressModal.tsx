@@ -1,17 +1,24 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
   Compass,
+  Download,
   FlaskConical,
+  Loader2,
   Printer,
   Sparkles,
   Trophy,
+  Upload,
   X,
 } from 'lucide-react';
 import { CURRICULUM_SUMMARY } from '../data/curriculumSummary';
-import { ALL_LABS } from '../labs';
+import { LAB_METADATA_INDEX, type LabMetadataEntry } from '../data/labMetadataIndex';
+import { loadLabDefinitionById } from '../labs/lazyLoaders';
 import { Domain, LabDefinition, Lang } from '../types/lab';
+
+const PROGRESS_STORAGE_KEY = 'maroc-virtuallab-completed';
+const ALL_LAB_META: LabMetadataEntry[] = Object.values(LAB_METADATA_INDEX);
 
 export interface ProgressModalProps {
   lang: Lang;
@@ -148,6 +155,25 @@ export function ProgressModal({
   onSelectLab,
 }: ProgressModalProps) {
   const isAr = lang === 'ar';
+  const [localCompletedIds, setLocalCompletedIds] = useState<string[]>(completedIds);
+  const [loadingLabId, setLoadingLabId] = useState<string | null>(null);
+  const [transferFeedback, setTransferFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setLocalCompletedIds(completedIds);
+  }, [completedIds]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -157,13 +183,13 @@ export function ProgressModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
+  const completedSet = useMemo(() => new Set(localCompletedIds), [localCompletedIds]);
   const validCompletedCount = useMemo(
-    () => ALL_LABS.filter((lab) => completedSet.has(lab.id)).length,
+    () => ALL_LAB_META.filter((lab) => completedSet.has(lab.id)).length,
     [completedSet]
   );
 
-  const totalLabs = ALL_LABS.length;
+  const totalLabs = ALL_LAB_META.length;
   const percent = totalLabs > 0 ? Math.round((validCompletedCount / totalLabs) * 100) : 0;
   const rank = useMemo(
     () => getRankInfo(validCompletedCount, totalLabs),
@@ -177,7 +203,7 @@ export function ProgressModal({
 
   const domainBreakdown = useMemo(() => {
     return ALL_DOMAINS.map((domain) => {
-      const labsInDomain = ALL_LABS.filter((l) => l.domain === domain);
+      const labsInDomain = ALL_LAB_META.filter((l) => l.domain === domain);
       const doneInDomain = labsInDomain.filter((l) => completedSet.has(l.id));
       const pct =
         labsInDomain.length > 0
@@ -193,14 +219,108 @@ export function ProgressModal({
   }, [completedSet]);
 
   const levelLabs = useMemo(
-    () => ALL_LABS.filter((l) => l.levels.includes(level)),
+    () => ALL_LAB_META.filter((l) => l.levels.includes(level)),
     [level]
   );
   const nextRecommendedLabs = useMemo(() => {
     const uncompletedForLevel = levelLabs.filter((l) => !completedSet.has(l.id));
     if (uncompletedForLevel.length > 0) return uncompletedForLevel.slice(0, 4);
-    return ALL_LABS.filter((l) => !completedSet.has(l.id)).slice(0, 4);
+    return ALL_LAB_META.filter((l) => !completedSet.has(l.id)).slice(0, 4);
   }, [levelLabs, completedSet]);
+
+  const handleOpenLab = async (labId: string) => {
+    if (loadingLabId) return;
+    setLoadingLabId(labId);
+    try {
+      const loaded = await loadLabDefinitionById(labId);
+      if (loaded && mountedRef.current) {
+        onSelectLab(loaded);
+        onClose();
+      }
+    } finally {
+      if (mountedRef.current) setLoadingLabId(null);
+    }
+  };
+
+  const handleExportProgress = () => {
+    const validIds = Array.from(completedSet).filter((id) => id in LAB_METADATA_INDEX);
+    const payload = {
+      app: 'Maroc VirtualLab 3D',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      studentName: studentName?.trim() || undefined,
+      level,
+      completedIds: validIds,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `maroc-virtuallab-progression-${dateStamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setTransferFeedback({
+      kind: 'success',
+      text: isAr
+        ? `تم تصدير تقدمك بنجاح (${validIds.length} تجربة).`
+        : `Progression exportée (${validIds.length} TP enregistrés).`,
+    });
+  };
+
+  const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const parsed: unknown = JSON.parse(rawText);
+      const rawIds: unknown = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object' && Array.isArray((parsed as { completedIds?: unknown }).completedIds)
+          ? (parsed as { completedIds: unknown[] }).completedIds
+          : null;
+
+      if (!Array.isArray(rawIds)) {
+        setTransferFeedback({
+          kind: 'error',
+          text: isAr
+            ? 'ملف JSON غير صالح: لم يتم العثور على قائمة التجارب المنجزة.'
+            : 'Fichier JSON invalide : liste des TP introuvable.',
+        });
+        return;
+      }
+
+      const validImported = rawIds.filter(
+        (id): id is string => typeof id === 'string' && id in LAB_METADATA_INDEX
+      );
+      const merged = Array.from(new Set([...localCompletedIds, ...validImported]));
+
+      try {
+        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(merged));
+      } catch {
+        // Ignore storage quota / private-mode errors
+      }
+      setLocalCompletedIds(merged);
+      setTransferFeedback({
+        kind: 'success',
+        text: isAr
+          ? `تم استيراد ${validImported.length} تجربة بنجاح (الإجمالي الآن: ${merged.length}).`
+          : `${validImported.length} TP importés avec succès (total : ${merged.length}).`,
+      });
+    } catch {
+      setTransferFeedback({
+        kind: 'error',
+        text: isAr
+          ? 'تعذّرت قراءة ملف JSON. تأكد من اختيار ملف النسخ الاحتياطي الصحيح.'
+          : 'Impossible de lire ce fichier JSON. Vérifiez le format du fichier.',
+      });
+    }
+  };
 
   const handlePrintCertificate = () => {
     const displayNameFr = studentName?.trim() || 'Élève Chercheur';
@@ -671,31 +791,40 @@ export function ProgressModal({
                   : `Prochains TP recommandés (${level})`}
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {nextRecommendedLabs.map((lab) => (
-                  <button
-                    key={lab.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectLab(lab);
-                      onClose();
-                    }}
-                    className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-start transition hover:border-sky-400 hover:bg-sky-50/70 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-sky-500/10"
-                  >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300">
-                      <FlaskConical className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
-                        {lab.title[lang]}
+                {nextRecommendedLabs.map((lab) => {
+                  const isLoading = loadingLabId === lab.id;
+                  return (
+                    <button
+                      key={lab.id}
+                      type="button"
+                      disabled={loadingLabId !== null}
+                      onClick={() => void handleOpenLab(lab.id)}
+                      className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-start transition ${
+                        isLoading
+                          ? 'border-sky-500 bg-sky-50/90 dark:border-sky-400 dark:bg-sky-500/15'
+                          : 'border-slate-200 bg-slate-50/70 hover:border-sky-400 hover:bg-sky-50/70 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:border-sky-500/60 dark:hover:bg-sky-500/10'
+                      }`}
+                    >
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-300">
+                        {isLoading ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <FlaskConical className="h-4 w-4" />
+                        )}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                        <span>{isAr ? DOMAIN_META[lab.domain].ar : lab.domain}</span>
-                        <span>•</span>
-                        <span className="font-mono">{lab.levels.join(' / ')}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          {lab.title[lang]}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                          <span>{isAr ? DOMAIN_META[lab.domain].ar : lab.domain}</span>
+                          <span>•</span>
+                          <span className="font-mono">{lab.levels.join(' / ')}</span>
+                        </div>
                       </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -708,18 +837,71 @@ export function ProgressModal({
                 : 'Bravo ! Vous avez complété l’intégralité des expériences du laboratoire virtuel.'}
             </div>
           )}
+          {transferFeedback && (
+            <div
+              role="status"
+              className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                transferFeedback.kind === 'success'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200'
+              }`}
+            >
+              {transferFeedback.text}
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-slate-800 dark:bg-[#090e1c]">
-          <button
-            type="button"
-            onClick={handlePrintCertificate}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-sky-600/20 transition hover:from-sky-500 hover:to-emerald-500"
-          >
-            <Printer className="h-4 w-4" />
-            {isAr ? 'طباعة شهادة الإنجاز' : 'Imprimer mon Attestation de Réussite'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrintCertificate}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-sky-600/20 transition hover:from-sky-500 hover:to-emerald-500"
+            >
+              <Printer className="h-4 w-4" />
+              {isAr ? 'طباعة شهادة الإنجاز' : 'Imprimer mon Attestation de Réussite'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportProgress}
+              title={
+                isAr
+                  ? 'تصدير تقدمك بصيغة JSON للاحتفاظ به أو نقله لجهاز آخر'
+                  : 'Exporter ma progression (JSON)'
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-sky-400 hover:text-sky-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-sky-500 dark:hover:text-sky-300"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {isAr ? 'تصدير (JSON)' : 'Exporter (JSON)'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title={
+                isAr
+                  ? 'استيراد تقدمك من ملف JSON محفوظ مسبقاً'
+                  : 'Importer ma progression (JSON)'
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:text-emerald-300"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {isAr ? 'استيراد (JSON)' : 'Importer (JSON)'}
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={(e) => void handleImportFileChange(e)}
+              className="hidden"
+              aria-label={
+                isAr ? 'استيراد ملف التقدم JSON' : 'Importer ma progression (JSON)'
+              }
+            />
+          </div>
 
           <button
             type="button"

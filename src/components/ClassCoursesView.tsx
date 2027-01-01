@@ -33,7 +33,8 @@ export interface ClassCoursesViewProps {
   onLaunchLab: (lab: LabDefinition, initialMode?: 'lab' | 'real') => void;
   onOpenFullIndex: () => void;
   onStartExam?: () => void;
-  onOpenBacAnnales?: (track?: '2BAC' | '1BAC' | '3AC') => void;
+  onOpenBacAnnales?: (track?: '2BAC' | '1BAC' | 'TC' | '3AC') => void;
+  onOpenFlashcards?: () => void;
 }
 
 type SemesterFilter = 'all' | 'S1' | 'S2';
@@ -109,6 +110,7 @@ export function ClassCoursesView({
   onOpenFullIndex,
   onStartExam,
   onOpenBacAnnales,
+  onOpenFlashcards,
 }: ClassCoursesViewProps) {
   const isAr = lang === 'ar';
   const [semester, setSemester] = useState<SemesterFilter>('all');
@@ -300,11 +302,19 @@ export function ClassCoursesView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {onOpenBacAnnales && (level === '2BAC' || level === '1BAC' || level === '3AC') && (
+              {onOpenBacAnnales && (level === '2BAC' || level === '1BAC' || level === 'TC' || level === '3AC') && (
                 <button
                   type="button"
                   onClick={() =>
-                    onOpenBacAnnales(level === '3AC' ? '3AC' : level === '1BAC' ? '1BAC' : '2BAC')
+                    onOpenBacAnnales(
+                      level === '3AC'
+                        ? '3AC'
+                        : level === 'TC'
+                          ? 'TC'
+                          : level === '1BAC'
+                            ? '1BAC'
+                            : '2BAC'
+                    )
                   }
                   className="btn-shimmer inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-violet-600/25 transition hover:from-violet-500 hover:to-indigo-500"
                 >
@@ -314,14 +324,28 @@ export function ClassCoursesView({
                       ? isAr
                         ? 'حوليات الجهوي 3AC'
                         : 'Annales Régional 3AC'
-                      : level === '1BAC'
+                      : level === 'TC'
                         ? isAr
-                          ? 'فروض وحوليات 1BAC'
-                          : 'Annales & DS 1BAC'
-                        : isAr
-                          ? 'حوليات الوطني 2BAC'
-                          : 'Annales Bac National'}
+                          ? 'فروض وحوليات TC'
+                          : 'Annales & DS TC'
+                        : level === '1BAC'
+                          ? isAr
+                            ? 'فروض وحوليات 1BAC'
+                            : 'Annales & DS 1BAC'
+                          : isAr
+                            ? 'حوليات الوطني 2BAC'
+                            : 'Annales Bac National'}
                   </span>
+                </button>
+              )}
+              {onOpenFlashcards && ['1AC', '2AC', '3AC', 'TC', '1BAC', '2BAC'].includes(level) && (
+                <button
+                  type="button"
+                  onClick={onOpenFlashcards}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-200/90 bg-rose-50/90 px-3.5 py-2 text-xs font-bold text-rose-700 shadow-sm transition hover:border-rose-400 hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:border-rose-400/60 dark:hover:bg-rose-500/25"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>{isAr ? 'بطاقات المراجعة' : 'Flashcards'}</span>
                 </button>
               )}
               {onStartExam && (
